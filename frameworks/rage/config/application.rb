@@ -15,6 +15,11 @@ end
 
 require "rage/setup"
 
+tls_cert_path = ENV.fetch('TLS_CERT', '/certs/server.crt')
+tls_key_path = ENV.fetch('TLS_KEY', '/certs/server.key')
+tls = Iodine::TLS.new
+tls.use_certificate certificate: tls_cert_path, private_key: tls_key_path
+
 # Silence warnings
 $VERBOSE = nil
 
