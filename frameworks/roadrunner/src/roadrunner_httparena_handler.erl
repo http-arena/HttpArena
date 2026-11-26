@@ -178,8 +178,9 @@ echo_endpoint(Req) ->
 %% The body is inflated per its `Content-Encoding` (roadrunner does not
 %% decode request bodies itself), at most the default
 %% `max_content_length` of it, then parsed with what its `Content-Type`
-%% names: `json:decode/1`, `roadrunner_qs:parse/1` into a map, or
-%% `roadrunner_multipart:parse/2`. Anything else is only buffered.
+%% names: `json:decode/1`, `roadrunner_qs:parse/2` into a map, or
+%% `roadrunner_multipart:parse/2`. Anything else is only buffered. The
+%% form and multipart parsers keep their default caps on pairs and parts.
 -define(MAX_INFLATED, 10485760).
 
 parse_endpoint(Req) ->
@@ -239,8 +240,13 @@ parse_as(~"application/json", _ContentType, Data) ->
         error:_ -> 400
     end;
 parse_as(~"application/x-www-form-urlencoded", _ContentType, Data) ->
-    _ = maps:from_list(roadrunner_qs:parse(Data)),
-    ok;
+    case roadrunner_qs:parse(Data, #{}) of
+        {ok, Pairs} ->
+            _ = maps:from_list(Pairs),
+            ok;
+        {error, too_many_pairs} ->
+            400
+    end;
 parse_as(~"multipart/form-data", ContentType, Data) ->
     maybe
         {ok, Boundary} ?= roadrunner_multipart:boundary(ContentType),
