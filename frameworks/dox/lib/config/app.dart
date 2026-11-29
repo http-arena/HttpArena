@@ -1,30 +1,27 @@
 import 'package:dox_core/dox_core.dart';
-import 'package:httparena_dox/app/http/controllers/baseline.controller.dart';
-import 'package:httparena_dox/app/http/controllers/database.controller.dart';
-import 'package:httparena_dox/app/http/controllers/json.controller.dart';
-import 'package:httparena_dox/app/services/dataset.service.dart';
-import 'package:httparena_dox/config/env.dart';
 import 'package:httparena_dox/constants/http_ports.dart';
-import 'package:httparena_dox/providers/database_provider.dart';
-import 'package:httparena_dox/providers/view_provider.dart';
-import 'package:httparena_dox/routes/api.dart';
+import 'package:httparena_dox/generated/container.g.dart';
+import 'package:httparena_dox/generated/dtos.g.dart';
 
 AppConfig appConfig = AppConfig(
   appKey: 'httparenahttparenahttparena12345',
-  serverPort: env.port,
-  http2: env.port == HttpPorts.h2c,
+
+  /// One process serves both ports: 8080 for HTTP/1.1 and 8082 for h2c.
+  /// With http2 on, each port takes HTTP/1.1 and HTTP/2.
+  serverPort: HttpPorts.http1,
+  additionalPorts: <int>[HttpPorts.h2c],
+  http2: true,
 
   /// gzip a response on a Rust thread when the client asks for gzip.
   compress: true,
 
   /// One isolate group per core: each isolate has its own heap and GC.
   flags: CoreFlags(isolateGroups: true),
-  providers: <DoxProvider>[DatabaseProvider(), AppViewProvider()],
-  routers: <Router>[
-    ApiRouter(
-      BaselineController(),
-      JsonController(DatasetService('/data/dataset.json')),
-      DatabaseController(),
-    ),
-  ],
+
+  /// Every @Inject class, router, provider and @Serialize() writer,
+  /// from lib/generated/container.g.dart (made by build_runner).
+  container: registerContainer,
+
+  /// Every @Dto, from lib/generated/dtos.g.dart (made by build_runner).
+  dtos: dtos,
 );
