@@ -24,7 +24,7 @@ public class JsonResult {
     }
 
     @JsonTypeSetting(enableJIT = true)
-    public static class Item {
+    public final static class Item {
 
         public long id;
         public String name;
@@ -32,7 +32,7 @@ public class JsonResult {
         public long price;
         public long quantity;
         public boolean active;
-        public List<String> tags;
+        public String[] tags;
         public Rating rating;
         public long total;
 
