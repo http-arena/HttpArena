@@ -2,8 +2,10 @@ FROM dart:3.14 AS build
 WORKDIR /app
 COPY pubspec.yaml ./
 RUN dart pub get
+COPY build.yaml ./
 COPY bin bin
 COPY lib lib
+RUN dart run build_runner build
 RUN dart build cli --target bin/server.dart --output /app/build
 
 # The dart image's /runtime holds the few libs an AOT binary needs.

@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:dox_core/dox_core.dart';
 
+@Inject()
 class BaselineController {
   /// POST /baseline11?a=1&b=2: the sum of a, b and the body number.
   Future<String> sum(DoxRequest req) async {
