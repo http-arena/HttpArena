@@ -12,6 +12,7 @@
   "engine": "uWebSockets.js",
   "description": "BareJS web framework running on Node.js with its built-in uWebSockets.js driver, zero-allocation context pooling, built-in compression middleware, static file handler, and native WebSocket routing.",
   "repo": "https://github.com/xarhang/bareJS",
+  "website": "https://xarhang.github.io/bareJS/",
   "enabled": true,
   "spec": [
     "h1",
