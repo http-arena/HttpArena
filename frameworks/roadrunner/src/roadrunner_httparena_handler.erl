@@ -23,8 +23,23 @@ routes() ->
             middlewares => [roadrunner_compress]
         },
         {~"/echo", ?MODULE, echo},
-        %% The resilience suite's parser attacks post here.
-        #{path => ~"/parse", handler => ?MODULE, state => parse, methods => [~"POST"]},
+        %% The resilience suite's parser attacks post here. Inflating,
+        %% decoding or splitting a body costs far more memory than the
+        %% body, so the route has a ceiling of its own, sized the way
+        %% roadrunner's resource-limits guide says ("A ceiling per
+        %% route"): requests at once times the memory of one must fit the
+        %% memory the route may use. The costliest request here holds
+        %% about 13.6 MB (a gzip body inflated up to the 10 MB cap), so
+        %% 16 at once take about 218 MB of a 4 GiB box. A request over
+        %% the ceiling is answered 503 (on HTTP/1.1 before its body is
+        %% read).
+        #{
+            path => ~"/parse",
+            handler => ?MODULE,
+            state => parse,
+            methods => [~"POST"],
+            max_concurrent_requests => 16
+        },
         {~"/async-db", ?MODULE, async_db},
         #{
             path => ~"/fortunes",
