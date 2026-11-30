@@ -1,6 +1,6 @@
 [package]
 name = "server"
-version = "0.17.1"
+version = "0.18.0"
 edition = "2024"
 authors = ["Stephan Munde <mundestpehane13@gmail.com>"]
 
@@ -20,7 +20,7 @@ name = "server"
 path = "src/main.rs"
 
 [dependencies]
-ruvel = "0.17.1"
+ruvel = "0.18.0"
 tokio = { version = "1.54.1", features = ["full"] }
 
 [lints.clippy]

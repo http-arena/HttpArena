@@ -896,9 +896,9 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "ruvel"
-version = "0.16.0"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "44725a00790218a6e3c02505a76cefa2e6f22de311da558ed7ab3810b561ca26"
+checksum = "80732f7798dff6cfc5c7840f89c1029190da4e566a86a30feb4c140ef064ee3b"
 dependencies = [
  "arc-swap",
  "regex",
@@ -977,7 +977,7 @@ dependencies = [
 
 [[package]]
 name = "server"
-version = "0.1.0"
+version = "0.17.1"
 dependencies = [
  "ruvel",
  "tokio",
