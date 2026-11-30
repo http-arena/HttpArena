@@ -359,7 +359,7 @@ function startTlsListener(app: BareJS): void {
     let rejected = false;
     res.onData((ab: ArrayBuffer, isLast: boolean) => {
       if (aborted || rejected) return;
-      const chunk = Buffer.from(ab);
+      const chunk = Buffer.from(new Uint8Array(ab));
       totalLen += chunk.length;
       if (totalLen > maxBody) {
         rejected = true;
