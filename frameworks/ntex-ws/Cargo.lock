@@ -468,14 +468,12 @@ dependencies = [
 
 [[package]]
 name = "generator"
-version = "0.8.12"
+version = "0.8.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea6c6a73cd1aa4f4f00c02b109fa55d3a9d6ecc2fc4f53177b74ed6ee23b0c53"
+checksum = "66831419d9074e766421508dff218bf79d99616bc5e56e34599d3b433714a4a4"
 dependencies = [
- "cc",
  "libc",
  "log",
- "rustversion",
  "windows-core",
  "windows-sys",
 ]
@@ -948,9 +946,9 @@ dependencies = [
 
 [[package]]
 name = "ntex-net"
-version = "4.13.2"
+version = "4.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d370cb5f775c62b7e7e62cfbf690cb8ae5c1e5012e2870edafcbe701e6e485b8"
+checksum = "ea346ff9ff5dfe0878d63c10ce30183b51e71587351f4d5e811351951d1f171f"
 dependencies = [
  "bitflags",
  "cfg-if",
@@ -975,9 +973,9 @@ dependencies = [
 
 [[package]]
 name = "ntex-polling"
-version = "4.3.0"
+version = "4.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d9e543f337adfb0bf486062939da559d6a68774845039cc6f470ddbc7e987200"
+checksum = "07d6c01cf3c91969e1515487bc4d3752e209acd504625964bc31abfb666b05b0"
 dependencies = [
  "cfg-if",
  "concurrent-queue",
@@ -1001,9 +999,9 @@ dependencies = [
 
 [[package]]
 name = "ntex-rt"
-version = "4.10.2"
+version = "4.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2970a67b49d9c042326017e1020903df72b2e6ea281ed1397ee66a368a5b955a"
+checksum = "c2e1134372c1cf6bafea57072d65cd0ff46d47246908472b2f5c823ca15869a9"
 dependencies = [
  "async-channel",
  "atomic-waker",
@@ -1028,9 +1026,9 @@ dependencies = [
 
 [[package]]
 name = "ntex-server"
-version = "4.6.4"
+version = "4.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "695a001e41258d4de390605d35b176cb2f1353b429fc6c467d72f38896814873"
+checksum = "4e5d678b0b49f566f463b93e75094d79dfedd994dbcbdd20c7c1a7a44417e070"
 dependencies = [
  "async-channel",
  "event-listener",
