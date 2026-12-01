@@ -246,7 +246,20 @@ fn arena_post_finish(idx: i64, ui: i64) {
     var r .= cq(c);
     var u .= up_pool.items[ui];
     arena_echo_buf.clear();
-    if u.cb_len > 0 { arena_echo_buf.append(hn_mem.items[u.cb_off..u.cb_off + u.cb_len]); }
+    if u.cb_spill && u.cb_fd >= 0 && u.cb_flen > 0 {
+        var pos: i64 = 0;
+        var tmp: u8[8192] = [0; 8192];
+        while pos < u.cb_flen {
+            var want = u.cb_flen - pos;
+            if want > 8192 { want = 8192; }
+            let got = hio_pread(u.cb_fd, tmp[..want], pos);
+            if got <= 0 { break; }
+            arena_echo_buf.append(tmp[..got]);
+            pos += got;
+        }
+    } else if u.cb_len > 0 {
+        arena_echo_buf.append(hn_mem.items[u.cb_off..u.cb_off + u.cb_len]);
+    }
     let uri = rq_s(r, r.uri);
     u.phase = UP_DONE;
     hn_untimer(c);
