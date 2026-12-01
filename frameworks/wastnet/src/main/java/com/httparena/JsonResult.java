@@ -35,7 +35,7 @@ public class JsonResult {
         public String[] tags;
         public Rating rating;
         // Null omits total from async-db responses; /json sets price * quantity * m.
-        public Long total;
+        public long total;
 
         @JsonTypeSetting(enableJIT = true)
         public static class Rating {
