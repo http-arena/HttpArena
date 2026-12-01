@@ -1,4 +1,4 @@
-import java.io.{ByteArrayInputStream, InputStream, OutputStream}
+import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.nio.file.{Files, Paths}
 import java.util.concurrent.Executors
@@ -133,14 +133,11 @@ object Main {
     }
   }
 
-  private def binaryEcho()(using Request): Response[InputStream] = {
-    // Consume the upload before committing the response so Potateh can reuse the connection.
-    val bytes = Request.current.bodyInputStream.readAllBytes()
-    val body: InputStream = new ByteArrayInputStream(bytes)
-    Response.withBody(body).settingHeader("Content-Length", bytes.length.toString)
-  }
+  // Sharaf hands a byte array body to Potateh without copying it and derives Content-Length from it.
+  private def binaryEcho()(using Request): Response[Array[Byte]] =
+    Response.withBody(Request.current.bodyInputStream.readAllBytes())
 
-  private val specText = Response.withBody("spec ok").settingHeader("Content-Length", "7")
+  private val specText = Response.withBody("spec ok")
 
   private def discardRequestBody()(using Request): Unit = {
     Request.current.bodyInputStream.transferTo(OutputStream.nullOutputStream())
