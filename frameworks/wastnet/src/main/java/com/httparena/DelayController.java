@@ -1,7 +1,6 @@
 package com.httparena;
 
 import io.github.wycst.wastnet.http.*;
-import io.github.wycst.wastnet.http.annotation.ContentType;
 import io.github.wycst.wastnet.http.annotation.Endpoint;
 import io.github.wycst.wastnet.http.annotation.PathParam;
 import io.github.wycst.wastnet.http.annotation.RestController;
