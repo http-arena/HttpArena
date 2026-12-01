@@ -1,8 +1,11 @@
 // HttpArena benchmark handler module for naati (compiled into naati via wire-module.pl).
+// Uses Goose's built-in stdlib `json` module (stdlib/json.goose) for both parsing
+// /data/dataset.json at startup and serializing /json/{count}?m={multiplier} per request.
 // Answers /baseline11 (GET/POST), /baseline2 (GET), /json/{count}?m={multiplier} (GET),
 // /echo (POST), and /pipeline (fallback); /static/* and /pipeline are served by naati's
 // native static-file and return fast paths configured in naati.conf.
 import std;
+import json;
 import core.sys;
 import http.hsys;
 import http.hreq;
@@ -33,61 +36,72 @@ struct ArenaItem {
 }
 
 var arena_raw: u8[>..] = [];
+var arena_str_pool: u8[>..] = [];
+var arena_scratch: u8[>..] = [];
 var arena_items: ArenaItem[64] = [ArenaItem {}; 64];
 var arena_item_count: i64 = 0;
 var arena_loaded: bool = false;
-var arena_json_buf: u8[>..<] = [];
+var arena_echo_buf: u8[>..<] = [];
 
-// ---- minimal JSON scanner scoped to /data/dataset.json ----
-
-fn arena_ws(b: const u8[:], p0: i64) -> i64 {
-    var p = p0;
-    while p < b.len && (b[p] == ' ' || b[p] == 9 || b[p] == 13 || b[p] == 10) { p++; }
-    return p;
+fn arena_intern(s: const u8[:]) -> ArenaStr {
+    let off = arena_str_pool.len;
+    arena_str_pool.append(s);
+    return ArenaStr { off: off, len: s.len };
 }
 
-fn arena_json_str(b: const u8[:], p0: i64, out: ArenaStr&) -> i64 {
-    if p0 >= b.len || b[p0] != '"' { return -1; }
-    var p = p0 + 1;
-    let start = p;
-    while p < b.len && b[p] != '"' {
-        if b[p] == '\\' && p + 1 < b.len { p++; }
-        p++;
-    }
-    if p >= b.len { return -1; }
-    out = ArenaStr { off: start, len: p - start };
-    return p + 1;
-}
-
-fn arena_json_skip(b: const u8[:], p0: i64) -> i64 {
-    var p = arena_ws(b, p0);
-    if p >= b.len { return -1; }
-    if b[p] == '"' {
-        var tmp = ArenaStr {};
-        return arena_json_str(b, p, tmp);
-    }
-    if b[p] == '{' || b[p] == '[' {
-        var depth: i64 = 1;
-        p++;
-        while p < b.len && depth > 0 {
-            let ch = b[p];
-            if ch == '"' {
-                var tmp = ArenaStr {};
-                p = arena_json_str(b, p, tmp);
-                if p < 0 { return -1; }
-                continue;
-            }
-            if ch == '{' || ch == '[' { depth++; }
-            else if ch == '}' || ch == ']' { depth--; }
-            p++;
+fn arena_ensure_dataset() {
+    if arena_loaded { return; }
+    arena_loaded = true;
+    arena_item_count = 0;
+    var stage: i32 = 0;
+    let got = io_slurp("/data/dataset.json", arena_raw, stage);
+    if got <= 0 || arena_raw.len == 0 { return; }
+    var jr = json::reader(arena_raw);
+    json::each_element(jr) {
+        if arena_item_count < ARENA_MAX_ITEMS {
+            var it = ArenaItem {};
+            json::each_member(jr) { key =>
+                if key == "id" {
+                    it.id = json::read_int(jr);
+                } else if key == "price" {
+                    it.price = json::read_int(jr);
+                } else if key == "quantity" {
+                    it.quantity = json::read_int(jr);
+                } else if key == "active" {
+                    it.active = json::read_bool(jr);
+                } else if key == "name" {
+                    it.name = arena_intern(json::read_string(jr, arena_scratch));
+                } else if key == "category" {
+                    it.category = arena_intern(json::read_string(jr, arena_scratch));
+                } else if key == "tags" {
+                    json::each_element(jr) {
+                        let tg = arena_intern(json::read_string(jr, arena_scratch));
+                        if it.ntags < ARENA_MAX_TAGS {
+                            it.tag_off[it.ntags] = tg.off;
+                            it.tag_len[it.ntags] = tg.len;
+                            it.ntags++;
+                        }
+                    };
+                } else if key == "rating" {
+                    json::each_member(jr) { rk =>
+                        if rk == "score" { it.score = json::read_int(jr); }
+                        else if rk == "count" { it.rating_count = json::read_int(jr); }
+                        else { json::skip(jr); }
+                    };
+                } else {
+                    json::skip(jr);
+                }
+            };
+            arena_items[arena_item_count] = it;
+            arena_item_count++;
+        } else {
+            json::skip(jr);
         }
-        return if depth == 0 { p } else { -1 };
-    }
-    while p < b.len && b[p] != ',' && b[p] != '}' && b[p] != ']' && b[p] != ' ' && b[p] != 9 && b[p] != 13 && b[p] != 10 {
-        p++;
-    }
-    return p;
+    };
+    if !json::finish(jr) { arena_item_count = 0; }
 }
+
+// ---- query string & integer parsing ----
 
 fn arena_parse_int(s: const u8[:]) -> i64 {
     var p: i64 = 0;
@@ -101,120 +115,6 @@ fn arena_parse_int(s: const u8[:]) -> i64 {
     }
     return if neg { -n } else { n };
 }
-
-fn arena_json_int(b: const u8[:], p0: i64) -> i64 {
-    var p = p0;
-    var neg = false;
-    if p < b.len && b[p] == '-' { neg = true; p++; }
-    var n: i64 = 0;
-    while p < b.len && b[p] >= '0' && b[p] <= '9' {
-        n = n * 10 + (b[p] - '0') as i64;
-        p++;
-    }
-    return if neg { -n } else { n };
-}
-
-fn arena_parse_item(b: const u8[:], p0: i64, it: ArenaItem&) -> i64 {
-    var p = p0 + 1;
-    loop {
-        p = arena_ws(b, p);
-        if p >= b.len { return -1; }
-        if b[p] == '}' { return p + 1; }
-        if b[p] == ',' { p++; continue; }
-        var key = ArenaStr {};
-        p = arena_json_str(b, p, key);
-        if p < 0 { return -1; }
-        p = arena_ws(b, p);
-        if p >= b.len || b[p] != ':' { return -1; }
-        p = arena_ws(b, p + 1);
-        if p >= b.len { return -1; }
-        let ks = b[key.off..key.off + key.len];
-        if ks == "id" {
-            it.id = arena_json_int(b, p);
-            p = arena_json_skip(b, p);
-        } else if ks == "price" {
-            it.price = arena_json_int(b, p);
-            p = arena_json_skip(b, p);
-        } else if ks == "quantity" {
-            it.quantity = arena_json_int(b, p);
-            p = arena_json_skip(b, p);
-        } else if ks == "active" {
-            it.active = b[p] == 't';
-            p = arena_json_skip(b, p);
-        } else if ks == "name" {
-            p = arena_json_str(b, p, it.name);
-        } else if ks == "category" {
-            p = arena_json_str(b, p, it.category);
-        } else if ks == "tags" {
-            if b[p] != '[' { return -1; }
-            p++;
-            loop {
-                p = arena_ws(b, p);
-                if p >= b.len { return -1; }
-                if b[p] == ']' { p++; break; }
-                if b[p] == ',' { p++; continue; }
-                var tg = ArenaStr {};
-                p = arena_json_str(b, p, tg);
-                if p < 0 { return -1; }
-                if it.ntags < ARENA_MAX_TAGS {
-                    it.tag_off[it.ntags] = tg.off;
-                    it.tag_len[it.ntags] = tg.len;
-                    it.ntags++;
-                }
-            }
-        } else if ks == "rating" {
-            if b[p] != '{' { return -1; }
-            p++;
-            loop {
-                p = arena_ws(b, p);
-                if p >= b.len { return -1; }
-                if b[p] == '}' { p++; break; }
-                if b[p] == ',' { p++; continue; }
-                var rk = ArenaStr {};
-                p = arena_json_str(b, p, rk);
-                if p < 0 { return -1; }
-                p = arena_ws(b, p);
-                if p >= b.len || b[p] != ':' { return -1; }
-                p = arena_ws(b, p + 1);
-                if p >= b.len { return -1; }
-                let rks = b[rk.off..rk.off + rk.len];
-                if rks == "score" { it.score = arena_json_int(b, p); }
-                else if rks == "count" { it.rating_count = arena_json_int(b, p); }
-                p = arena_json_skip(b, p);
-                if p < 0 { return -1; }
-            }
-        } else {
-            p = arena_json_skip(b, p);
-        }
-        if p < 0 { return -1; }
-    }
-}
-
-fn arena_ensure_dataset() {
-    if arena_loaded { return; }
-    arena_loaded = true;
-    arena_item_count = 0;
-    var stage: i32 = 0;
-    let got = io_slurp("/data/dataset.json", arena_raw, stage);
-    if got <= 0 || arena_raw.len == 0 { return; }
-    let b = arena_raw[..];
-    var p = arena_ws(b, 0);
-    if p >= b.len || b[p] != '[' { return; }
-    p++;
-    while arena_item_count < ARENA_MAX_ITEMS {
-        p = arena_ws(b, p);
-        if p >= b.len || b[p] == ']' { break; }
-        if b[p] == ',' { p++; continue; }
-        if b[p] != '{' { break; }
-        var it = ArenaItem {};
-        p = arena_parse_item(b, p, it);
-        if p < 0 { arena_item_count = 0; return; }
-        arena_items[arena_item_count] = it;
-        arena_item_count++;
-    }
-}
-
-// ---- query string parsing ----
 
 fn arena_sum_args(args: const u8[:]) -> i64 {
     if args.len == 0 { return 0; }
@@ -262,7 +162,7 @@ fn arena_send_resp(r: Req&, status: i64, ctype: const u8[:], body: const u8[:]) 
     return RC_OK;
 }
 
-// ---- GET /json/{count}?m={multiplier} ----
+// ---- GET /json/{count}?m={multiplier} (serialized via stdlib/json.goose) ----
 
 fn arena_json_handler(r: Req&, uri: const u8[:]) -> i64 {
     let drc = hn_discard_body(r);
@@ -285,29 +185,58 @@ fn arena_json_handler(r: Req&, uri: const u8[:]) -> i64 {
         return arena_send_resp(r, 400, "text/plain", "Bad Request");
     }
     let m = arena_arg_m(rq_s(r, r.args));
-    let raw = arena_raw[..];
-    arena_json_buf.clear();
-    arena_json_buf.append("{\"items\":[");
+    var out: u8[>..] = [];
+    out.push('{');
+    json::format_key(out, "items");
+    out.push('[');
     for i in count {
         let it .= arena_items[i];
-        if i > 0 { arena_json_buf.push(','); }
-        format(arena_json_buf, "{\"id\":", it.id, ",\"name\":\"", raw[it.name.off..it.name.off + it.name.len],
-               "\",\"category\":\"", raw[it.category.off..it.category.off + it.category.len],
-               "\",\"price\":", it.price, ",\"quantity\":", it.quantity,
-               ",\"active\":", if it.active { "true" } else { "false" }, ",\"tags\":[");
+        if i > 0 { out.push(','); }
+        out.push('{');
+        json::format_key(out, "id");
+        json::format_int(out, it.id);
+        out.push(',');
+        json::format_key(out, "name");
+        json::format_string(out, arena_str_pool[it.name.off..it.name.off + it.name.len]);
+        out.push(',');
+        json::format_key(out, "category");
+        json::format_string(out, arena_str_pool[it.category.off..it.category.off + it.category.len]);
+        out.push(',');
+        json::format_key(out, "price");
+        json::format_int(out, it.price);
+        out.push(',');
+        json::format_key(out, "quantity");
+        json::format_int(out, it.quantity);
+        out.push(',');
+        json::format_key(out, "active");
+        json::format_bool(out, it.active);
+        out.push(',');
+        json::format_key(out, "tags");
+        out.push('[');
         for t in it.ntags {
-            if t > 0 { arena_json_buf.push(','); }
-            arena_json_buf.push('"');
+            if t > 0 { out.push(','); }
             let to = it.tag_off[t];
             let tl = it.tag_len[t];
-            arena_json_buf.append(raw[to..to + tl]);
-            arena_json_buf.push('"');
+            json::format_string(out, arena_str_pool[to..to + tl]);
         }
-        format(arena_json_buf, "],\"rating\":{\"score\":", it.score, ",\"count\":", it.rating_count,
-               "},\"total\":", it.price * it.quantity * m, "}");
+        out.append("],");
+        json::format_key(out, "rating");
+        out.push('{');
+        json::format_key(out, "score");
+        json::format_int(out, it.score);
+        out.push(',');
+        json::format_key(out, "count");
+        json::format_int(out, it.rating_count);
+        out.append("},");
+        json::format_key(out, "total");
+        json::format_int(out, it.price * it.quantity * m);
+        out.push('}');
     }
-    format(arena_json_buf, "],\"count\":", count, "}");
-    return arena_send_resp(r, 200, "application/json", arena_json_buf[..]);
+    out.append("],");
+    json::format_key(out, "count");
+    json::format_int(out, count);
+    out.push('}');
+    return arena_send_resp(r, 200, "application/json", out[..]);
 }
 
 // ---- async POST body completion callback (UM_ARENA) ----
@@ -316,18 +245,18 @@ fn arena_post_finish(idx: i64, ui: i64) {
     var c .= hn_conns.items[idx];
     var r .= cq(c);
     var u .= up_pool.items[ui];
-    arena_json_buf.clear();
-    if u.cb_len > 0 { arena_json_buf.append(hn_mem.items[u.cb_off..u.cb_off + u.cb_len]); }
+    arena_echo_buf.clear();
+    if u.cb_len > 0 { arena_echo_buf.append(hn_mem.items[u.cb_off..u.cb_off + u.cb_len]); }
     let uri = rq_s(r, r.uri);
     u.phase = UP_DONE;
     hn_untimer(c);
     ho_reset();
     if uri == "/echo" {
-        let rc = arena_send_resp(r, 200, "application/octet-stream", arena_json_buf[..]);
+        let rc = arena_send_resp(r, 200, "application/octet-stream", arena_echo_buf[..]);
         up_client_run(idx, rc);
         return;
     }
-    let sum = arena_sum_args(rq_s(r, r.args)) + arena_parse_int(arena_json_buf[..]);
+    let sum = arena_sum_args(rq_s(r, r.args)) + arena_parse_int(arena_echo_buf[..]);
     var out: u8[>..<] = [];
     format(out, sum);
     let rc = arena_send_resp(r, 200, "text/plain", out[..]);

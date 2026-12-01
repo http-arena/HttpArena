@@ -27,5 +27,5 @@
 | `/static/{filename}` | `GET` | Native `naati` static file handler + `brotli_static on` |
 | `/baseline11` | `GET`, `POST` | Compiled-in Goose `httparena` module (sums query params + request body) |
 | `/baseline2` | `GET` | Compiled-in Goose `httparena` module (sums query params over H2/h2c/H3) |
-| `/json/{count}?m={multiplier}` | `GET` | Compiled-in Goose `httparena` module (parses `/data/dataset.json` once per worker, serializes per request, on-the-fly `gzip` via `naati`) |
+| `/json/{count}?m={multiplier}` | `GET` | Compiled-in Goose `httparena` module (uses Goose `stdlib/json.goose` `json::reader` at startup and `json::format_*` per request; on-the-fly `gzip` via `naati`) |
 | `/echo` | `POST` | Compiled-in Goose `httparena` module (echoes request body verbatim) |
