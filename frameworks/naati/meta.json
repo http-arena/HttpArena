@@ -1,0 +1,28 @@
+{
+  "display_name": "naati",
+  "language": "Goose",
+  "type": "infrastructure",
+  "engine": "naati",
+  "description": "naati v0.1.0, a high-performance drop-in replacement for NGINX written in Goose with native Linux io_uring, pure-Goose TLS 1.3 record framing over libcrypto AEAD, pure-Goose QUIC v1 / HTTP/3 with UDP GSO, and built-in brotli_static. Compiled with a Goose HttpArena handler module (harena.goose) for /baseline11, /baseline2, /json/{count}, and /echo; /pipeline and /static/* run directly on naati's native return and static-file fast paths. HTTP/1.1 on :8080, h1 over TLS on :8081, h2c on :8082, h2 and h3 on :8443.",
+  "repo": "https://github.com/malotho/naati",
+  "website": "https://malotho.github.io/naati/",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "pipelined",
+    "limited-conn",
+    "json-comp",
+    "json-tls",
+    "8gbit",
+    "static-tls",
+    "baseline-h2",
+    "static-h2",
+    "baseline-h2c",
+    "json-h2c",
+    "baseline-h3",
+    "static-h3"
+  ],
+  "maintainers": [
+    "malotho"
+  ]
+}
