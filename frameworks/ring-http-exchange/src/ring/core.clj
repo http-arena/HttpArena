@@ -4,16 +4,14 @@
             [clojure.string :as str]
             [jj.majavat :as majavat]
             [jj.majavat.renderer :as renderer]
-            [jj.sql.async-boa :as boa]
-            [jj.sql.boa.query.vertx-pg :as vertx-adapter]
-            [jj.tassu :refer [GET POST PUT async-route]]
+            [jj.sql.boa :as boa]
+            [ring.hikari-adapter :as hikari-adapter]
+            [jj.tassu :refer [GET POST PUT route]]
             [jsonista.core :as json]
             [ring-http-exchange.core :as server]
             [ring-http-exchange.ssl :as ssl])
-  (:import (io.vertx.core Vertx)
-           (io.vertx.pgclient PgBuilder PgConnectOptions)
-           (io.vertx.sqlclient PoolOptions)
-           (java.io ByteArrayOutputStream FileInputStream InputStream OutputStream)
+  (:import (com.zaxxer.hikari HikariConfig HikariDataSource)
+           (java.io ByteArrayOutputStream FileInputStream InputStream)
            (java.net URI)
            (java.security KeyFactory KeyStore PrivateKey)
            (java.security.cert Certificate CertificateFactory)
@@ -26,18 +24,6 @@
 (set! *warn-on-reflection* true)
 
 (def ^ExecutorService default-executor (Executors/newVirtualThreadPerTaskExecutor))
-
-(defn- on-worker
-  "Wraps a DB callback so its body (JSON/HTML rendering) runs on a virtual
-  thread instead of the DB client event-loop thread."
-  [raise f]
-  (fn [result]
-    (.execute default-executor
-              ^Runnable (fn []
-                          (try
-                            (f result)
-                            (catch Throwable t
-                              (raise t)))))))
 
 (def ^:private ^:const ct-json "application/json")
 (def ^:private ^:const ct-text "text/plain")
@@ -69,13 +55,13 @@
 (def ^:private text-headers {hdr-ct ct-text hdr-server server-name})
 (def ^:private html-headers {hdr-ct ct-html hdr-server server-name})
 
-(def ^:private adapter (vertx-adapter/->VertxPgAdapter))
-(def ^:private pg-query (boa/build-async-query adapter "sql/pg-query"))
-(def ^:private crud-list-query (boa/build-async-query adapter "sql/crud-list"))
-(def ^:private crud-read-query (boa/build-async-query adapter "sql/crud-read"))
-(def ^:private crud-create-query (boa/build-async-query adapter "sql/crud-create"))
-(def ^:private crud-update-query (boa/build-async-query adapter "sql/crud-update"))
-(def ^:private fortunes-query (boa/build-async-query adapter "sql/fortunes"))
+(def ^:private adapter (hikari-adapter/->HikariAdapter))
+(def ^:private pg-query (boa/build-query adapter "sql/pg-query"))
+(def ^:private crud-list-query (boa/build-query adapter "sql/crud-list"))
+(def ^:private crud-read-query (boa/build-query adapter "sql/crud-read"))
+(def ^:private crud-create-query (boa/build-query adapter "sql/crud-create"))
+(def ^:private crud-update-query (boa/build-query adapter "sql/crud-update"))
+(def ^:private fortunes-query (boa/build-query adapter "sql/fortunes"))
 (def ^:private fortunes-render (majavat/build-html-renderer "fortunes.html"))
 
 (def ^:private ^:const extension-map
@@ -260,7 +246,6 @@
    (start-server! handler port nil))
   ([handler ^long port ssl-context]
    (let [opts (cond-> {:port     port
-                       :async?   true
                        :executor default-executor}
                       ssl-context (assoc :ssl-context ssl-context))]
      (try
@@ -279,37 +264,30 @@
             db (subs (.getPath uri) 1)
             [user pass] (str/split (.getUserInfo uri) #":" 2)
             max-conn (parse-long-or-256 (System/getenv "DATABASE_MAX_CONN"))
-            connect-opts (doto (PgConnectOptions.)
-                           (.setHost ^String host)
-                           (.setPort (int port))
-                           (.setDatabase ^String db)
-                           (.setUser ^String user)
-                           (.setPassword (str (or pass ""))))
-            pool-opts (-> (PoolOptions.) (.setMaxSize (int max-conn)))
-            vertx (Vertx/vertx)
-            ^io.vertx.sqlclient.ClientBuilder builder (PgBuilder/pool)]
-        (-> builder
-            (.with pool-opts)
-            (.connectingTo ^io.vertx.sqlclient.SqlConnectOptions connect-opts)
-            (.using vertx)
-            (.build)))
+            config (doto (HikariConfig.)
+                     (.setJdbcUrl (str "jdbc:postgresql://" host ":" port "/" db))
+                     (.setUsername ^String user)
+                     (.setPassword (str (or pass "")))
+                     (.setMaximumPoolSize (int max-conn))
+                     (.setMinimumIdle (int max-conn)))]
+        (HikariDataSource. config))
       (catch Throwable t
         (println (str "PG init failed: " (.getMessage t)))
         nil))))
 
-(defn- handle-baseline-get [req respond _raise]
+(defn- handle-baseline-get [req]
   (let [qs (:query-string req)]
     (if (nil? qs)
-      (respond zero-text-response)
-      (respond (text-response-long (sum-params qs))))))
+      zero-text-response
+      (text-response-long (sum-params qs)))))
 
-(defn- handle-baseline-post [req respond _raise]
+(defn- handle-baseline-post [req]
   (let [s (sum-params (:query-string req))
         b (slurp (:body req))
         n (parse-long-or-zero (str/trim b))]
-    (respond (text-response-long (unchecked-add s n)))))
+    (text-response-long (unchecked-add s n))))
 
-(defn- handle-json [^clojure.lang.IPersistentVector dataset req respond _raise]
+(defn- handle-json [^clojure.lang.IPersistentVector dataset req]
   (let [requested (parse-long-or-50 (get-in req [:params :count]))
         ds-count (long (.count dataset))
         n (long (min requested ds-count))
@@ -318,41 +296,33 @@
         items (mapv #(process-item % m) (subvec dataset 0 (int n)))
         body-bytes (json/write-value-as-bytes
                      {:items items :count (long (.count ^clojure.lang.IPersistentCollection items))})]
-    (respond
-      (if (accepts-gzip? (:headers req))
-        {:status 200 :headers json-gzip-headers :body (gzip-bytes body-bytes)}
-        {:status 200 :headers json-headers :body (String. ^bytes body-bytes)}))))
+    (if (accepts-gzip? (:headers req))
+      {:status 200 :headers json-gzip-headers :body (gzip-bytes body-bytes)}
+      {:status 200 :headers json-headers :body (String. ^bytes body-bytes)})))
 
-(defn- handle-echo [req respond _raise]
-  ;; The bytes that arrived go back unchanged.
+(defn- handle-echo [req]
   (with-open [^InputStream in (:body req)]
-    (respond {:status  200
-              :headers {"content-type" "application/octet-stream"}
-              :body    (.readAllBytes in)})))
+    {:status  200
+     :headers {"content-type" "application/octet-stream"}
+     :body    (.readAllBytes in)}))
 
-(defn- handle-pg [pg-pool req respond raise]
+(defn- handle-pg [pg-pool req]
   (let [params (parse-qs (:query-string req))
         min-p (parse-double-or-10 (get params param-min))
         max-p (parse-double-or-50 (get params param-max))
         limit (parse-long-or-50 (get params param-limit))]
-    (pg-query pg-pool {:min min-p :max max-p :limit limit}
-              (on-worker raise
-                         (fn [rows]
-                           (let [items (mapv transform-pg-row rows)]
-                             (respond (json-response {:items items :count (count items)})))))
-              (on-worker raise
-                         (fn [_]
-                           (respond (json-response {:items [] :count 0})))))))
+    (try
+      (let [rows (pg-query pg-pool {:min min-p :max max-p :limit limit})
+            items (mapv transform-pg-row rows)]
+        (json-response {:items items :count (count items)}))
+      (catch Throwable _
+        (json-response {:items [] :count 0})))))
 
-(defn- handle-fortunes [pg-pool respond raise]
-  (fortunes-query
-    pg-pool
-    (on-worker raise
-               (fn [rows]
-                 (let [fortunes (sort-by :message (conj rows {:id 0 :message "Additional fortune added at request time."}))
-                       body (fortunes-render {:fortunes fortunes})]
-                   (respond {:status 200 :headers html-headers :body body}))))
-    raise))
+(defn- handle-fortunes [pg-pool]
+  (let [rows (fortunes-query pg-pool)
+        fortunes (sort-by :message (conj rows {:id 0 :message "Additional fortune added at request time."}))
+        body (fortunes-render {:fortunes fortunes})]
+    {:status 200 :headers html-headers :body body}))
 
 (def ^:private crud-hit-headers {hdr-ct ct-json hdr-server server-name "X-Cache" "HIT"})
 (def ^:private crud-miss-headers {hdr-ct ct-json hdr-server server-name "X-Cache" "MISS"})
@@ -381,113 +351,98 @@
    :tags     (json/read-value (str (:tags row)))
    :rating   {:score (long (:rating_score row)) :count (long (:rating_count row))}})
 
-(defn- handle-crud-list [pg-pool req respond raise]
+(defn- handle-crud-list [pg-pool req]
   (let [params (parse-qs (:query-string req))
         category (or (get params "category") "electronics")
         page (max 1 (parse-long-or-1 (get params "page")))
         limit (max 1 (min 50 (parse-long-or-10 (get params "limit"))))
-        offset (unchecked-multiply (unchecked-dec page) limit)]
-    (crud-list-query pg-pool {:category category :limit limit :offset offset}
-                     (on-worker raise
-                                (fn [rows]
-                                  (let [items (mapv transform-crud-row rows)]
-                                    (respond (json-response {:items items
-                                                             :total (count items)
-                                                             :page  page
-                                                             :limit limit})))))
-                     raise)))
+        offset (unchecked-multiply (unchecked-dec page) limit)
+        rows (crud-list-query pg-pool {:category category :limit limit :offset offset})
+        items (mapv transform-crud-row rows)]
+    (json-response {:items items :total (count items) :page page :limit limit})))
 
-(defn- handle-crud-read [pg-pool req respond raise]
+(defn- handle-crud-read [pg-pool req]
   (let [id (parse-long-or-neg1 (get-in req [:params :id]))]
     (if (neg? id)
-      (respond {:status 404 :headers json-headers :body not-found-body})
+      {:status 404 :headers json-headers :body not-found-body}
       (if-let [cached (crud-cache-get id)]
-        (respond {:status 200 :headers crud-hit-headers :body cached})
-        (crud-read-query pg-pool {:id id}
-                         (on-worker raise
-                                    (fn [rows]
-                                      (if-let [row (first rows)]
-                                        (let [json-str (json/write-value-as-string (transform-crud-row row))]
-                                          (crud-cache-set id json-str)
-                                          (respond {:status 200 :headers crud-miss-headers :body json-str}))
-                                        (respond {:status 404 :headers json-headers :body not-found-body}))))
-                         raise)))))
+        {:status 200 :headers crud-hit-headers :body cached}
+        (let [rows (crud-read-query pg-pool {:id id})]
+          (if-let [row (first rows)]
+            (let [json-str (json/write-value-as-string (transform-crud-row row))]
+              (crud-cache-set id json-str)
+              {:status 200 :headers crud-miss-headers :body json-str})
+            {:status 404 :headers json-headers :body not-found-body}))))))
 
-(defn- handle-crud-create [pg-pool req respond raise]
+(defn- handle-crud-create [pg-pool req]
   (let [body (json/read-value (:body req) json/keyword-keys-object-mapper)
         id (:id body)
         nm (or (:name body) "New Product")
         category (or (:category body) "test")
         price (or (:price body) 0)
-        quantity (or (:quantity body) 0)]
-    (crud-create-query pg-pool {:id id :name nm :category category :price price :quantity quantity}
-                       (on-worker raise
-                                  (fn [rows]
-                                    (respond {:status  201
-                                              :headers json-headers
-                                              :body    (json/write-value-as-string
-                                                         {:id       (:id (first rows))
-                                                          :name     nm
-                                                          :category category
-                                                          :price    price
-                                                          :quantity quantity})})))
-                       raise)))
+        quantity (or (:quantity body) 0)
+        rows (crud-create-query pg-pool {:id id :name nm :category category :price price :quantity quantity})]
+    {:status  201
+     :headers json-headers
+     :body    (json/write-value-as-string
+                {:id       (:id (first rows))
+                 :name     nm
+                 :category category
+                 :price    price
+                 :quantity quantity})}))
 
-(defn- handle-crud-update [pg-pool req respond raise]
+(defn- handle-crud-update [pg-pool req]
   (let [id (parse-long-or-neg1 (get-in req [:params :id]))]
     (if (neg? id)
-      (respond {:status 404 :headers json-headers :body not-found-body})
+      {:status 404 :headers json-headers :body not-found-body}
       (let [body (json/read-value (:body req) json/keyword-keys-object-mapper)
             nm (or (:name body) "Updated")
             price (or (:price body) 0)
-            quantity (or (:quantity body) 0)]
-        (crud-update-query pg-pool {:name nm :price price :quantity quantity :id id}
-                           (on-worker raise
-                                      (fn [rows]
-                                        (if (seq rows)
-                                          (do
-                                            (crud-cache-evict id)
-                                            (respond {:status  200
-                                                      :headers json-headers
-                                                      :body    (json/write-value-as-string
-                                                                 {:id       id
-                                                                  :name     nm
-                                                                  :price    price
-                                                                  :quantity quantity})}))
-                                          (respond {:status 404 :headers json-headers :body not-found-body}))))
-                           raise)))))
+            quantity (or (:quantity body) 0)
+            rows (crud-update-query pg-pool {:name nm :price price :quantity quantity :id id})]
+        (if (seq rows)
+          (do
+            (crud-cache-evict id)
+            {:status  200
+             :headers json-headers
+             :body    (json/write-value-as-string
+                        {:id       id
+                         :name     nm
+                         :price    price
+                         :quantity quantity})})
+          {:status 404 :headers json-headers :body not-found-body})))))
 
-(defn- handle-delay [req respond _raise]
+(defn- handle-delay [req]
   (let [ms (parse-long-or-zero (get-in req [:params :ms]))]
     (when (pos? ms)
       (Thread/sleep ms))
-    (respond (text-response-long ms))))
+    (text-response-long ms)))
 
-(defn- handle-static [req respond _raise]
+(defn- handle-static [req]
   (let [name (get-in req [:params :filename])
         ^java.io.File f (io/file static-dir name)]
     (if (.exists f)
-      (respond {:status  200
-                :headers {hdr-ct (get-content-type ^String name) hdr-server server-name}
-                :body    f})
-      (respond {:status 404 :body not-found-body}))))
+      {:status  200
+       :headers {hdr-ct (get-content-type ^String name) hdr-server server-name}
+       :body    f}
+      {:status 404 :body not-found-body})))
 
 (defn- build-handler [{:keys [dataset pg-pool]}]
   (let [dataset (vec dataset)]
-    (async-route
+    (route
       {"/baseline11"       [(GET handle-baseline-get)
                             (POST handle-baseline-post)]
-       "/json/:count"      [(GET (fn [req res rej] (handle-json dataset req res rej)))]
+       "/json/:count"      [(GET (fn [req] (handle-json dataset req)))]
        "/echo"             [(POST handle-echo)]
-       "/async-db"         [(GET (fn [req res rej] (handle-pg pg-pool req res rej)))]
-       "/fortunes"         [(GET (fn [_ res rej] (handle-fortunes pg-pool res rej)))]
-       "/crud/items"       [(GET (fn [req res rej] (handle-crud-list pg-pool req res rej)))
-                            (POST (fn [req res rej] (handle-crud-create pg-pool req res rej)))]
-       "/crud/items/:id"   [(GET (fn [req res rej] (handle-crud-read pg-pool req res rej)))
-                            (PUT (fn [req res rej] (handle-crud-update pg-pool req res rej)))]
+       "/async-db"         [(GET (fn [req] (handle-pg pg-pool req)))]
+       "/fortunes"         [(GET (fn [_] (handle-fortunes pg-pool)))]
+       "/crud/items"       [(GET (fn [req] (handle-crud-list pg-pool req)))
+                            (POST (fn [req] (handle-crud-create pg-pool req)))]
+       "/crud/items/:id"   [(GET (fn [req] (handle-crud-read pg-pool req)))
+                            (PUT (fn [req] (handle-crud-update pg-pool req)))]
        "/delay/:ms"        [(GET handle-delay)]
        "/static/:filename" [(GET handle-static)]
-       "/"                 [(GET (fn [_ res _] (res root-response)))]})))
+       "/"                 [(GET (fn [_] root-response))]})))
 
 (defn -main [& _]
   (let [dataset (load-json (or (System/getenv "DATASET_PATH") dataset-path))
