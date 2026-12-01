@@ -1,0 +1,112 @@
+name: Bench Pangolin
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pangolin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frameworks/ring-http-exchange
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install JDK 28 EA
+        run: |
+          curl -fsSL -o /tmp/openjdk.tgz https://download.java.net/java/early_access/jdk28/26/GPL/openjdk-28-ea+26_linux-x64_bin.tar.gz
+          echo "6f8e6ab917f233ae3a880a6b6cb8a68489fcbce4778f322682b590871304147d /tmp/openjdk.tgz" | sha256sum --strict --check
+          sudo mkdir -p /usr/local/openjdk-28
+          sudo tar -xzf /tmp/openjdk.tgz --strip-components=1 -C /usr/local/openjdk-28
+          rm /tmp/openjdk.tgz
+          echo "JAVA_HOME=/usr/local/openjdk-28" >> $GITHUB_ENV
+          echo "/usr/local/openjdk-28/bin" >> $GITHUB_PATH
+
+      - name: Install Leiningen
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/technomancy/leiningen/2.11.2/bin/lein -o /usr/local/bin/lein
+          chmod +x /usr/local/bin/lein
+          mkdir -p ~/.lein/self-installs
+          curl -fsSL https://github.com/technomancy/leiningen/releases/download/2.11.2/leiningen-2.11.2-standalone.jar -o ~/.lein/self-installs/leiningen-2.11.2-standalone.jar
+          export LEIN_ROOT=1
+          lein version
+
+      - name: Fetch deps
+        env:
+          LEIN_ROOT: "1"
+        run: lein with-profile +test deps
+
+      - name: Protocol dispatch diagnostic
+        env:
+          LEIN_ROOT: "1"
+          LEIN_SNAPSHOTS_IN_RELEASE: "1"
+        run: lein with-profile +test run -m ring.proto-check || true
+
+      - name: Run benchmarks
+        env:
+          LEIN_ROOT: "1"
+          LEIN_SNAPSHOTS_IN_RELEASE: "1"
+        run: |
+          BENCH="lein with-profile +test run -m project-pangolin.bench.harness ring.bench"
+          for b in fortune-sort-render fortune-sort fortune-render-only \
+                   pg-transform-rows pg-transform-and-json json-serialize-items \
+                   keyword-access map-creation mapv-transform \
+                   persistent-vector-conj transient-vector-conj hashmap-assoc \
+                   str-concat boa-build-query parse-json-tags \
+                   concurrent-fortune-render concurrent-map-transform \
+                   var-invoke-overhead; do
+            echo "=== BENCH: $b ==="
+            $BENCH "$b" || echo "BENCH FAILED: $b"
+          done
+
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frameworks/ring-http-exchange
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Leiningen
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/technomancy/leiningen/2.11.2/bin/lein -o /usr/local/bin/lein
+          chmod +x /usr/local/bin/lein
+          mkdir -p ~/.lein/self-installs
+          curl -fsSL https://github.com/technomancy/leiningen/releases/download/2.11.2/leiningen-2.11.2-standalone.jar -o ~/.lein/self-installs/leiningen-2.11.2-standalone.jar
+          export LEIN_ROOT=1
+          lein version
+
+      - name: Swap to stock Clojure
+        run: |
+          sed -i 's/org.clojars.jj\/project-pangolin "0.1.0-SNAPSHOT"/org.clojure\/clojure "1.12.0"/' project.clj
+          sed -i '/\[org.clojure\/clojure\]/d' project.clj
+          sed -i 's/"--enable-preview" "--add-modules" "jdk.incubator.vector"//' project.clj
+          cat project.clj
+
+      - name: Fetch deps
+        env:
+          LEIN_ROOT: "1"
+        run: lein with-profile +test deps
+
+      - name: Run benchmarks
+        env:
+          LEIN_ROOT: "1"
+        run: |
+          BENCH="lein with-profile +test run -m project-pangolin.bench.harness ring.bench"
+          for b in fortune-sort-render fortune-sort fortune-render-only \
+                   pg-transform-rows pg-transform-and-json json-serialize-items \
+                   keyword-access map-creation mapv-transform \
+                   persistent-vector-conj transient-vector-conj hashmap-assoc \
+                   str-concat parse-json-tags \
+                   concurrent-fortune-render concurrent-map-transform \
+                   var-invoke-overhead; do
+            echo "=== BENCH: $b ==="
+            $BENCH "$b" || echo "BENCH FAILED: $b"
+          done

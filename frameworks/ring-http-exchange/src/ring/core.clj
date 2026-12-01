@@ -1,6 +1,5 @@
 (ns ring.core
-  (:require [clojure.core.cache :as cache]
-            [clojure.java.io :as io]
+  (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [jj.majavat :as majavat]
             [jj.majavat.renderer :as renderer]
@@ -327,19 +326,19 @@
 (def ^:private crud-hit-headers {hdr-ct ct-json hdr-server server-name "X-Cache" "HIT"})
 (def ^:private crud-miss-headers {hdr-ct ct-json hdr-server server-name "X-Cache" "MISS"})
 
-(def crud-cache (atom (cache/ttl-cache-factory {} :ttl 200)))
+(def ^:private ttl-ms 200)
+(def crud-cache (atom {}))
 
 (defn- crud-cache-get [id]
-  (let [c @crud-cache]
-    (when (cache/has? c id)
-      (swap! crud-cache cache/hit id)
-      (cache/lookup @crud-cache id))))
+  (when-let [entry (get @crud-cache id)]
+    (when (< (- (System/currentTimeMillis) ^long (:ts entry)) ttl-ms)
+      (:val entry))))
 
 (defn- crud-cache-set [id v]
-  (swap! crud-cache #(cache/miss % id v)))
+  (swap! crud-cache assoc id {:val v :ts (System/currentTimeMillis)}))
 
 (defn- crud-cache-evict [id]
-  (swap! crud-cache cache/evict id))
+  (swap! crud-cache dissoc id))
 
 (defn- transform-crud-row [row]
   {:id       (:id row)
