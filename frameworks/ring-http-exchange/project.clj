@@ -9,12 +9,15 @@
                  [org.clojars.jj/ring-http-exchange "1.4.5"]
                  [org.clojars.jj/tassu "1.0.4"]
                  [org.clojars.jj/boa-sql "1.0.12" :exclusions [org.clojars.jj/next-jdbc-adapter]]
+                 [org.clojars.jj/jdbc-strategy "1.0.12"]
                  [com.zaxxer/HikariCP "6.2.1"]
                  [org.postgresql/postgresql "42.7.14"]
                  [metosin/jsonista "1.0.0"]
                  [org.clojars.jj/majavat "2.5.6"]
                  [io.github.robaho/httpserver "1.0.29"]
                  [org.clojure/core.cache "1.2.263"]]
+
+  :profiles {:test {:dependencies [[org.clojars.bigsy/pg-embedded-clj "1.0.3"]]}}
 
   :main ^:skip-aot ring.core
 

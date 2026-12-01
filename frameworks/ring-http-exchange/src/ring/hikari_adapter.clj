@@ -1,5 +1,7 @@
 (ns ring.hikari-adapter
-  (:require [jj.sql.boa.query :as boa-query])
+  (:require [jj.sql.boa.protocol.query-builder :as query-builder]
+            [jj.sql.boa.query :as boa-query]
+            [jj.sql.boa.strategy.jdbc :as jdbc-strategy])
   (:import (java.sql Connection PreparedStatement ResultSet ResultSetMetaData)))
 
 (set! *warn-on-reflection* true)
@@ -29,6 +31,8 @@
                           (persistent! m)))))
         (persistent! result)))))
 
+(def ^:private strategy (jdbc-strategy/->JDBCStrategy))
+
 (defrecord HikariAdapter []
   boa-query/BoaQuery
   (parameterless-query [_ ds sql]
@@ -41,6 +45,9 @@
                 ^PreparedStatement stmt (doto (.prepareStatement conn ^String sql)
                                           (set-params params))
                 ^ResultSet rs (.executeQuery stmt)]
-      (resultset->maps rs))))
+      (resultset->maps rs)))
+  query-builder/QueryBuilder
+  (build-query [_ tokens]
+    (query-builder/build-query strategy tokens)))
 
 (defn ->HikariAdapter [] (HikariAdapter.))
