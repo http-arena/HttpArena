@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:dox_core/dox_core.dart';
 
@@ -17,6 +19,19 @@ class BaselineController {
   /// of a and b. A GET has no body, so there is nothing to read.
   String querySum(DoxRequest req) {
     return (req.integer('a') + req.integer('b')).toString();
+  }
+
+  /// POST /echo: the body comes back, byte for byte. The body is read
+  /// from the request (Content-Length or chunked), then sent.
+  Future<StreamFile> echo(DoxRequest req) async {
+    BytesBuilder builder = BytesBuilder(copy: false);
+    await req.httpRequest.forEach(builder.add);
+    Uint8List body = builder.takeBytes();
+    return StreamFile(
+      ContentType.binary,
+      Stream<List<int>>.value(body),
+      length: body.length,
+    );
   }
 
   String pipeline(DoxRequest req) {

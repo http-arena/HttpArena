@@ -13,6 +13,6 @@ FROM scratch
 COPY --from=build /runtime/ /
 COPY --from=build /app/build/bundle /app
 COPY resources /app/resources
-EXPOSE 8080 8082
+EXPOSE 8080 8081 8082 8443
 WORKDIR /app
 ENTRYPOINT ["/app/bin/server"]
