@@ -1,12 +1,5 @@
 <?php
 
-use function ceil;
-use function getenv;
-use function ltrim;
-use function max;
-use function parse_url;
-use function shell_exec;
-
 use Bootgly\API\Environment\Configs\Config;
 use Bootgly\API\Environment\Configs\Config\Types;
 
