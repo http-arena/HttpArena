@@ -1,0 +1,730 @@
+{
+  "framework": "naati",
+  "dir": "naati",
+  "suites": {
+    "h1": {
+      "tool": "http11probe",
+      "version": "d50d818",
+      "passed": 142,
+      "total": 159,
+      "warnings": 15,
+      "failed": [
+        {
+          "id": "RFC9112-5-INVALID-HEADER-NAME",
+          "test": "Header name with invalid characters (brackets) must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a75",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-OPTIONS-STAR",
+          "test": "OPTIONS * is the only valid asterisk-form request",
+          "expected": "2xx or 405; close/timeout = warn",
+          "got": "400, connection closed",
+          "rfc": "RFC 9112 \u00a73.2.4",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-TE-DOUBLE-CHUNKED",
+          "test": "Transfer-Encoding: chunked, chunked with CL is ambiguous",
+          "expected": "400 or 2xx",
+          "got": "501, connection closed",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Should"
+        },
+        {
+          "id": "SMUG-TE-NOT-FINAL-CHUNKED",
+          "test": "Transfer-Encoding where chunked is not final \u2014 server MUST respond with 400 (RFC 9112 \u00a76.3)",
+          "expected": "400 or close",
+          "got": "501, connection closed",
+          "rfc": "RFC 9112 \u00a76.3",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-CHUNK-BARE-SEMICOLON",
+          "test": "Chunk size with bare semicolon and no extension name must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a77.1.1",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-CHUNK-EXT-INVALID-TOKEN",
+          "test": "Chunk extension with invalid token character must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a77.1.1",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-TE-EMPTY-VALUE",
+          "test": "Transfer-Encoding with empty value must be rejected",
+          "expected": "400 or close",
+          "got": "501, connection closed",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-TE-LEADING-COMMA",
+          "test": "Transfer-Encoding with leading comma (, chunked) \u2014 RFC says empty list elements MUST be ignored",
+          "expected": "400 or 2xx",
+          "got": "501, connection closed",
+          "rfc": "RFC 9110 \u00a75.6.1",
+          "level": "Should"
+        },
+        {
+          "id": "SMUG-CHUNK-SIZE-TRAILING-OWS",
+          "test": "Chunk size with trailing whitespace before CRLF must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a77.1",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-TE-VTAB",
+          "test": "Vertical tab before 'chunked' in TE value \u2014 control char obfuscation vector",
+          "expected": "400 or close",
+          "got": "501, connection closed",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-TE-FORMFEED",
+          "test": "Form feed before 'chunked' in TE value \u2014 control char obfuscation vector",
+          "expected": "400 or close",
+          "got": "501, connection closed",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-TE-TRAILING-COMMA",
+          "test": "Transfer-Encoding: chunked, \u2014 trailing comma produces empty list element",
+          "expected": "400 or 2xx",
+          "got": "501, connection closed",
+          "rfc": "RFC 9110 \u00a75.6.1",
+          "level": "Should"
+        },
+        {
+          "id": "MAL-CONTROL-CHARS-HEADER",
+          "test": "Control characters in header value should be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "level": "Must"
+        },
+        {
+          "id": "MAL-LONG-METHOD",
+          "test": "100KB method name should be rejected",
+          "expected": "400, 501 or close",
+          "got": "414, connection closed",
+          "level": "Should"
+        },
+        {
+          "id": "MAL-NON-ASCII-HEADER-NAME",
+          "test": "Non-ASCII bytes (UTF-8 \u00eb) in header name must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "level": "Must"
+        },
+        {
+          "id": "MAL-NON-ASCII-URL",
+          "test": "Non-ASCII bytes (UTF-8 \u00e9) in URL must be rejected",
+          "expected": "400 or close",
+          "got": "404, connection left open",
+          "level": "Must"
+        },
+        {
+          "id": "MAL-URL-OVERLONG-UTF8",
+          "test": "Overlong UTF-8 encoding of / (0xC0 0xAF) in URL must be rejected",
+          "expected": "400 or close",
+          "got": "404, connection left open",
+          "level": "Must"
+        }
+      ]
+    },
+    "h2": {
+      "tool": "h2spec",
+      "version": "2.6.0",
+      "passed": 120,
+      "total": 146,
+      "failed": [
+        {
+          "id": "generic/4/4",
+          "test": "Sends a POST request with trailers",
+          "expected": "HEADERS Frame (stream_id:1)",
+          "got": "Connection closed"
+        },
+        {
+          "id": "http2/3.5/2",
+          "test": "Sends invalid connection preface",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "Error: unexpected EOF"
+        },
+        {
+          "id": "http2/4.2/2",
+          "test": "Sends a large size DATA frame that exceeds the SETTINGS_MAX_FRAME_SIZE",
+          "expected": "GOAWAY Frame (Error Code: FRAME_SIZE_ERROR) or RST_STREAM Frame (Error Code: FRAME_SIZE_ERROR) or Connection closed",
+          "got": "WINDOW_UPDATE Frame (length:4, flags:0x00, stream_id:1)"
+        },
+        {
+          "id": "http2/4.2/3",
+          "test": "Sends a large size HEADERS frame that exceeds the SETTINGS_MAX_FRAME_SIZE",
+          "expected": "GOAWAY Frame (Error Code: FRAME_SIZE_ERROR) or Connection closed",
+          "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/5.1/1",
+          "test": "idle: Sends a DATA frame",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "Timeout"
+        },
+        {
+          "id": "http2/5.1/3",
+          "test": "idle: Sends a WINDOW_UPDATE frame",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "Timeout"
+        },
+        {
+          "id": "http2/5.1/5",
+          "test": "half closed (remote): Sends a DATA frame",
+          "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+          "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/5.1/8",
+          "test": "closed: Sends a DATA frame after sending RST_STREAM frame",
+          "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+          "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/5.1/11",
+          "test": "closed: Sends a DATA frame",
+          "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+          "got": "Timeout"
+        },
+        {
+          "id": "http2/6.9.1/3",
+          "test": "Sends multiple WINDOW_UPDATE frames increasing the flow control window to above 2^31-1 on a stream",
+          "expected": "RST_STREAM Frame (Error Code: FLOW_CONTROL_ERROR)",
+          "got": "RST_STREAM Frame (length:4, flags:0x00, stream_id:1)"
+        },
+        {
+          "id": "http2/8.1.2/1",
+          "test": "Sends a HEADERS frame that contains the header field name in uppercase letters",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/8.1.2.1/1",
+          "test": "Sends a HEADERS frame that contains a unknown pseudo-header field",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/8.1.2.1/2",
+          "test": "Sends a HEADERS frame that contains the pseudo-header field defined for response",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/8.1.2.1/4",
+          "test": "Sends a HEADERS frame that contains a pseudo-header field that appears in a header block after a regular header field",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/8.1.2.2/1",
+          "test": "Sends a HEADERS frame that contains the connection-specific header field",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/8.1.2.2/2",
+          "test": "Sends a HEADERS frame that contains the TE header field with any value other than \"trailers\"",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/8.1.2.3/1",
+          "test": "Sends a HEADERS frame with empty \":path\" pseudo-header field",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/8.1.2.3/2",
+          "test": "Sends a HEADERS frame that omits \":method\" pseudo-header field",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/8.1.2.3/3",
+          "test": "Sends a HEADERS frame that omits \":scheme\" pseudo-header field",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/8.1.2.3/4",
+          "test": "Sends a HEADERS frame that omits \":path\" pseudo-header field",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/8.1.2.3/5",
+          "test": "Sends a HEADERS frame with duplicated \":method\" pseudo-header field",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/8.1.2.3/6",
+          "test": "Sends a HEADERS frame with duplicated \":scheme\" pseudo-header field",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/8.1.2.3/7",
+          "test": "Sends a HEADERS frame with duplicated \":path\" pseudo-header field",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/8.1.2.6/1",
+          "test": "Sends a HEADERS frame with the \"content-length\" header field which does not equal the DATA frame payload length",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/8.1.2.6/2",
+          "test": "Sends a HEADERS frame with the \"content-length\" header field which does not equal the sum of the multiple DATA frames payload length",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "hpack/5.2/1",
+          "test": "Sends a Huffman-encoded string literal representation with padding longer than 7 bits",
+          "expected": "GOAWAY Frame (Error Code: COMPRESSION_ERROR) or Connection closed",
+          "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+        }
+      ],
+      "listeners": {
+        "tls": {
+          "passed": 121,
+          "total": 146,
+          "failed": [
+            {
+              "id": "generic/4/4",
+              "test": "Sends a POST request with trailers",
+              "expected": "HEADERS Frame (stream_id:1)",
+              "got": "Connection closed"
+            },
+            {
+              "id": "http2/4.2/2",
+              "test": "Sends a large size DATA frame that exceeds the SETTINGS_MAX_FRAME_SIZE",
+              "expected": "GOAWAY Frame (Error Code: FRAME_SIZE_ERROR) or RST_STREAM Frame (Error Code: FRAME_SIZE_ERROR) or Connection closed",
+              "got": "WINDOW_UPDATE Frame (length:4, flags:0x00, stream_id:1)"
+            },
+            {
+              "id": "http2/4.2/3",
+              "test": "Sends a large size HEADERS frame that exceeds the SETTINGS_MAX_FRAME_SIZE",
+              "expected": "GOAWAY Frame (Error Code: FRAME_SIZE_ERROR) or Connection closed",
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/5.1/1",
+              "test": "idle: Sends a DATA frame",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "Timeout"
+            },
+            {
+              "id": "http2/5.1/3",
+              "test": "idle: Sends a WINDOW_UPDATE frame",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "Timeout"
+            },
+            {
+              "id": "http2/5.1/5",
+              "test": "half closed (remote): Sends a DATA frame",
+              "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/5.1/8",
+              "test": "closed: Sends a DATA frame after sending RST_STREAM frame",
+              "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/5.1/11",
+              "test": "closed: Sends a DATA frame",
+              "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+              "got": "Timeout"
+            },
+            {
+              "id": "http2/6.9.1/3",
+              "test": "Sends multiple WINDOW_UPDATE frames increasing the flow control window to above 2^31-1 on a stream",
+              "expected": "RST_STREAM Frame (Error Code: FLOW_CONTROL_ERROR)",
+              "got": "RST_STREAM Frame (length:4, flags:0x00, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2/1",
+              "test": "Sends a HEADERS frame that contains the header field name in uppercase letters",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.1/1",
+              "test": "Sends a HEADERS frame that contains a unknown pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.1/2",
+              "test": "Sends a HEADERS frame that contains the pseudo-header field defined for response",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.1/4",
+              "test": "Sends a HEADERS frame that contains a pseudo-header field that appears in a header block after a regular header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.2/1",
+              "test": "Sends a HEADERS frame that contains the connection-specific header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.2/2",
+              "test": "Sends a HEADERS frame that contains the TE header field with any value other than \"trailers\"",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.3/1",
+              "test": "Sends a HEADERS frame with empty \":path\" pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.3/2",
+              "test": "Sends a HEADERS frame that omits \":method\" pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.3/3",
+              "test": "Sends a HEADERS frame that omits \":scheme\" pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.3/4",
+              "test": "Sends a HEADERS frame that omits \":path\" pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.3/5",
+              "test": "Sends a HEADERS frame with duplicated \":method\" pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.3/6",
+              "test": "Sends a HEADERS frame with duplicated \":scheme\" pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.3/7",
+              "test": "Sends a HEADERS frame with duplicated \":path\" pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.6/1",
+              "test": "Sends a HEADERS frame with the \"content-length\" header field which does not equal the DATA frame payload length",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.6/2",
+              "test": "Sends a HEADERS frame with the \"content-length\" header field which does not equal the sum of the multiple DATA frames payload length",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "hpack/5.2/1",
+              "test": "Sends a Huffman-encoded string literal representation with padding longer than 7 bits",
+              "expected": "GOAWAY Frame (Error Code: COMPRESSION_ERROR) or Connection closed",
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+            }
+          ]
+        },
+        "h2c": {
+          "passed": 120,
+          "total": 146,
+          "failed": [
+            {
+              "id": "generic/4/4",
+              "test": "Sends a POST request with trailers",
+              "expected": "HEADERS Frame (stream_id:1)",
+              "got": "Connection closed"
+            },
+            {
+              "id": "http2/3.5/2",
+              "test": "Sends invalid connection preface",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "Error: unexpected EOF"
+            },
+            {
+              "id": "http2/4.2/2",
+              "test": "Sends a large size DATA frame that exceeds the SETTINGS_MAX_FRAME_SIZE",
+              "expected": "GOAWAY Frame (Error Code: FRAME_SIZE_ERROR) or RST_STREAM Frame (Error Code: FRAME_SIZE_ERROR) or Connection closed",
+              "got": "WINDOW_UPDATE Frame (length:4, flags:0x00, stream_id:1)"
+            },
+            {
+              "id": "http2/4.2/3",
+              "test": "Sends a large size HEADERS frame that exceeds the SETTINGS_MAX_FRAME_SIZE",
+              "expected": "GOAWAY Frame (Error Code: FRAME_SIZE_ERROR) or Connection closed",
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/5.1/1",
+              "test": "idle: Sends a DATA frame",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "Timeout"
+            },
+            {
+              "id": "http2/5.1/3",
+              "test": "idle: Sends a WINDOW_UPDATE frame",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "Timeout"
+            },
+            {
+              "id": "http2/5.1/5",
+              "test": "half closed (remote): Sends a DATA frame",
+              "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/5.1/8",
+              "test": "closed: Sends a DATA frame after sending RST_STREAM frame",
+              "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/5.1/11",
+              "test": "closed: Sends a DATA frame",
+              "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+              "got": "Timeout"
+            },
+            {
+              "id": "http2/6.9.1/3",
+              "test": "Sends multiple WINDOW_UPDATE frames increasing the flow control window to above 2^31-1 on a stream",
+              "expected": "RST_STREAM Frame (Error Code: FLOW_CONTROL_ERROR)",
+              "got": "RST_STREAM Frame (length:4, flags:0x00, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2/1",
+              "test": "Sends a HEADERS frame that contains the header field name in uppercase letters",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.1/1",
+              "test": "Sends a HEADERS frame that contains a unknown pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.1/2",
+              "test": "Sends a HEADERS frame that contains the pseudo-header field defined for response",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.1/4",
+              "test": "Sends a HEADERS frame that contains a pseudo-header field that appears in a header block after a regular header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.2/1",
+              "test": "Sends a HEADERS frame that contains the connection-specific header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.2/2",
+              "test": "Sends a HEADERS frame that contains the TE header field with any value other than \"trailers\"",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.3/1",
+              "test": "Sends a HEADERS frame with empty \":path\" pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.3/2",
+              "test": "Sends a HEADERS frame that omits \":method\" pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.3/3",
+              "test": "Sends a HEADERS frame that omits \":scheme\" pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.3/4",
+              "test": "Sends a HEADERS frame that omits \":path\" pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.3/5",
+              "test": "Sends a HEADERS frame with duplicated \":method\" pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.3/6",
+              "test": "Sends a HEADERS frame with duplicated \":scheme\" pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.3/7",
+              "test": "Sends a HEADERS frame with duplicated \":path\" pseudo-header field",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.6/1",
+              "test": "Sends a HEADERS frame with the \"content-length\" header field which does not equal the DATA frame payload length",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.6/2",
+              "test": "Sends a HEADERS frame with the \"content-length\" header field which does not equal the sum of the multiple DATA frames payload length",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:150, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "hpack/5.2/1",
+              "test": "Sends a Huffman-encoded string literal representation with padding longer than 7 bits",
+              "expected": "GOAWAY Frame (Error Code: COMPRESSION_ERROR) or Connection closed",
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+            }
+          ]
+        }
+      }
+    },
+    "h3": {
+      "tool": "h3spec",
+      "version": "v0.1.15",
+      "passed": 62,
+      "total": 85,
+      "failed": [
+        {
+          "id": "QUIC servers MUST send STREAM_STATE_ERROR if STOP_SENDING is received for a non-existing stream [Transport 19.5]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "QUIC servers MUST send STREAM_STATE_ERROR if MAX_STREAM_DATA is received for a stream that has not yet been created [Transport 19.10]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "QUIC servers MUST send STREAM_STATE_ERROR if MAX_STREAM_DATA is received for a receive-only stream [Transport 19.10]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "QUIC servers MUST send STREAM_LIMIT_ERROR or FRAME_ENCODING_ERROR if invalid STREAMS_BLOCKED is received [Transport 19.14]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST send H3_MESSAGE_ERROR if a pseudo-header is duplicated [HTTP/3 4.3.1]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST send H3_MESSAGE_ERROR if mandatory pseudo-header fields are absent [HTTP/3 4.3.1]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST send H3_MESSAGE_ERROR if prohibited pseudo-header fields are present [HTTP/3 4.3]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST send H3_MESSAGE_ERROR if pseudo-header fields exist after fields [HTTP/3 4.3]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST treat a request with connection as malformed [HTTP/3 4.2]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST treat a request with keep-alive as malformed [HTTP/3 4.2]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST treat a request with proxy-connection as malformed [HTTP/3 4.2]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST treat a request with transfer-encoding as malformed [HTTP/3 4.2]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST treat a request with upgrade as malformed [HTTP/3 4.2]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST treat a request with te as malformed [HTTP/3 4.2]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST send H3_ID_ERROR if CANCEL_PUSH names a push ID not allowed [HTTP/3 7.2.3]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST send H3_ID_ERROR if MAX_PUSH_ID goes down [HTTP/3 7.2.7]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST send H3_ID_ERROR if GOAWAY goes up [HTTP/3 5.2]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST send QPACK_DECOMPRESSION_FAILED if an invalid static table index exists in a field line representation [QPACK 3.1]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST send QPACK_DECOMPRESSION_FAILED if a field line references a dynamic table entry that is not there [QPACK 2.2.3]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST send QPACK_DECOMPRESSION_FAILED if a field line is cut short [QPACK 2.2.3]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST send QPACK_DECOMPRESSION_FAILED if a Huffman string is badly padded [QPACK 4.1.2]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST NOT buffer an over-long frame on a control stream [HTTP/3 7.1]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST send QPACK_DECODER_STREAM_ERROR if Insert Count Increment is 0 [QPACK 4.4.3]",
+          "got": "did not get expected exception: QUICException"
+        }
+      ]
+    }
+  }
+}
