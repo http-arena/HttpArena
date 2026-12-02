@@ -2,14 +2,16 @@
 // Uses Goose's built-in stdlib `json` module (stdlib/json.goose) for both parsing
 // /data/dataset.json at startup and serializing /json/{count}?m={multiplier} per request.
 // Answers /baseline11 (GET/POST), /baseline2 (GET), /json/{count}?m={multiplier} (GET),
-// /echo (POST), and /pipeline (fallback); /static/* and /pipeline are served by naati's
-// native static-file and return fast paths configured in naati.conf.
+// /echo (POST), /delay/{ms} (GET, non-blocking CS_DELAY timer), /spec (GET/HEAD/OPTIONS/POST),
+// /spec/headers (GET/POST), /benchmark.BenchmarkService/GetSum (POST unary gRPC), and
+// /pipeline (fallback); /static/* and /pipeline run on naati's native fast paths.
 import std;
 import json;
 import core.sys;
 import http.hsys;
 import http.hreq;
 import http.hstate;
+import http.hvar;
 import http.hout;
 import http.hmods;
 import http.hconn;
@@ -42,6 +44,8 @@ var arena_items: ArenaItem[64] = [ArenaItem {}; 64];
 var arena_item_count: i64 = 0;
 var arena_loaded: bool = false;
 var arena_echo_buf: u8[>..<] = [];
+var arena_num_buf: u8[>..<] = [];
+var arena_hdr_buf: u8[>..<] = [];
 
 fn arena_intern(s: const u8[:]) -> ArenaStr {
     let off = arena_str_pool.len;
@@ -116,6 +120,18 @@ fn arena_parse_int(s: const u8[:]) -> i64 {
     return if neg { -n } else { n };
 }
 
+fn arena_parse_nonneg(s: const u8[:]) -> i64 {
+    if s.len == 0 { return -1; }
+    var n: i64 = 0;
+    for i in s.len {
+        let ch = s[i];
+        if ch < '0' || ch > '9' { return -1; }
+        n = n * 10 + (ch - '0') as i64;
+        if n > 600000 { return 600000; }
+    }
+    return n;
+}
+
 fn arena_sum_args(args: const u8[:]) -> i64 {
     if args.len == 0 { return 0; }
     var sum: i64 = 0;
@@ -149,17 +165,105 @@ fn arena_arg_m(args: const u8[:]) -> i64 {
     return 1;
 }
 
-// ---- response helper ----
+// ---- response helpers ----
 
 fn arena_send_resp(r: Req&, status: i64, ctype: const u8[:], body: const u8[:]) -> i64 {
+    if r.method == M_HEAD { r.header_only = true; }
     r.o_status = status;
     r.o_clen = body.len;
     r.o_ctype = rq_add(r, ctype);
     var done = false;
     let rc = hm_send_header(r, done);
     if done { return rc; }
-    ho_buf.append(body);
+    if !r.header_only { ho_buf.append(body); }
     return RC_OK;
+}
+
+fn arena_send_spec_headers(r: Req&) -> i64 {
+    arena_hdr_buf.clear();
+    hv_headers(r) { hn, hval =>
+        arena_hdr_buf.append(hn);
+        arena_hdr_buf.append(": ");
+        arena_hdr_buf.append(hval);
+        arena_hdr_buf.push('\n');
+    };
+    return arena_send_resp(r, 200, "text/plain", arena_hdr_buf[..]);
+}
+
+// ---- unary gRPC: benchmark.BenchmarkService/GetSum (SumRequest -> SumReply) ----
+
+fn arena_read_varint(buf: const u8[:], pos: i64&, lim: i64, out: u64&) -> bool {
+    var val: u64 = 0;
+    var shift: u64 = 0;
+    while pos < lim {
+        let b = buf[pos] as u64;
+        pos++;
+        val = val | ((b & 0x7f) << shift);
+        if (b & 0x80) == 0 { out = val; return true; }
+        shift += 7;
+        if shift >= 64 { return false; }
+    }
+    return false;
+}
+
+fn arena_write_varint(out: u8[>..<]&, v0: u64) {
+    var v = v0;
+    loop {
+        if v < 0x80 { out.push(v as u8); break; }
+        out.push(((v & 0x7f) | 0x80) as u8);
+        v = v >> 7;
+    }
+}
+
+fn arena_handle_grpc_sum(r: Req&, body: const u8[:]) -> i64 {
+    var a: i64 = 0;
+    var b: i64 = 0;
+    if body.len >= 5 && body[0] == 0 {
+        let plen = ((body[1] as i64) << 24) | ((body[2] as i64) << 16) | ((body[3] as i64) << 8) | (body[4] as i64);
+        var lim = 5 + plen;
+        if lim > body.len { lim = body.len; }
+        var p: i64 = 5;
+        while p < lim {
+            var tag: u64 = 0;
+            if !arena_read_varint(body, p, lim, tag) { break; }
+            let fnum = tag >> 3;
+            let wt = tag & 7;
+            if wt == 0 {
+                var val: u64 = 0;
+                if !arena_read_varint(body, p, lim, val) { break; }
+                let sv = ((val as u32) as i32) as i64;
+                if fnum == 1 { a = sv; }
+                else if fnum == 2 { b = sv; }
+            } else if wt == 1 {
+                p += 8;
+            } else if wt == 2 {
+                var slen: u64 = 0;
+                if !arena_read_varint(body, p, lim, slen) { break; }
+                p += slen as i64;
+            } else if wt == 5 {
+                p += 4;
+            } else {
+                break;
+            }
+        }
+    }
+    let res = (a + b) as i32;
+    arena_num_buf.clear();
+    // 5-byte gRPC frame header (flag=0, big-endian length filled below)
+    arena_num_buf.push(0);
+    arena_num_buf.push(0);
+    arena_num_buf.push(0);
+    arena_num_buf.push(0);
+    arena_num_buf.push(0);
+    // Protobuf SumReply: field 1 (int32 result), wire type 0 (varint) => tag 0x08
+    arena_num_buf.push(8);
+    arena_write_varint(arena_num_buf, (res as i64) as u64);
+    let mlen = arena_num_buf.len - 5;
+    arena_num_buf[1] = ((mlen >> 24) & 0xff) as u8;
+    arena_num_buf[2] = ((mlen >> 16) & 0xff) as u8;
+    arena_num_buf[3] = ((mlen >> 8) & 0xff) as u8;
+    arena_num_buf[4] = (mlen & 0xff) as u8;
+    return arena_send_resp(r, 200, "application/grpc", arena_num_buf[..]);
 }
 
 // ---- GET /json/{count}?m={multiplier} (serialized via stdlib/json.goose) ----
@@ -239,7 +343,70 @@ fn arena_json_handler(r: Req&, uri: const u8[:]) -> i64 {
     return arena_send_resp(r, 200, "application/json", out[..]);
 }
 
-// ---- async POST body completion callback (UM_ARENA) ----
+// ---- fast inline body parse for already-buffered small POST /baseline11 ----
+// Returns true and writes parsed body bytes into arena_echo_buf only when the
+// entire HTTP/1.1 body (CL or simple chunked without trailers/extensions) is
+// already buffered in c.ib. On any partial, large, or unusual framing, returns
+// false without modifying c.in_pos so UM_ARENA handles it via the full reader.
+
+fn arena_try_inline_post(r: Req&) -> bool {
+    var c .= hn_conns.items[r.conn];
+    if c.h2s >= 0 || c.h3s >= 0 || r.sr >= 0 || r.h_expect.off >= 0 { return false; }
+    if !r.chunked {
+        if r.content_length_n < 0 || r.content_length_n > 256 { return false; }
+        if c.cl_left != r.content_length_n { return false; }
+        let have = c.ib_len - c.in_pos;
+        if have < c.cl_left { return false; }
+        arena_echo_buf.clear();
+        if c.cl_left > 0 {
+            arena_echo_buf.append(hn_mem.items[c.ib_off + c.in_pos..c.ib_off + c.in_pos + c.cl_left]);
+            c.in_pos += c.cl_left;
+            c.cl_left = 0;
+        }
+        r.discard_body = true;
+        r.lingering_close = false;
+        return true;
+    }
+    // Chunked: scan chunks completely within c.ib[c.in_pos..c.ib_len].
+    var pos = c.in_pos;
+    let lim = c.ib_len;
+    arena_echo_buf.clear();
+    loop {
+        if pos >= lim { return false; }
+        var sz: i64 = 0;
+        var digits = 0;
+        while pos < lim {
+            let d = hn_hex(hn_mem.items[c.ib_off + pos]);
+            if d < 0 { break; }
+            sz = sz * 16 + d;
+            digits++;
+            pos++;
+            if sz > 256 || digits > 8 { return false; }
+        }
+        if digits == 0 || pos + 1 >= lim { return false; }
+        if hn_mem.items[c.ib_off + pos] != 13 || hn_mem.items[c.ib_off + pos + 1] != 10 { return false; }
+        pos += 2;
+        if sz == 0 {
+            if pos + 1 >= lim { return false; }
+            if hn_mem.items[c.ib_off + pos] != 13 || hn_mem.items[c.ib_off + pos + 1] != 10 { return false; }
+            pos += 2;
+            c.in_pos = pos;
+            r.ck_state = 100;
+            r.discard_body = true;
+            r.lingering_close = false;
+            return true;
+        }
+        if pos + sz + 2 > lim { return false; }
+        if arena_echo_buf.len + sz > 256 { return false; }
+        arena_echo_buf.append(hn_mem.items[c.ib_off + pos..c.ib_off + pos + sz]);
+        pos += sz;
+        if hn_mem.items[c.ib_off + pos] != 13 || hn_mem.items[c.ib_off + pos + 1] != 10 { return false; }
+        pos += 2;
+    }
+    return false;
+}
+
+// ---- async request body completion callback (UM_ARENA) ----
 
 fn arena_post_finish(idx: i64, ui: i64) {
     var c .= hn_conns.items[idx];
@@ -264,64 +431,137 @@ fn arena_post_finish(idx: i64, ui: i64) {
     u.phase = UP_DONE;
     hn_untimer(c);
     ho_reset();
-    if uri == "/echo" {
+    if uri == "/echo" || (uri == "/spec" && r.method == M_POST) {
         let rc = arena_send_resp(r, 200, "application/octet-stream", arena_echo_buf[..]);
         up_client_run(idx, rc);
         return;
     }
+    if uri == "/spec" && r.method == M_OPTIONS {
+        let _ = oh_push(r, "Allow", "GET, HEAD, POST, OPTIONS");
+        let rc = arena_send_resp(r, 200, "text/plain", "");
+        up_client_run(idx, rc);
+        return;
+    }
+    if uri == "/spec/headers" {
+        let rc = arena_send_spec_headers(r);
+        up_client_run(idx, rc);
+        return;
+    }
+    if uri == "/benchmark.BenchmarkService/GetSum" {
+        let rc = arena_handle_grpc_sum(r, arena_echo_buf[..]);
+        up_client_run(idx, rc);
+        return;
+    }
     let sum = arena_sum_args(rq_s(r, r.args)) + arena_parse_int(arena_echo_buf[..]);
-    var out: u8[>..<] = [];
-    format(out, sum);
-    let rc = arena_send_resp(r, 200, "text/plain", out[..]);
+    arena_num_buf.clear();
+    format(arena_num_buf, sum);
+    let rc = arena_send_resp(r, 200, "text/plain", arena_num_buf[..]);
     up_client_run(idx, rc);
+}
+
+fn arena_start_body(r: Req&) -> i64 {
+    let ui = up_get(r.conn);
+    var u .= up_pool.items[ui];
+    u.loc = r.loc;
+    u.phase = UP_IDLE;
+    u.module = UM_ARENA;
+    return RC_UPSTREAM;
 }
 
 // ---- main location handler ----
 
 fn arena_handler(r: Req&) -> i64 {
+    let uri = rq_s(r, r.uri);
+    if uri == "/spec" {
+        if r.method == M_POST {
+            return arena_start_body(r);
+        }
+        if r.method == M_OPTIONS {
+            if r.chunked || r.content_length_n > 0 {
+                return arena_start_body(r);
+            }
+            let _ = oh_push(r, "Allow", "GET, HEAD, POST, OPTIONS");
+            return arena_send_resp(r, 200, "text/plain", "");
+        }
+        if r.method == M_GET || r.method == M_HEAD {
+            let drc = hn_discard_body(r);
+            if drc != 0 { return drc; }
+            return arena_send_resp(r, 200, "text/plain", "spec ok");
+        }
+        let drc = hn_discard_body(r);
+        if drc != 0 { return drc; }
+        return arena_send_resp(r, 405, "text/plain", "Method Not Allowed");
+    }
+    if uri == "/spec/headers" {
+        if r.method == M_POST {
+            return arena_start_body(r);
+        }
+        if r.method == M_GET || r.method == M_HEAD {
+            let drc = hn_discard_body(r);
+            if drc != 0 { return drc; }
+            return arena_send_spec_headers(r);
+        }
+        let drc = hn_discard_body(r);
+        if drc != 0 { return drc; }
+        return arena_send_resp(r, 405, "text/plain", "Method Not Allowed");
+    }
     if (r.method & (M_GET | M_POST | M_HEAD)) == 0 {
         let drc = hn_discard_body(r);
         if drc != 0 { return drc; }
         return arena_send_resp(r, 405, "text/plain", "Method Not Allowed");
     }
-    let uri = rq_s(r, r.uri);
+    if uri == "/baseline2" {
+        let drc = hn_discard_body(r);
+        if drc != 0 { return drc; }
+        arena_num_buf.clear();
+        format(arena_num_buf, arena_sum_args(rq_s(r, r.args)));
+        return arena_send_resp(r, 200, "text/plain", arena_num_buf[..]);
+    }
+    if uri == "/baseline11" {
+        if r.method == M_POST {
+            if arena_try_inline_post(r) {
+                let sum = arena_sum_args(rq_s(r, r.args)) + arena_parse_int(arena_echo_buf[..]);
+                arena_num_buf.clear();
+                format(arena_num_buf, sum);
+                return arena_send_resp(r, 200, "text/plain", arena_num_buf[..]);
+            }
+            return arena_start_body(r);
+        }
+        let drc = hn_discard_body(r);
+        if drc != 0 { return drc; }
+        arena_num_buf.clear();
+        format(arena_num_buf, arena_sum_args(rq_s(r, r.args)));
+        return arena_send_resp(r, 200, "text/plain", arena_num_buf[..]);
+    }
+    if uri.len > 6 && uri[..6] == "/json/" {
+        return arena_json_handler(r, uri);
+    }
+    if uri.len > 7 && uri[..7] == "/delay/" {
+        let drc = hn_discard_body(r);
+        if drc != 0 { return drc; }
+        let ms = arena_parse_nonneg(uri[7..]);
+        if ms < 0 {
+            return arena_send_resp(r, 400, "text/plain", "Bad Request");
+        }
+        if ms > 0 && r.wake_kind == 0 {
+            r.wake_ms = ms + 1;
+            r.wake_kind = 2;
+            return RC_AGAIN;
+        }
+        arena_num_buf.clear();
+        format(arena_num_buf, ms);
+        return arena_send_resp(r, 200, "text/plain", arena_num_buf[..]);
+    }
+    if uri == "/benchmark.BenchmarkService/GetSum" && r.method == M_POST {
+        return arena_start_body(r);
+    }
     if uri == "/pipeline" {
         let drc = hn_discard_body(r);
         if drc != 0 { return drc; }
         return arena_send_resp(r, 200, "text/plain", "ok");
     }
-    if uri.len > 6 && uri[..6] == "/json/" {
-        return arena_json_handler(r, uri);
-    }
-    if uri == "/baseline2" {
-        let drc = hn_discard_body(r);
-        if drc != 0 { return drc; }
-        var out: u8[>..<] = [];
-        format(out, arena_sum_args(rq_s(r, r.args)));
-        return arena_send_resp(r, 200, "text/plain", out[..]);
-    }
-    if uri == "/baseline11" {
-        if r.method == M_POST {
-            let ui = up_get(r.conn);
-            var u .= up_pool.items[ui];
-            u.loc = r.loc;
-            u.phase = UP_IDLE;
-            u.module = UM_ARENA;
-            return RC_UPSTREAM;
-        }
-        let drc = hn_discard_body(r);
-        if drc != 0 { return drc; }
-        var out: u8[>..<] = [];
-        format(out, arena_sum_args(rq_s(r, r.args)));
-        return arena_send_resp(r, 200, "text/plain", out[..]);
-    }
     if uri == "/echo" && r.method == M_POST {
-        let ui = up_get(r.conn);
-        var u .= up_pool.items[ui];
-        u.loc = r.loc;
-        u.phase = UP_IDLE;
-        u.module = UM_ARENA;
-        return RC_UPSTREAM;
+        return arena_start_body(r);
     }
     let drc = hn_discard_body(r);
     if drc != 0 { return drc; }
