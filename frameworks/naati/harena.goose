@@ -14,6 +14,7 @@ import http.hstate;
 import http.hvar;
 import http.hout;
 import http.hmods;
+import http.haccess;
 import http.hconn;
 import http.h2;
 import upstream.uengine;
@@ -47,6 +48,10 @@ var arena_loaded: bool = false;
 var arena_echo_buf: u8[>..<] = [];
 var arena_num_buf: u8[>..<] = [];
 var arena_hdr_buf: u8[>..<] = [];
+var arena_ws_key: u8[>..<] = [];
+var arena_ws_tmp: u8[>..<] = [];
+var arena_ws_b64: u8[>..<] = [];
+var arena_ws_out: u8[>..<] = [];
 
 fn arena_intern(s: const u8[:]) -> ArenaStr {
     let off = arena_str_pool.len;
@@ -470,10 +475,369 @@ fn arena_start_body(r: Req&) -> i64 {
     return RC_UPSTREAM;
 }
 
+// ---- RFC 6455 WebSocket echo (/ws: echo-ws, echo-ws-pipeline, echo-ws-limited) ----
+
+inline fn arena_tolower(ch: u8) -> u8 {
+    return if ch >= 'A' && ch <= 'Z' { ch + 32 } else { ch };
+}
+
+fn arena_ieq(a: const u8[:], b: const u8[:]) -> bool {
+    if a.len != b.len { return false; }
+    for i in a.len {
+        if arena_tolower(a[i]) != arena_tolower(b[i]) { return false; }
+    }
+    return true;
+}
+
+fn arena_has_token_ci(val: const u8[:], tok: const u8[:]) -> bool {
+    var p: i64 = 0;
+    while p < val.len {
+        while p < val.len && (val[p] == ' ' || val[p] == 9 || val[p] == ',') { p++; }
+        let s = p;
+        while p < val.len && val[p] != ',' { p++; }
+        var e = p;
+        while e > s && (val[e - 1] == ' ' || val[e - 1] == 9) { e--; }
+        if e > s && arena_ieq(val[s..e], tok) { return true; }
+    }
+    return false;
+}
+
+fn arena_ws_append_ob(c: Conn&, src: const u8[:]) {
+    if src.len == 0 { return; }
+    if c.ob_pos > 0 && c.ob_pos < c.ob_len {
+        let rem = c.ob_len - c.ob_pos;
+        hn_mem.items[c.ob_off..c.ob_off + rem].move_from(hn_mem.items[c.ob_off + c.ob_pos..c.ob_off + c.ob_len]);
+        c.ob_len = rem;
+        c.ob_pos = 0;
+    } else if c.ob_pos == c.ob_len {
+        c.ob_pos = 0;
+        c.ob_len = 0;
+    }
+    if c.ob_len + src.len > c.ob_cap {
+        hn_grow(c.ob_off, c.ob_cap, c.ob_len + src.len);
+    }
+    hn_mem.items[c.ob_off + c.ob_len..c.ob_off + c.ob_len + src.len].move_from(src);
+    c.ob_len += src.len;
+}
+
+fn arena_ws_flush_ob(idx: i64) -> i64 {
+    // 1 all flushed, 0 E_AGAIN (pending in c.ob), -1 fatal error (connection closed)
+    var c .= hn_conns.items[idx];
+    while c.ob_pos < c.ob_len {
+        let n = cn_write(c, hn_mem.items[c.ob_off + c.ob_pos..c.ob_off + c.ob_len]);
+        if n > 0 {
+            c.ob_pos += n;
+        } else if n < 0 && -n == E_AGAIN {
+            return 0;
+        } else {
+            c.err = true;
+            hn_close(idx);
+            return -1;
+        }
+    }
+    c.ob_pos = 0;
+    c.ob_len = 0;
+    return 1;
+}
+
+fn arena_ws_write_out(idx: i64) -> i64 {
+    // Sends arena_ws_out directly through cn_write, spilling any unsent tail into c.ob.
+    if arena_ws_out.len == 0 { return 1; }
+    var c .= hn_conns.items[idx];
+    if c.ob_pos < c.ob_len {
+        arena_ws_append_ob(c, arena_ws_out[..]);
+        return arena_ws_flush_ob(idx);
+    }
+    let n = cn_write(c, arena_ws_out[..]);
+    if n == arena_ws_out.len { return 1; }
+    if n >= 0 {
+        arena_ws_append_ob(c, arena_ws_out[n..]);
+        return 0;
+    }
+    if -n == E_AGAIN {
+        arena_ws_append_ob(c, arena_ws_out[..]);
+        return 0;
+    }
+    c.err = true;
+    hn_close(idx);
+    return -1;
+}
+
+inline fn arena_ws_append_hdr(out: u8[>..<]&, b0: u8, plen: i64) {
+    out.push(b0);
+    if plen < 126 {
+        out.push(plen as u8);
+    } else if plen < 65536 {
+        out.push(126);
+        out.push(((plen >> 8) & 0xff) as u8);
+        out.push((plen & 0xff) as u8);
+    } else {
+        out.push(127);
+        out.push(((plen >> 56) & 0xff) as u8);
+        out.push(((plen >> 48) & 0xff) as u8);
+        out.push(((plen >> 40) & 0xff) as u8);
+        out.push(((plen >> 32) & 0xff) as u8);
+        out.push(((plen >> 24) & 0xff) as u8);
+        out.push(((plen >> 16) & 0xff) as u8);
+        out.push(((plen >> 8) & 0xff) as u8);
+        out.push((plen & 0xff) as u8);
+    }
+}
+
+fn arena_ws_upgrade(r: Req&) -> i64 {
+    var c .= hn_conns.items[r.conn];
+    if r.method != M_GET || r.http_version < 1001 || c.h2s >= 0 || c.h3s >= 0 || r.sr >= 0 {
+        let drc = hn_discard_body(r);
+        if drc != 0 { return drc; }
+        return arena_send_resp(r, 400, "text/plain", "Bad Request");
+    }
+    var has_upg = false;
+    var has_conn = false;
+    var has_ver = false;
+    arena_ws_key.clear();
+    hv_headers(r) { hn, hval =>
+        if arena_ieq(hn, "upgrade") {
+            if arena_has_token_ci(hval, "websocket") { has_upg = true; }
+        } else if arena_ieq(hn, "connection") {
+            if arena_has_token_ci(hval, "upgrade") { has_conn = true; }
+        } else if arena_ieq(hn, "sec-websocket-key") {
+            var s: i64 = 0;
+            var e = hval.len;
+            while s < e && (hval[s] == ' ' || hval[s] == 9) { s++; }
+            while e > s && (hval[e - 1] == ' ' || hval[e - 1] == 9) { e--; }
+            if e > s && e - s <= 128 {
+                arena_ws_key.clear();
+                arena_ws_key.append(hval[s..e]);
+            }
+        } else if arena_ieq(hn, "sec-websocket-version") {
+            var s: i64 = 0;
+            var e = hval.len;
+            while s < e && (hval[s] == ' ' || hval[s] == 9) { s++; }
+            while e > s && (hval[e - 1] == ' ' || hval[e - 1] == 9) { e--; }
+            if e - s == 2 && hval[s] == '1' && hval[s + 1] == '3' { has_ver = true; }
+        }
+    };
+    if !has_upg || !has_conn || !has_ver || arena_ws_key.len == 0 {
+        let drc = hn_discard_body(r);
+        if drc != 0 { return drc; }
+        return arena_send_resp(r, 400, "text/plain", "Bad Request");
+    }
+    arena_ws_tmp.clear();
+    arena_ws_tmp.append(arena_ws_key[..]);
+    arena_ws_tmp.append("258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
+    var sha: u8[20] = [0; 20];
+    let _ = hio_digest(1, arena_ws_tmp[..], sha[..]);
+    arena_ws_b64.clear();
+    ab_b64_encode(sha[..], arena_ws_b64);
+    arena_ws_out.clear();
+    arena_ws_out.append("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ");
+    arena_ws_out.append(arena_ws_b64[..]);
+    arena_ws_out.append("\r\n\r\n");
+    return RC_WS;
+}
+
+fn arena_ws_enter(idx: i64) {
+    var c .= hn_conns.items[idx];
+    if c.held > 0 { pf_flush_held(c); }
+    let left = c.ib_len - c.in_pos;
+    if left > 0 && c.in_pos > 0 {
+        hn_mem.items[c.ib_off..c.ib_off + left].move_from(hn_mem.items[c.ib_off + c.in_pos..c.ib_off + c.ib_len]);
+    }
+    c.ib_len = if left > 0 { left } else { 0 };
+    c.in_pos = 0;
+    c.cl_left = 0;
+    c.has_req = false;
+    hn_req_free(c);
+    hn_free_run(c.ab_off, c.ab_cap);
+    oh_free(c);
+    c.st = CS_WS;
+    c.close_when_sent = false;
+    pf_nodelay(c);
+    hn_timer(c, idx, 65000);
+    let wrc = arena_ws_write_out(idx);
+    if wrc <= 0 { return; }
+    var c2 .= hn_conns.items[idx];
+    if c2.ib_len > 0 || c2.rready || cn_has_pending(c2) {
+        if cn_has_pending(c2) { c2.rready = true; }
+        arena_ws_event(idx);
+    }
+}
+
+fn arena_ws_event(idx: i64) {
+    var c .= hn_conns.items[idx];
+    if c.st != CS_WS { return; }
+    if c.ob_pos < c.ob_len {
+        let frc = arena_ws_flush_ob(idx);
+        if frc <= 0 { return; }
+        if c.close_when_sent { hn_close(idx); return; }
+    }
+    if c.deadline == 0 || c.deadline - ht_mono < 30000 {
+        hn_timer(c, idx, 65000);
+    }
+    var passes = 0;
+    loop {
+        if c.rready {
+            if c.ib_cap == 0 {
+                hn_grow(c.ib_off, c.ib_cap, 4096);
+            } else if c.ib_len >= c.ib_cap && c.ib_cap < 1048576 {
+                var nc = c.ib_cap * 2;
+                if nc > 1048576 { nc = 1048576; }
+                hn_grow(c.ib_off, c.ib_cap, nc);
+            }
+            let avail = c.ib_cap - c.ib_len;
+            if avail > 0 {
+                let n = cn_read(c, hn_mem.items[c.ib_off + c.ib_len..c.ib_off + c.ib_cap]);
+                if n > 0 {
+                    c.ib_len += n;
+                    if n < avail && !cn_has_pending(c) { c.rready = false; }
+                } else if n == 0 {
+                    c.eof = true;
+                    c.rready = false;
+                } else if -n == E_AGAIN {
+                    c.rready = false;
+                } else {
+                    c.err = true;
+                    hn_close(idx);
+                    return;
+                }
+            }
+        }
+        arena_ws_out.clear();
+        var pos: i64 = 0;
+        var proto_err = false;
+        let ib_base = c.ib_off;
+        let ib_end = c.ib_len;
+        while pos + 2 <= ib_end {
+            let b0 = hn_mem.items[ib_base + pos];
+            let b1 = hn_mem.items[ib_base + pos + 1];
+            let op = b0 & 0x0f;
+            let masked = (b1 & 0x80) != 0;
+            var plen: i64 = (b1 & 0x7f) as i64;
+            var hlen: i64 = 2;
+            if plen == 126 {
+                if pos + 4 > ib_end { break; }
+                plen = ((hn_mem.items[ib_base + pos + 2] as i64) << 8)
+                     | (hn_mem.items[ib_base + pos + 3] as i64);
+                hlen = 4;
+            } else if plen == 127 {
+                if pos + 10 > ib_end { break; }
+                if (hn_mem.items[ib_base + pos + 2] & 0x80) != 0 { proto_err = true; break; }
+                plen = ((hn_mem.items[ib_base + pos + 2] as i64) << 56)
+                     | ((hn_mem.items[ib_base + pos + 3] as i64) << 48)
+                     | ((hn_mem.items[ib_base + pos + 4] as i64) << 40)
+                     | ((hn_mem.items[ib_base + pos + 5] as i64) << 32)
+                     | ((hn_mem.items[ib_base + pos + 6] as i64) << 24)
+                     | ((hn_mem.items[ib_base + pos + 7] as i64) << 16)
+                     | ((hn_mem.items[ib_base + pos + 8] as i64) << 8)
+                     | (hn_mem.items[ib_base + pos + 9] as i64);
+                hlen = 10;
+            }
+            if plen < 0 || plen > 16777216 { proto_err = true; break; }
+            let moff = pos + hlen;
+            let poff = moff + (if masked { 4 } else { 0 });
+            if poff + plen > ib_end {
+                if poff + plen > c.ib_cap && poff + plen <= 16777230 {
+                    hn_grow(c.ib_off, c.ib_cap, poff + plen);
+                }
+                break;
+            }
+            if op == 0x8 {
+                var clen = plen;
+                if clen > 125 { clen = 125; }
+                arena_ws_append_hdr(arena_ws_out, 0x88, clen);
+                if masked {
+                    let m0 = hn_mem.items[ib_base + moff];
+                    let m1 = hn_mem.items[ib_base + moff + 1];
+                    let m2 = hn_mem.items[ib_base + moff + 2];
+                    let m3 = hn_mem.items[ib_base + moff + 3];
+                    var k: i64 = 0;
+                    while k < clen {
+                        let mk = if (k & 3) == 0 { m0 } else if (k & 3) == 1 { m1 } else if (k & 3) == 2 { m2 } else { m3 };
+                        arena_ws_out.push(hn_mem.items[ib_base + poff + k] ^ mk);
+                        k++;
+                    }
+                } else if clen > 0 {
+                    arena_ws_out.append(hn_mem.items[ib_base + poff..ib_base + poff + clen]);
+                }
+                c.close_when_sent = true;
+                pos = poff + plen;
+                break;
+            } else if op == 0xA {
+                pos = poff + plen;
+                continue;
+            } else if op == 0x9 || op == 0x1 || op == 0x2 || op == 0x0 {
+                let out_b0: u8 = if op == 0x9 { 0x8a } else { b0 };
+                arena_ws_append_hdr(arena_ws_out, out_b0, plen);
+                if masked {
+                    let m0 = hn_mem.items[ib_base + moff];
+                    let m1 = hn_mem.items[ib_base + moff + 1];
+                    let m2 = hn_mem.items[ib_base + moff + 2];
+                    let m3 = hn_mem.items[ib_base + moff + 3];
+                    let pbase = ib_base + poff;
+                    if plen == 5 {
+                        arena_ws_out.push(hn_mem.items[pbase] ^ m0);
+                        arena_ws_out.push(hn_mem.items[pbase + 1] ^ m1);
+                        arena_ws_out.push(hn_mem.items[pbase + 2] ^ m2);
+                        arena_ws_out.push(hn_mem.items[pbase + 3] ^ m3);
+                        arena_ws_out.push(hn_mem.items[pbase + 4] ^ m0);
+                    } else {
+                        var k: i64 = 0;
+                        while k + 4 <= plen {
+                            arena_ws_out.push(hn_mem.items[pbase + k] ^ m0);
+                            arena_ws_out.push(hn_mem.items[pbase + k + 1] ^ m1);
+                            arena_ws_out.push(hn_mem.items[pbase + k + 2] ^ m2);
+                            arena_ws_out.push(hn_mem.items[pbase + k + 3] ^ m3);
+                            k += 4;
+                        }
+                        if k < plen { arena_ws_out.push(hn_mem.items[pbase + k] ^ m0); k++; }
+                        if k < plen { arena_ws_out.push(hn_mem.items[pbase + k] ^ m1); k++; }
+                        if k < plen { arena_ws_out.push(hn_mem.items[pbase + k] ^ m2); }
+                    }
+                } else if plen > 0 {
+                    arena_ws_out.append(hn_mem.items[ib_base + poff..ib_base + poff + plen]);
+                }
+                pos = poff + plen;
+            } else {
+                proto_err = true;
+                break;
+            }
+        }
+        if pos > 0 {
+            let rem = c.ib_len - pos;
+            if rem > 0 {
+                hn_mem.items[c.ib_off..c.ib_off + rem].move_from(hn_mem.items[c.ib_off + pos..c.ib_off + c.ib_len]);
+            }
+            c.ib_len = rem;
+        }
+        if proto_err {
+            c.err = true;
+            hn_close(idx);
+            return;
+        }
+        if arena_ws_out.len > 0 {
+            let wrc = arena_ws_write_out(idx);
+            if wrc <= 0 { return; }
+        }
+        if c.close_when_sent || c.eof {
+            hn_close(idx);
+            return;
+        }
+        if !c.rready { return; }
+        passes++;
+        if passes >= 8 {
+            hn_yield_push(idx, c.gen);
+            return;
+        }
+    }
+}
+
 // ---- main location handler ----
 
 fn arena_handler(r: Req&) -> i64 {
     let uri = rq_s(r, r.uri);
+    if uri == "/ws" {
+        return arena_ws_upgrade(r);
+    }
     if uri == "/spec" {
         if r.method == M_POST {
             return arena_start_body(r);
