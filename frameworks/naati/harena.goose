@@ -15,6 +15,7 @@ import http.hvar;
 import http.hout;
 import http.hmods;
 import http.hconn;
+import http.h2;
 import upstream.uengine;
 import conf.http_conf;
 
@@ -239,6 +240,7 @@ fn arena_handle_grpc_sum(r: Req&, body: const u8[:]) -> i64 {
             } else if wt == 2 {
                 var slen: u64 = 0;
                 if !arena_read_varint(body, p, lim, slen) { break; }
+                if slen > (lim - p) as u64 { break; }
                 p += slen as i64;
             } else if wt == 5 {
                 p += 4;
@@ -519,7 +521,7 @@ fn arena_handler(r: Req&) -> i64 {
     }
     if uri == "/baseline11" {
         if r.method == M_POST {
-            if arena_try_inline_post(r) {
+            if arena_try_inline_post(r) || h2_take_inline_body(r, arena_echo_buf) {
                 let sum = arena_sum_args(rq_s(r, r.args)) + arena_parse_int(arena_echo_buf[..]);
                 arena_num_buf.clear();
                 format(arena_num_buf, sum);
@@ -553,6 +555,11 @@ fn arena_handler(r: Req&) -> i64 {
         return arena_send_resp(r, 200, "text/plain", arena_num_buf[..]);
     }
     if uri == "/benchmark.BenchmarkService/GetSum" && r.method == M_POST {
+        if h2_take_inline_body(r, arena_echo_buf) {
+            return arena_handle_grpc_sum(r, arena_echo_buf[..]);
+        }
+        let wrc = h2_wait_inline_body(r);
+        if wrc != 0 { return wrc; }
         return arena_start_body(r);
     }
     if uri == "/pipeline" {
@@ -561,6 +568,11 @@ fn arena_handler(r: Req&) -> i64 {
         return arena_send_resp(r, 200, "text/plain", "ok");
     }
     if uri == "/echo" && r.method == M_POST {
+        if h2_take_inline_body(r, arena_echo_buf) {
+            return arena_send_resp(r, 200, "application/octet-stream", arena_echo_buf[..]);
+        }
+        let wrc = h2_wait_inline_body(r);
+        if wrc != 0 { return wrc; }
         return arena_start_body(r);
     }
     let drc = hn_discard_body(r);
