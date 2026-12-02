@@ -1,7 +1,7 @@
 {
   "display_name": "dox",
   "language": "Dart",
-  "type": "emerging",
+  "type": "experimental",
   "mode": "standard",
   "completeness": {
     "routing": true,
