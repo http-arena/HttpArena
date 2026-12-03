@@ -1,7 +1,7 @@
 # HttpArena entry for naati (https://github.com/malotho/naati)
-# Builds pinned naati v0.1.6 with its compiled-in Goose HttpArena handler module
+# Builds pinned naati v0.1.7 with its compiled-in Goose HttpArena handler module
 # using Clang two-stage PGO + ThinLTO + -O3 -march=native.
-ARG NAATI_REF=v0.1.6
+ARG NAATI_REF=v0.1.7
 
 FROM debian:trixie AS build
 
