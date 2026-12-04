@@ -11,4 +11,4 @@ FROM eclipse-temurin:25-jdk
 WORKDIR /app
 COPY --from=build /app/target/wastnet-httparena.jar app.jar
 EXPOSE 8080 8081 8082 8443
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=30", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=35", "-jar", "app.jar"]
