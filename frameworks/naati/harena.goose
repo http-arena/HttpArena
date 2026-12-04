@@ -50,8 +50,8 @@ var arena_echo_buf: u8[>..<] = [];
 var arena_num_buf: u8[>..<] = [];
 var arena_hdr_buf: u8[>..<] = [];
 var arena_json_buf: u8[>..<] = [];
-var arena_jbuf: u8[>..] = [];
 var arena_jesc_bs = byte_set("");
+var arena_jesc_lut: u8[256] = [0; 256];
 var arena_jesc_ok: bool = false;
 var arena_ws_key: u8[>..<] = [];
 var arena_ws_tmp: u8[>..<] = [];
@@ -60,107 +60,118 @@ var arena_ws_out: u8[>..<] = [];
 
 const ARENA_DPAIRS = "00010203040506070809101112131415161718192021222324252627282930313233343536373839404142434445464748495051525354555657585960616263646566676869707172737475767778798081828384858687888990919293949596979899";
 
-checkfree inline fn arena_jb_lit(dst: u8[:]&, s: const u8[:]) -> bool {
-    let n = s.len;
-    if n > dst.len { return false; }
-    pf_copy(dst[..n], s);
-    dst = dst[n..];
+checkfree inline fn arena_jb_lit(buf: u8[:], pos: i64&, s: const u8[:]) -> bool {
+    let p = pos;
+    let e = p + s.len;
+    if p < 0 || e < p || e > buf.len { return false; }
+    pf_copy(buf[p..e], s);
+    pos = e;
     return true;
 }
 
-checkfree inline fn arena_jb_ch(dst: u8[:]&, ch: u8) {
-    if dst.len == 0 { return; }
-    dst[0] = ch;
-    dst = dst[1..];
+checkfree inline fn arena_jb_ch(buf: u8[:], pos: i64&, ch: u8) {
+    let p = pos;
+    if p < 0 || p >= buf.len { return; }
+    buf[p] = ch;
+    pos = p + 1;
 }
 
-checkfree inline fn arena_jb_d2(dst: u8[:]&, v: i64) {
+checkfree inline fn arena_jb_d2(buf: u8[:], pos: i64&, v: i64) {
+    let p = pos;
+    let p2 = p + 2;
     let k = v * 2;
     let k2 = k + 2;
-    if dst.len < 2 || k < 0 || k2 < k || k2 > ARENA_DPAIRS.len { return; }
+    if p < 0 || p2 < p || p2 > buf.len || k < 0 || k2 < k || k2 > ARENA_DPAIRS.len { return; }
+    let w = buf[p..p2];
     let dp = ARENA_DPAIRS[k..k2];
-    if dp.len < 2 { return; }
-    dst[0] = dp[0];
-    dst[1] = dp[1];
-    dst = dst[2..];
+    if w.len < 2 || dp.len < 2 { return; }
+    w[0] = dp[0];
+    w[1] = dp[1];
+    pos = p2;
 }
 
-checkfree inline fn arena_jb_u4(dst: u8[:]&, v: i64) {
+checkfree inline fn arena_jb_u4(buf: u8[:], pos: i64&, v: i64) {
     if v < 10 {
-        arena_jb_ch(dst, '0' + (v as! u8));
+        arena_jb_ch(buf, pos, '0' + (v as! u8));
     } else if v < 100 {
-        arena_jb_d2(dst, v);
+        arena_jb_d2(buf, pos, v);
     } else if v < 1000 {
         let hi = v / 100;
-        arena_jb_ch(dst, '0' + (hi as! u8));
-        arena_jb_d2(dst, v - hi * 100);
+        arena_jb_ch(buf, pos, '0' + (hi as! u8));
+        arena_jb_d2(buf, pos, v - hi * 100);
     } else {
         let hi = v / 100;
-        arena_jb_d2(dst, hi);
-        arena_jb_d2(dst, v - hi * 100);
+        arena_jb_d2(buf, pos, hi);
+        arena_jb_d2(buf, pos, v - hi * 100);
     }
 }
 
-checkfree inline fn arena_jb_u4_pad(dst: u8[:]&, v: i64) {
+checkfree inline fn arena_jb_u4_pad(buf: u8[:], pos: i64&, v: i64) {
     let hi = v / 100;
-    arena_jb_d2(dst, hi);
-    arena_jb_d2(dst, v - hi * 100);
+    arena_jb_d2(buf, pos, hi);
+    arena_jb_d2(buf, pos, v - hi * 100);
 }
 
-checkfree inline fn arena_jb_i64(dst: u8[:]&, v0: i64) -> bool {
-    if dst.len < 24 { return false; }
+checkfree inline fn arena_jb_i64(buf: u8[:], pos: i64&, v0: i64) -> bool {
+    if pos < 0 || pos + 24 > buf.len { return false; }
     if v0 >= 0 && v0 < 10000 {
-        arena_jb_u4(dst, v0);
+        arena_jb_u4(buf, pos, v0);
         return true;
     }
     if v0 >= 10000 && v0 < 100000000 {
         let hi = v0 / 10000;
-        arena_jb_u4(dst, hi);
-        arena_jb_u4_pad(dst, v0 - hi * 10000);
+        arena_jb_u4(buf, pos, hi);
+        arena_jb_u4_pad(buf, pos, v0 - hi * 10000);
         return true;
     }
     var v = v0;
     if v < 0 {
         if v == -9223372036854775807 - 1 { return false; }
-        arena_jb_ch(dst, '-');
+        arena_jb_ch(buf, pos, '-');
         v = -v;
     }
     if v < 10000 {
-        arena_jb_u4(dst, v);
+        arena_jb_u4(buf, pos, v);
         return true;
     }
     if v < 100000000 {
         let hi = v / 10000;
-        arena_jb_u4(dst, hi);
-        arena_jb_u4_pad(dst, v - hi * 10000);
+        arena_jb_u4(buf, pos, hi);
+        arena_jb_u4_pad(buf, pos, v - hi * 10000);
         return true;
     }
     if v < 1000000000000 {
         let hi = v / 100000000;
         let rem = v - hi * 100000000;
         let mid = rem / 10000;
-        arena_jb_u4(dst, hi);
-        arena_jb_u4_pad(dst, mid);
-        arena_jb_u4_pad(dst, rem - mid * 10000);
+        arena_jb_u4(buf, pos, hi);
+        arena_jb_u4_pad(buf, pos, mid);
+        arena_jb_u4_pad(buf, pos, rem - mid * 10000);
         return true;
     }
     return false;
 }
 
-// Fused copy + live RFC 8259 escape check into fixed JSON output slice (zero bounds checks, zero double read).
-checkfree inline fn arena_jb_str(dst: u8[:]&, s: const u8[:]) -> bool {
+// Fused branchless copy + live RFC 8259 escape check directly into output slice (zero bounds checks, zero inner branches).
+checkfree inline fn arena_jb_str(buf: u8[:], pos: i64&, s: const u8[:], bad: u8&) -> bool {
+    let p = pos;
     let n = s.len;
     let need = n + 2;
-    if need < 2 || need > dst.len { return false; }
-    dst[0] = '"';
-    let mid = dst[1..1 + n];
+    let e = p + need;
+    if p < 0 || need < 2 || e < p || e > buf.len { return false; }
+    let w = buf[p..e];
+    if w.len < need { return false; }
+    w[0] = '"';
+    let mid = w[1..1 + n];
     if mid.len != n { return false; }
+    var b = bad;
     for ch, k in s {
-        if ch < 32 || ch == '"' || ch == 92 { return false; }
+        b = b | arena_jesc_lut[ch];
         mid[k] = ch;
     }
-    dst[1 + n] = '"';
-    dst = dst[need..];
+    bad = b;
+    w[1 + n] = '"';
+    pos = e;
     return true;
 }
 
@@ -228,9 +239,9 @@ fn arena_intern(s: const u8[:]) -> ArenaStr {
 fn arena_init_jesc() {
     if arena_jesc_ok { return; }
     var m: bool[256] = [false; 256];
-    for i in 32 { m[i] = true; }
-    m['"'] = true;
-    m[92] = true;
+    for i in 32 { m[i] = true; arena_jesc_lut[i] = 1; }
+    m['"'] = true; arena_jesc_lut['"'] = 1;
+    m[92] = true; arena_jesc_lut[92] = 1;
     arena_jesc_bs = byte_set(m);
     arena_jesc_ok = true;
 }
@@ -474,53 +485,55 @@ fn arena_handle_grpc_sum(r: Req&, body: const u8[:]) -> i64 {
 
 checkfree fn arena_json_serialize_fast(count: i64, m: i64, pool: const u8[:], buf: u8[:]) -> i64 {
     if buf.len < 256 || count < 0 || count > 64 { return -1; }
-    var dst = buf;
-    if !arena_jb_lit(dst, "{\"items\":[") { return -1; }
+    var pos: i64 = 0;
+    if !arena_jb_lit(buf, pos, "{\"items\":[") { return -1; }
+    var bad: u8 = 0;
     for i in count {
-        if dst.len < 256 { return -1; }
+        if pos + 256 > buf.len { return -1; }
         let it .= arena_items[i];
-        if i > 0 { if !arena_jb_lit(dst, ",{\"id\":") { return -1; } }
-        else { if !arena_jb_lit(dst, "{\"id\":") { return -1; } }
-        if !arena_jb_i64(dst, it.id) { return -1; }
-        if !arena_jb_lit(dst, ",\"name\":") { return -1; }
+        if i > 0 { if !arena_jb_lit(buf, pos, ",{\"id\":") { return -1; } }
+        else { if !arena_jb_lit(buf, pos, "{\"id\":") { return -1; } }
+        if !arena_jb_i64(buf, pos, it.id) { return -1; }
+        if !arena_jb_lit(buf, pos, ",\"name\":") { return -1; }
         let no: i64 = it.name.off; let ne: i64 = no + it.name.len;
-        if no < 0 || ne < no || ne > pool.len || !arena_jb_str(dst, pool[no..ne]) { return -1; }
-        if !arena_jb_lit(dst, ",\"category\":") { return -1; }
+        if no < 0 || ne < no || ne > pool.len || !arena_jb_str(buf, pos, pool[no..ne], bad) { return -1; }
+        if !arena_jb_lit(buf, pos, ",\"category\":") { return -1; }
         let co: i64 = it.category.off; let ce: i64 = co + it.category.len;
-        if co < 0 || ce < co || ce > pool.len || !arena_jb_str(dst, pool[co..ce]) { return -1; }
-        if !arena_jb_lit(dst, ",\"price\":") { return -1; }
-        if !arena_jb_i64(dst, it.price) { return -1; }
-        if !arena_jb_lit(dst, ",\"quantity\":") { return -1; }
-        if !arena_jb_i64(dst, it.quantity) { return -1; }
-        if it.active { if !arena_jb_lit(dst, ",\"active\":true,\"tags\":[") { return -1; } }
-        else { if !arena_jb_lit(dst, ",\"active\":false,\"tags\":[") { return -1; } }
+        if co < 0 || ce < co || ce > pool.len || !arena_jb_str(buf, pos, pool[co..ce], bad) { return -1; }
+        if !arena_jb_lit(buf, pos, ",\"price\":") { return -1; }
+        if !arena_jb_i64(buf, pos, it.price) { return -1; }
+        if !arena_jb_lit(buf, pos, ",\"quantity\":") { return -1; }
+        if !arena_jb_i64(buf, pos, it.quantity) { return -1; }
+        if it.active { if !arena_jb_lit(buf, pos, ",\"active\":true,\"tags\":[") { return -1; } }
+        else { if !arena_jb_lit(buf, pos, ",\"active\":false,\"tags\":[") { return -1; } }
         let nt: i64 = it.ntags;
         if nt < 0 || nt > 8 { return -1; }
         for t in nt {
             if t > 0 {
-                if dst.len < 1 { return -1; }
-                arena_jb_ch(dst, ',');
+                if pos >= buf.len { return -1; }
+                arena_jb_ch(buf, pos, ',');
             }
             let to: i64 = it.tag_off[t];
             let te: i64 = to + it.tag_len[t];
-            if to < 0 || te < to || te > pool.len || !arena_jb_str(dst, pool[to..te]) { return -1; }
+            if to < 0 || te < to || te > pool.len || !arena_jb_str(buf, pos, pool[to..te], bad) { return -1; }
         }
-        if !arena_jb_lit(dst, "],\"rating\":{\"score\":") { return -1; }
-        if !arena_jb_i64(dst, it.score) { return -1; }
-        if !arena_jb_lit(dst, ",\"count\":") { return -1; }
-        if !arena_jb_i64(dst, it.rating_count) { return -1; }
-        if !arena_jb_lit(dst, "},\"total\":") { return -1; }
+        if !arena_jb_lit(buf, pos, "],\"rating\":{\"score\":") { return -1; }
+        if !arena_jb_i64(buf, pos, it.score) { return -1; }
+        if !arena_jb_lit(buf, pos, ",\"count\":") { return -1; }
+        if !arena_jb_i64(buf, pos, it.rating_count) { return -1; }
+        if !arena_jb_lit(buf, pos, "},\"total\":") { return -1; }
         let total = (((it.price as! u64) * (it.quantity as! u64) * (m as! u64)) as! i64);
-        if !arena_jb_i64(dst, total) { return -1; }
-        if dst.len < 1 { return -1; }
-        arena_jb_ch(dst, '}');
+        if !arena_jb_i64(buf, pos, total) { return -1; }
+        if pos >= buf.len { return -1; }
+        arena_jb_ch(buf, pos, '}');
     }
-    if dst.len < 36 { return -1; }
-    if !arena_jb_lit(dst, "],\"count\":") { return -1; }
-    if !arena_jb_i64(dst, count) { return -1; }
-    if dst.len < 1 { return -1; }
-    arena_jb_ch(dst, '}');
-    return buf.len - dst.len;
+    if bad != 0 { return -1; }
+    if pos + 36 > buf.len { return -1; }
+    if !arena_jb_lit(buf, pos, "],\"count\":") { return -1; }
+    if !arena_jb_i64(buf, pos, count) { return -1; }
+    if pos >= buf.len { return -1; }
+    arena_jb_ch(buf, pos, '}');
+    return pos;
 }
 
 fn arena_json_serialize_slow(count: i64, m: i64, out: u8[>..<]&) {
@@ -565,11 +578,12 @@ fn arena_json_serialize_slow(count: i64, m: i64, out: u8[>..<]&) {
 }
 
 fn arena_json_serialize(count: i64, m: i64, out: u8[>..<]&) {
-    if arena_jbuf.len < 32768 { arena_jbuf.resize(32768, 0); }
-    let n = arena_json_serialize_fast(count, m, arena_str_pool[..], arena_jbuf[..]);
+    if !arena_jesc_ok { arena_init_jesc(); }
+    let need = if count * 384 + 64 < 4096 { 4096 } else { count * 384 + 64 };
+    if out.len < need { out.resize(need, 0); }
+    let n = arena_json_serialize_fast(count, m, arena_str_pool[..], out[..]);
     if n > 0 {
-        out.clear();
-        out.append(arena_jbuf[..n]);
+        out.resize(n);
         return;
     }
     arena_json_serialize_slow(count, m, out);

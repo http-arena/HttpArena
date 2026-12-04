@@ -4,7 +4,7 @@
 
 ## Build & Configuration
 
-- **Version:** `naati v0.1.7` (pinned via `ARG NAATI_REF=v0.1.7`)
+- **Version:** `naati v0.1.8` (pinned via `ARG NAATI_REF=v0.1.8`)
 - **Build:** Debian Trixie, compiled with Clang two-stage PGO (`make pgo`) and ThinLTO (`-O3 -march=native`)
 - **Configuration:** Standard `nginx.conf`-compatible config (`naati.conf`) with `worker_processes $(nproc)`, `reuseport`, `open_file_cache`, `brotli_static on`, and `gzip_static on`
 - **Verification Tracks:** Opted into `h1`, `h2`, and `h3` protocol spec suites, `resilience`, and `tls_check` (live certificate rotation on `:9000` via `ssl_certificate_cache`)

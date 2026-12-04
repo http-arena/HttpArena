@@ -160,34 +160,42 @@ wrk.method = "POST"
 wrk.body   = "42"
 wrk.headers["Content-Type"] = "text/plain"
 LUA
+    cat > "$DIR/post_chunked.lua" <<'LUA'
+request = function()
+   return "POST /baseline11?a=10&b=20 HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n42\r\n0\r\n\r\n"
+end
+LUA
     "$WRK" -t2 -c32 -d1s "http://127.0.0.1:$PORT_H1/baseline11?a=10&b=20" >/dev/null
     "$WRK" -t2 -c32 -d1s -s "$DIR/post.lua" "http://127.0.0.1:$PORT_H1/baseline11?a=10&b=20" >/dev/null
+    "$WRK" -t2 -c32 -d1s -s "$DIR/post_chunked.lua" "http://127.0.0.1:$PORT_H1/baseline11?a=10&b=20" >/dev/null
     "$WRK" -t2 -c32 -d1s "http://127.0.0.1:$PORT_H1/pipeline" >/dev/null
     "$WRK" -t2 -c32 -d1s -s "$DIR/pipe.lua" "http://127.0.0.1:$PORT_H1/pipeline" >/dev/null
 fi
 
 # 2. TLS H1 (json-tls, static-tls) + H2 (baseline-h2, static-h2) + H2C
 if command -v h2load >/dev/null 2>&1; then
-    h2load --h1 -t2 -c32 -D1 "https://127.0.0.1:$PORT_TLS/json/20?m=3" >/dev/null 2>&1 || true
-    h2load --h1 -t2 -c16 -D1 "https://127.0.0.1:$PORT_TLS/static/big.bin" >/dev/null 2>&1 || true
-    h2load --h1 -t2 -c16 -D1 -H "Accept-Encoding: br, gzip" "https://127.0.0.1:$PORT_TLS/static/app.js" >/dev/null 2>&1 || true
+    h2load --h1 -t2 -c32 -D1 "https://127.0.0.1:$PORT_TLS/json/20?m=3" "https://127.0.0.1:$PORT_TLS/json/10?m=5" "https://127.0.0.1:$PORT_TLS/json/5?m=2" >/dev/null 2>&1 || true
+    h2load --h1 -t2 -c16 -D1 "https://127.0.0.1:$PORT_TLS/static/big.bin" "https://127.0.0.1:$PORT_TLS/static/small.css" >/dev/null 2>&1 || true
+    h2load --h1 -t2 -c16 -D1 -H "Accept-Encoding: br, gzip" "https://127.0.0.1:$PORT_TLS/static/app.js" "https://127.0.0.1:$PORT_TLS/static/big.bin" >/dev/null 2>&1 || true
     h2load -t2 -c16 -m64 -D1 "https://127.0.0.1:$PORT_H23/baseline2?a=10&b=20" >/dev/null 2>&1 || true
-    h2load -t2 -c16 -m32 -D1 "https://127.0.0.1:$PORT_H23/static/big.bin" >/dev/null 2>&1 || true
-    h2load -t2 -c16 -m32 -D1 -H "Accept-Encoding: br, gzip" "https://127.0.0.1:$PORT_H23/static/app.js" >/dev/null 2>&1 || true
+    h2load -t2 -c16 -m32 -D1 "https://127.0.0.1:$PORT_H23/static/big.bin" "https://127.0.0.1:$PORT_H23/static/small.css" >/dev/null 2>&1 || true
+    h2load -t2 -c16 -m32 -D1 -H "Accept-Encoding: br, gzip" "https://127.0.0.1:$PORT_H23/static/app.js" "https://127.0.0.1:$PORT_H23/static/big.bin" >/dev/null 2>&1 || true
     h2load -t2 -c16 -m32 -D1 "http://127.0.0.1:$PORT_H2C/baseline2?a=10&b=20" >/dev/null 2>&1 || true
 fi
 
 # 3. HTTP/3 + QUIC + QPACK dynamic (baseline-h3, static-h3)
 if curl --help all 2>/dev/null | grep -q -- '--http3-only'; then
-    curl -sfk --http3-only -Z --parallel-max 32 \
-        $(printf "https://127.0.0.1:$PORT_H23/baseline2?a=10&b=20 %.0s" $(seq 1 256)) \
+    for _r in 1 2; do
+        curl -sfk --http3-only -Z --parallel-max 64 \
+            $(printf "https://127.0.0.1:$PORT_H23/baseline2?a=10&b=20 %.0s" $(seq 1 512)) \
+            >/dev/null 2>&1 || true
+    done
+    curl -sfk --http3-only -Z --parallel-max 64 \
+        $(printf "https://127.0.0.1:$PORT_H23/static/big.bin %.0s" $(seq 1 128)) \
+        $(printf "https://127.0.0.1:$PORT_H23/static/small.css %.0s" $(seq 1 128)) \
         >/dev/null 2>&1 || true
-    curl -sfk --http3-only -Z --parallel-max 32 \
-        $(printf "https://127.0.0.1:$PORT_H23/static/big.bin %.0s" $(seq 1 64)) \
-        $(printf "https://127.0.0.1:$PORT_H23/static/small.css %.0s" $(seq 1 64)) \
-        >/dev/null 2>&1 || true
-    curl -sfk --http3-only -Z --parallel-max 32 -H "Accept-Encoding: br, gzip" \
-        $(printf "https://127.0.0.1:$PORT_H23/static/app.js %.0s" $(seq 1 64)) \
+    curl -sfk --http3-only -Z --parallel-max 64 -H "Accept-Encoding: br, gzip" \
+        $(printf "https://127.0.0.1:$PORT_H23/static/app.js %.0s" $(seq 1 128)) \
         >/dev/null 2>&1 || true
 fi
 
