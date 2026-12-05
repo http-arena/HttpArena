@@ -27,7 +27,7 @@
 | `/static/{filename}` | `GET` | Native `naati` static file handler (`brotli_static on` + `gzip_static on`) |
 | `/baseline11` | `GET`, `POST` | Compiled-in HttpArena handler module (sums query parameters and request body) |
 | `/baseline2` | `GET` | Compiled-in HttpArena handler module (sums query parameters over H2/h2c/H3) |
-| `/json/{count}?m={multiplier}` | `GET` | Compiled-in HttpArena handler module (live per-request JSON serialization from dataset parsed at startup; `gzip` via `naati`) |
+| `/json/{count}?m={multiplier}` | `GET` | Compiled-in HttpArena handler module (live per-request JSON serialization via Goose `stdlib/json.goose`; `gzip` via `naati`) |
 | `/echo` | `POST` | Compiled-in HttpArena handler module (echoes request body) |
 | `/delay/{ms}` | `GET` | Compiled-in HttpArena handler module (non-blocking timer delay) |
 | `/ws` | `GET` | Compiled-in HttpArena handler module (RFC 6455 WebSocket echo) |
