@@ -1,5 +1,8 @@
 name: Benchmark PR
 
+# "[q:<id>]" is how the queue (scripts/bench_queue.py) finds the run it started for a job.
+run-name: ${{ format('Benchmark PR #{0} · {1}{2}', inputs.pr, inputs.framework, inputs.job != '' && format(' [q:{0}]', inputs.job) || '') }}
+
 on:
   workflow_dispatch:
     inputs:
@@ -29,6 +32,14 @@ on:
         description: 'Run only the resilience suite, for entries that opt in with "resilience" in meta.json (true/false) - the /resilience command'
         required: false
         default: ''
+      job:
+        description: 'The benchmark queue job this run is for - set by the queue (queue.yml), empty when started by hand'
+        required: false
+        default: ''
+      sha:
+        description: 'The commit to measure: the head when the run was asked for. Empty: the pull request head as it is now'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -56,16 +67,20 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # No `runner` environment, so no approval: requests are queued as they are posted
+  # (pr-commands.yml), and the queue (queue.yml) starts this only for jobs whose signature,
+  # made when they were queued, checks out. Started by hand, it needs write access.
   benchmark:
     if: vars.RUNNER_LOCAL != 'true'
     runs-on: self-hosted
-    environment: runner
     # /benchmark-test over a popular profile legitimately runs for many hours.
     timeout-minutes: 2880
     steps:
+      # The commit that was the head when the run was asked for, when the queue started
+      # this: code pushed after the request waits for a request of its own.
       - uses: actions/checkout@v5
         with:
-          ref: refs/pull/${{ inputs.pr }}/head
+          ref: ${{ inputs.sha != '' && inputs.sha || format('refs/pull/{0}/head', inputs.pr) }}
           fetch-depth: 0
 
       # Turn the framework input into the concrete list this run will benchmark.
@@ -287,6 +302,7 @@ jobs:
           PROFILE: ${{ inputs.profile }}
           SPEC_ONLY: ${{ inputs.spec_only }}
           RESILIENCE_ONLY: ${{ inputs.resilience_only }}
+          PINNED_SHA: ${{ inputs.sha }}
         run: |
           PR_DATA=$(gh api "/repos/${{ github.repository }}/pulls/${{ inputs.pr }}" --jq '.head.ref + " " + .head.repo.full_name')
           PR_BRANCH=$(echo "$PR_DATA" | awk '{print $1}')
@@ -339,7 +355,8 @@ jobs:
             # measuring (#1783): the numbers are for the commit checked out at
             # the start, so they are not put on top of the new one either.
             if ! git push origin HEAD:"${PR_BRANCH}"; then
-              RAN=$(git rev-parse "refs/remotes/pull/${{ inputs.pr }}/head" 2>/dev/null || true)
+              RAN="$PINNED_SHA"
+              [ -n "$RAN" ] || RAN=$(git rev-parse "refs/remotes/pull/${{ inputs.pr }}/head" 2>/dev/null || true)
               NOW=$(gh api "/repos/${{ github.repository }}/pulls/${{ inputs.pr }}" --jq '.head.sha' 2>/dev/null || true)
               if [ -n "$RAN" ] && [ -n "$NOW" ] && [ "$RAN" != "$NOW" ]; then
                 WHY="the branch moved to \`${NOW:0:9}\` while this run was measuring \`${RAN:0:9}\`, so the numbers are for code the branch no longer has"
@@ -602,3 +619,18 @@ jobs:
         run: |
           echo "::error::Benchmark failed for: $FAILED"
           exit 1
+
+  # The bench host is free: the queue starts the next approved job now rather than at its
+  # next ten-minute tick. Whatever the benchmark did, it ran, failed, was cancelled or its
+  # runner went away; queue.yml asks GitHub which, and tells the queue.
+  queue-next:
+    needs: benchmark
+    if: always() && inputs.job != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start the queue's next run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run queue.yml --repo "$GITHUB_REPOSITORY" --ref main

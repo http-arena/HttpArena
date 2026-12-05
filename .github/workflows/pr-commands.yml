@@ -10,37 +10,21 @@ permissions:
   actions: write
 
 jobs:
-  runner-busy:
-    if: github.event.issue.pull_request && (contains(github.event.comment.body, '/benchmark') || (startsWith(github.event.comment.body, '/spec ') || github.event.comment.body == '/spec') || (startsWith(github.event.comment.body, '/resilience ') || github.event.comment.body == '/resilience')) && vars.RUNNER_LOCAL == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Post runner-busy notice
-        run: |
-          gh api "/repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content="eyes"
-          gh pr comment "${{ github.event.issue.number }}" \
-            --repo "${{ github.repository }}" \
-            --body "⏸️ Runner is currently performing local benchmark runs and is disabled for GitHub Actions, please try later or check our Discord announcements on runner state for more info."
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  # ── /benchmark — requires collaborator approval ──
+  # ── /benchmark — queued at once, on the benchmark queue (scripts/bench_queue.py) ──
 
   acknowledge-benchmark:
-    if: github.event.issue.pull_request && contains(github.event.comment.body, '/benchmark') && vars.RUNNER_LOCAL != 'true'
+    if: github.event.issue.pull_request && contains(github.event.comment.body, '/benchmark')
     runs-on: ubuntu-latest
     steps:
       - name: Acknowledge command
         run: |
           gh api "/repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content="eyes"
-          gh pr comment "${{ github.event.issue.number }}" \
-            --repo "${{ github.repository }}" \
-            --body "👋 Benchmark request received. A collaborator will review and approve the run."
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   handle-benchmark:
     needs: acknowledge-benchmark
-    if: github.event.issue.pull_request && contains(github.event.comment.body, '/benchmark') && vars.RUNNER_LOCAL != 'true'
+    if: github.event.issue.pull_request && contains(github.event.comment.body, '/benchmark')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -151,6 +135,11 @@ jobs:
           echo "profile=$EXPLICIT_TEST" >> "$GITHUB_OUTPUT"
           echo "save=$SAVE_FLAG" >> "$GITHUB_OUTPUT"
           echo "compare=$COMPARE_FW" >> "$GITHUB_OUTPUT"
+          case "$COMMAND" in
+            multiple) echo "command=benchmark-multiple" >> "$GITHUB_OUTPUT" ;;
+            test)     echo "command=benchmark-test" >> "$GITHUB_OUTPUT" ;;
+            *)        echo "command=benchmark" >> "$GITHUB_OUTPUT" ;;
+          esac
           echo "Command: $COMMAND"
           echo "Framework(s): $FRAMEWORK"
           echo "Profile: $EXPLICIT_TEST, Save: $SAVE_FLAG, Compare: ${COMPARE_FW:-<own published results>}"
@@ -161,9 +150,9 @@ jobs:
           REPO: ${{ github.repository }}
 
       # Pre-check that origin/main can auto-merge into the PR. The actual
-      # merge happens inside benchmark-pr.yml after maintainer approval;
-      # doing the dry-run here lets us reject conflicting PRs before
-      # asking a maintainer to approve a run that's guaranteed to abort.
+      # merge happens inside benchmark-pr.yml when the run reaches the bench
+      # host; doing the dry-run here rejects conflicting PRs before a run that
+      # is guaranteed to abort takes a place in the queue.
       # Skipped for non-save runs since they don't push back. The fetch takes
       # no --depth: the checkout has full history, and a shallow fetch cuts
       # main's tip off from its parents, so the dry run fails with "refusing
@@ -194,24 +183,51 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Run benchmark
+      # Straight onto the queue: the head as checked out is the commit measured, its entries and
+      # tests are resolved from it (read as data only), and the job is signed with
+      # QUEUE_SIGNING_KEY, which the queue itself never has - queue.yml starts only signed jobs.
+      # The queue's client comes from main through the API, so nothing of the pull request's
+      # tree runs here. It comments where the run landed and when it should start.
+      - name: Queue the run
+        id: queue
         if: steps.parse.outputs.framework != ''
-        # Values reach the shell as environment variables rather than being
-        # pasted into the script text, so nothing in them can be parsed as code.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          QUEUE_URL: ${{ vars.QUEUE_URL }}
+          QUEUE_KEY: ${{ secrets.QUEUE_KEY }}
+          QUEUE_SIGNING_KEY: ${{ secrets.QUEUE_SIGNING_KEY }}
+          PR_TREE: ${{ github.workspace }}
           PR_NUMBER: ${{ steps.parse.outputs.pr }}
+          COMMAND: ${{ steps.parse.outputs.command }}
           FRAMEWORK: ${{ steps.parse.outputs.framework }}
           PROFILE: ${{ steps.parse.outputs.profile }}
           SAVE: ${{ steps.parse.outputs.save }}
           COMPARE: ${{ steps.parse.outputs.compare }}
+          SPEC_ONLY: ''
+          RESILIENCE_ONLY: ''
+          REQUESTER: ${{ github.event.comment.user.login }}
+          COMMENT_URL: ${{ github.event.comment.html_url }}
         run: |
-          gh workflow run benchmark-pr.yml \
-            -f pr="$PR_NUMBER" \
-            -f framework="$FRAMEWORK" \
-            -f profile="$PROFILE" \
-            -f save="$SAVE" \
-            -f compare="$COMPARE"
+          gh api "repos/$GITHUB_REPOSITORY/contents/scripts/bench_queue.py?ref=main" \
+            -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/bench_queue.py"
+          python3 -I "$RUNNER_TEMP/bench_queue.py" queue
+
+      # straight away if the bench host is free, rather than at the queue's next tick
+      - name: Start it if the bench host is free
+        if: steps.queue.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run queue.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+      - name: The queue could not take it
+        if: failure() && steps.queue.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.parse.outputs.pr }}
+        run: |
+          gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --body "⚠️ The benchmark queue could not take this request, so nothing will run. Please ask again in a few minutes."
 
       - name: No framework detected
         if: steps.parse.outputs.framework == ''
@@ -220,7 +236,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # ── /spec — the compliance suites; requires collaborator approval ──
+  # ── /spec — the compliance suites, queued at once ──
   #
   # Runs the suites the framework lists in "spec" (meta.json) and nothing else,
   # through the same benchmark-pr.yml job as /benchmark: the same approval, the
@@ -229,21 +245,18 @@ jobs:
   # and a comment that merely mentions it must not start a run.
 
   acknowledge-spec:
-    if: github.event.issue.pull_request && (startsWith(github.event.comment.body, '/spec ') || github.event.comment.body == '/spec') && vars.RUNNER_LOCAL != 'true'
+    if: github.event.issue.pull_request && (startsWith(github.event.comment.body, '/spec ') || github.event.comment.body == '/spec')
     runs-on: ubuntu-latest
     steps:
       - name: Acknowledge command
         run: |
           gh api "/repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content="eyes"
-          gh pr comment "${{ github.event.issue.number }}" \
-            --repo "${{ github.repository }}" \
-            --body "👋 Spec request received. A collaborator will review and approve the run."
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   handle-spec:
     needs: acknowledge-spec
-    if: github.event.issue.pull_request && (startsWith(github.event.comment.body, '/spec ') || github.event.comment.body == '/spec') && vars.RUNNER_LOCAL != 'true'
+    if: github.event.issue.pull_request && (startsWith(github.event.comment.body, '/spec ') || github.event.comment.body == '/spec')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -292,7 +305,7 @@ jobs:
           REPO: ${{ github.repository }}
 
       # Same pre-check as /benchmark --save: reject a branch main cannot merge
-      # into before a maintainer is asked to approve a run that would abort.
+      # into before a run that would abort takes a place in the queue.
       - name: Check main merges into PR
         if: steps.parse.outputs.save == 'true' && steps.parse.outputs.framework != ''
         env:
@@ -316,21 +329,51 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Run spec
+      # Straight onto the queue: the head as checked out is the commit measured, its entries and
+      # tests are resolved from it (read as data only), and the job is signed with
+      # QUEUE_SIGNING_KEY, which the queue itself never has - queue.yml starts only signed jobs.
+      # The queue's client comes from main through the API, so nothing of the pull request's
+      # tree runs here. It comments where the run landed and when it should start.
+      - name: Queue the run
+        id: queue
         if: steps.parse.outputs.framework != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          QUEUE_URL: ${{ vars.QUEUE_URL }}
+          QUEUE_KEY: ${{ secrets.QUEUE_KEY }}
+          QUEUE_SIGNING_KEY: ${{ secrets.QUEUE_SIGNING_KEY }}
+          PR_TREE: ${{ github.workspace }}
           PR_NUMBER: ${{ steps.parse.outputs.pr }}
+          COMMAND: spec
           FRAMEWORK: ${{ steps.parse.outputs.framework }}
+          PROFILE: ''
           SAVE: ${{ steps.parse.outputs.save }}
+          COMPARE: ''
+          SPEC_ONLY: 'true'
+          RESILIENCE_ONLY: ''
+          REQUESTER: ${{ github.event.comment.user.login }}
+          COMMENT_URL: ${{ github.event.comment.html_url }}
         run: |
-          gh workflow run benchmark-pr.yml \
-            -f pr="$PR_NUMBER" \
-            -f framework="$FRAMEWORK" \
-            -f profile="" \
-            -f save="$SAVE" \
-            -f compare="" \
-            -f spec_only=true
+          gh api "repos/$GITHUB_REPOSITORY/contents/scripts/bench_queue.py?ref=main" \
+            -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/bench_queue.py"
+          python3 -I "$RUNNER_TEMP/bench_queue.py" queue
+
+      # straight away if the bench host is free, rather than at the queue's next tick
+      - name: Start it if the bench host is free
+        if: steps.queue.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run queue.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+      - name: The queue could not take it
+        if: failure() && steps.queue.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.parse.outputs.pr }}
+        run: |
+          gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --body "⚠️ The benchmark queue could not take this request, so nothing will run. Please ask again in a few minutes."
 
       - name: No framework detected
         if: steps.parse.outputs.framework == ''
@@ -339,7 +382,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # ── /resilience — the resilience suite only; requires collaborator approval ──
+  # ── /resilience — the resilience suite only, queued at once ──
   #
   # Runs the resilience suite (scripts/resilience.sh) for the entries that opt in
   # with "resilience" in meta.json and nothing else, through the same
@@ -348,21 +391,18 @@ jobs:
   # own comment. Matched only at the start of a comment, like /spec.
 
   acknowledge-resilience:
-    if: github.event.issue.pull_request && (startsWith(github.event.comment.body, '/resilience ') || github.event.comment.body == '/resilience') && vars.RUNNER_LOCAL != 'true'
+    if: github.event.issue.pull_request && (startsWith(github.event.comment.body, '/resilience ') || github.event.comment.body == '/resilience')
     runs-on: ubuntu-latest
     steps:
       - name: Acknowledge command
         run: |
           gh api "/repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content="eyes"
-          gh pr comment "${{ github.event.issue.number }}" \
-            --repo "${{ github.repository }}" \
-            --body "👋 Resilience request received. A collaborator will review and approve the run."
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   handle-resilience:
     needs: acknowledge-resilience
-    if: github.event.issue.pull_request && (startsWith(github.event.comment.body, '/resilience ') || github.event.comment.body == '/resilience') && vars.RUNNER_LOCAL != 'true'
+    if: github.event.issue.pull_request && (startsWith(github.event.comment.body, '/resilience ') || github.event.comment.body == '/resilience')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -411,7 +451,7 @@ jobs:
           REPO: ${{ github.repository }}
 
       # Same pre-check as /benchmark --save: reject a branch main cannot merge
-      # into before a maintainer is asked to approve a run that would abort.
+      # into before a run that would abort takes a place in the queue.
       - name: Check main merges into PR
         if: steps.parse.outputs.save == 'true' && steps.parse.outputs.framework != ''
         env:
@@ -435,22 +475,51 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Run resilience
+      # Straight onto the queue: the head as checked out is the commit measured, its entries and
+      # tests are resolved from it (read as data only), and the job is signed with
+      # QUEUE_SIGNING_KEY, which the queue itself never has - queue.yml starts only signed jobs.
+      # The queue's client comes from main through the API, so nothing of the pull request's
+      # tree runs here. It comments where the run landed and when it should start.
+      - name: Queue the run
+        id: queue
         if: steps.parse.outputs.framework != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          QUEUE_URL: ${{ vars.QUEUE_URL }}
+          QUEUE_KEY: ${{ secrets.QUEUE_KEY }}
+          QUEUE_SIGNING_KEY: ${{ secrets.QUEUE_SIGNING_KEY }}
+          PR_TREE: ${{ github.workspace }}
           PR_NUMBER: ${{ steps.parse.outputs.pr }}
+          COMMAND: resilience
           FRAMEWORK: ${{ steps.parse.outputs.framework }}
+          PROFILE: ''
           SAVE: ${{ steps.parse.outputs.save }}
+          COMPARE: ''
+          SPEC_ONLY: ''
+          RESILIENCE_ONLY: 'true'
+          REQUESTER: ${{ github.event.comment.user.login }}
+          COMMENT_URL: ${{ github.event.comment.html_url }}
         run: |
-          gh workflow run benchmark-pr.yml \
-            -f pr="$PR_NUMBER" \
-            -f framework="$FRAMEWORK" \
-            -f profile="" \
-            -f save="$SAVE" \
-            -f compare="" \
-            -f spec_only=false \
-            -f resilience_only=true
+          gh api "repos/$GITHUB_REPOSITORY/contents/scripts/bench_queue.py?ref=main" \
+            -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/bench_queue.py"
+          python3 -I "$RUNNER_TEMP/bench_queue.py" queue
+
+      # straight away if the bench host is free, rather than at the queue's next tick
+      - name: Start it if the bench host is free
+        if: steps.queue.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run queue.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+      - name: The queue could not take it
+        if: failure() && steps.queue.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.parse.outputs.pr }}
+        run: |
+          gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --body "⚠️ The benchmark queue could not take this request, so nothing will run. Please ask again in a few minutes."
 
       - name: No framework detected
         if: steps.parse.outputs.framework == ''
