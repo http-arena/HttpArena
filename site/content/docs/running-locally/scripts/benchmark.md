@@ -38,11 +38,11 @@ The driver itself is mostly orchestration - the real work lives in the composabl
    - `systemctl restart docker` - guarantees every subsequent container starts from a fresh daemon state.
    - `echo 3 > /proc/sys/vm/drop_caches`.
 5. **Postgres sidecar** - started if the framework subscribes to any of `async-db`, `fortunes`, `gateway-64`, `gateway-h3`, `production-stack`. Uses `postgres:18` (Debian, glibc), tmpfs-backed, seeded from `data/pgdb-seed.sql`, `max_connections=256`, host network.
-6. **Profile loop** - for each subscribed profile × each connection count:
+6. **Profile loop** - for each subscribed profile × each connection count, after a `COOLDOWN_TEST` (30 s) CPU cool-down:
    - Starts the framework container (or `docker compose up` for gateway profiles).
    - Waits up to `READY_TIMEOUT` seconds (default 30) for the right endpoint to respond. With `FAIL_FAST=true`, a framework that does not come up skips its remaining profiles.
    - Builds the tool-specific argument vector.
-   - Runs `$RUNS` measurement iterations (default 3), keeps the best by rps (by score on the fixed-rate profiles).
+   - Runs `$RUNS` measurement iterations (default 3) with a `COOLDOWN_RUN` (15 s) CPU cool-down between them, keeps the best by rps (by score on the fixed-rate profiles).
    - Each iteration: starts `docker stats` polling, runs the load generator under a timeout, stops polling, parses output.
    - Raw load-generator output from every run is written to `site/static/logs/<profile>/<conns>/<framework>.<tool>.run<N>.txt` - useful when a parser misbehaves.
 7. **Save** (`--save` only) - writes `results/<profile>/<conns>/<framework>.json` + framework `docker logs` to `site/static/logs/<profile>/<conns>/<framework>.log`. With a host profile: `results-hosts/<name>/<profile>/<conns>/<framework>.json` and `results-hosts/<name>/_logs/`.
@@ -67,6 +67,8 @@ Set via `VAR=value ./scripts/benchmark.sh ...` or `export VAR=value`.
 |---|---|---|
 | `DURATION` | `5s` | `-d`/`-D` value passed to each load generator. |
 | `RUNS` | `3` | Measurement iterations per (profile, conns). Best result wins. |
+| `COOLDOWN_TEST` | `30` | Seconds of CPU cool-down before each (profile, conns). `0` skips it. |
+| `COOLDOWN_RUN` | `15` | Seconds of CPU cool-down between the runs of a (profile, conns). `0` skips it. |
 | `THREADS` | `64` | Load-generator threads for gcannon, wrk, zrk, and the default path. |
 | `ASYNC_THREADS` | `64` | gcannon threads for the `async` profile only. |
 | `H2THREADS` | `64` | h2load worker threads (h2, h2c gRPC). |

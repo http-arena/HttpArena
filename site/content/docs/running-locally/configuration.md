@@ -15,6 +15,8 @@ Defined in `scripts/lib/common.sh`. Override by exporting before you run the scr
 |---|---|---|
 | `DURATION` | `5s` | Load-test duration per run (`-d`/`-D` passed through to the tool). |
 | `RUNS` | `3` | Measurement iterations per (profile, connection count). Best wins. |
+| `COOLDOWN_TEST` | `30` | Seconds the CPU cools down before each test (a profile at one connection count), so no test starts on a CPU still hot from the last one or from the image build. `0` skips it. |
+| `COOLDOWN_RUN` | `15` | Seconds the CPU cools down between the runs of a test. `0` skips it. |
 | `THREADS` | `64` | gcannon / wrk / zrk worker threads. |
 | `ASYNC_THREADS` | `64` | gcannon worker threads for the `async` profile only. |
 | `H2THREADS` | `64` | h2load worker threads (HTTP/2, h2c gRPC). |

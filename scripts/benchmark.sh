@@ -486,7 +486,7 @@ run_one() {
             for k in "${!m[@]}"; do BEST_M[$k]="${m[$k]}"; done
         fi
 
-        # Cool-down between iterations. gcannon closes every connection when it
+        # Pause between iterations. gcannon closes every connection when it
         # exits and the active closer holds the port for the kernel's fixed
         # ~60s TIME_WAIT, so a profile running tens of thousands of connections
         # hands the next iteration a port table that is already mostly spoken
@@ -499,13 +499,28 @@ run_one() {
         # server stays up meanwhile, so it closes its side as the client's go
         # rather than being killed holding millions; then it is stopped for a
         # fresh one. After the last run it is left for the profile's cleanup.
+        # Between two runs the CPU also cools down (COOLDOWN_RUN, common.sh), so
+        # each run starts on an idle CPU rather than one hot from the last; the
+        # port table's pause runs inside it, and only what it needs beyond it
+        # is added.
+        local pause=2
         if held_conn_profile "$endpoint" && ! $is_gateway; then
             held_conn_drain "after run $run"
             if [ "$run" -lt "$RUNS" ]; then
                 framework_stop
             fi
-        elif [ "$CONNS" -ge 32768 ]; then sleep 15
-        else sleep 2; fi
+            pause=0
+        elif [ "$CONNS" -ge 32768 ]; then
+            pause=15
+        fi
+        if [ "$run" -lt "$RUNS" ] && [ "${COOLDOWN_RUN:-0}" -gt 0 ]; then
+            cooldown "$COOLDOWN_RUN" "between runs"
+            if [ "$pause" -gt "$COOLDOWN_RUN" ]; then
+                sleep $((pause - COOLDOWN_RUN))
+            fi
+        elif [ "$pause" -gt 0 ]; then
+            sleep "$pause"
+        fi
     done
 
     if [ "$best_rps" -lt 0 ]; then
@@ -778,7 +793,9 @@ EOF
     save_benchmark_logs "$profile" "$CONNS"
 }
 
-# Iterate profiles × conns.
+# Iterate profiles × conns. Every test starts after a CPU cool-down
+# (COOLDOWN_TEST, common.sh), so none inherits the heat of the test before it,
+# nor the first that of the image build.
 declare -A BEST_M
 failed_profiles=0
 for profile in "${profiles_to_run[@]}"; do
@@ -795,6 +812,7 @@ for profile in "${profiles_to_run[@]}"; do
     parse_profile "${PROFILES[$profile]}"
     IFS=',' read -ra CONN_COUNTS <<< "$PROF_CONNS"
     for CONNS in "${CONN_COUNTS[@]}"; do
+        cooldown "$COOLDOWN_TEST" "before $profile at ${CONNS}c"
         SERVER_DOWN=false
         run_one "$profile" "$CONNS" && continue
         failed_profiles=$((failed_profiles + 1))
