@@ -1,12 +1,14 @@
-Nov 30, 2026 10:26:35 PM robaho.net.httpserver.ServerImpl <init>
+WARNING: Using incubator modules: jdk.incubator.vector
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+Dec 06, 2026 9:46:04 AM robaho.net.httpserver.ServerImpl <init>
 INFO: [http:8080] server bound to /0.0.0.0:8080 with backlog 8192
-Nov 30, 2026 10:26:35 PM robaho.net.httpserver.ServerImpl start
-INFO: [http:8080] using java.util.concurrent.ThreadPerTaskExecutor@2accaec2 as executor
+Dec 06, 2026 9:46:04 AM robaho.net.httpserver.ServerImpl start
+INFO: [http:8080] using java.util.concurrent.ThreadPerTaskExecutor@3971f0fe as executor
 Server running on port 8080
-Nov 30, 2026 10:26:35 PM robaho.net.httpserver.ServerImpl <init>
+Dec 06, 2026 9:46:04 AM robaho.net.httpserver.ServerImpl <init>
 INFO: [https:8081] server bound to /0.0.0.0:8081 with backlog 8192
-Nov 30, 2026 10:26:35 PM robaho.net.httpserver.ServerImpl start
-INFO: [https:8081] using java.util.concurrent.ThreadPerTaskExecutor@cde8c6c as executor
+Dec 06, 2026 9:46:04 AM robaho.net.httpserver.ServerImpl start
+INFO: [https:8081] using java.util.concurrent.ThreadPerTaskExecutor@3971f0fe as executor
 Server running on port 8081 (TLS)
-Nov 30, 2026 10:26:46 PM robaho.net.httpserver.HttpConnection close
-WARNING: closing connection: remote /127.0.0.1:10358 with 0 requests
