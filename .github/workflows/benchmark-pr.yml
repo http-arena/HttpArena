@@ -667,7 +667,7 @@ jobs:
           exit 1
 
   # The bench host is free: the queue starts the next approved job now rather than at its
-  # next ten-minute tick. Whatever the benchmark did, it ran, failed, was cancelled or its
+  # next five-minute tick. Whatever the benchmark did, it ran, failed, was cancelled or its
   # runner went away; queue.yml asks GitHub which, and tells the queue.
   queue-next:
     needs: benchmark
