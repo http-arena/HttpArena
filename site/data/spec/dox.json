@@ -1,0 +1,180 @@
+{
+  "framework": "dox",
+  "dir": "dox",
+  "suites": {
+    "h1": {
+      "tool": "http11probe",
+      "version": "d50d818",
+      "passed": 144,
+      "total": 159,
+      "warnings": 17,
+      "failed": [
+        {
+          "id": "RFC9112-7.1-MISSING-HOST",
+          "test": "Request without Host header must be rejected with 400",
+          "expected": "400",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-HOST-EMPTY-VALUE",
+          "test": "Empty Host header value must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-NO-1XX-HTTP10",
+          "test": "Server must not send 1xx responses to an HTTP/1.0 client",
+          "expected": "non-1xx response",
+          "got": "100, connection closed",
+          "rfc": "RFC 9110 \u00a715.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-DUPLICATE-CT",
+          "test": "Duplicate Content-Type headers with different values",
+          "expected": "400 or 2xx",
+          "got": "500, connection left open",
+          "rfc": "RFC 9110 \u00a75.3",
+          "level": "Should"
+        },
+        {
+          "id": "SMUG-TE-DOUBLE-CHUNKED",
+          "test": "Transfer-Encoding: chunked, chunked with CL is ambiguous",
+          "expected": "400 or 2xx",
+          "got": "501, connection closed",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Should"
+        },
+        {
+          "id": "SMUG-TE-NOT-FINAL-CHUNKED",
+          "test": "Transfer-Encoding where chunked is not final \u2014 server MUST respond with 400 (RFC 9112 \u00a76.3)",
+          "expected": "400 or close",
+          "got": "501, connection closed",
+          "rfc": "RFC 9112 \u00a76.3",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-CHUNK-BARE-SEMICOLON",
+          "test": "Chunk size with bare semicolon and no extension name must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a77.1.1",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-CHUNK-EXT-INVALID-TOKEN",
+          "test": "Chunk extension with invalid token character must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a77.1.1",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-TE-EMPTY-VALUE",
+          "test": "Transfer-Encoding with empty value must be rejected",
+          "expected": "400 or close",
+          "got": "501, connection closed",
+          "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-TE-LEADING-COMMA",
+          "test": "Transfer-Encoding with leading comma (, chunked) \u2014 RFC says empty list elements MUST be ignored",
+          "expected": "400 or 2xx",
+          "got": "501, connection closed",
+          "rfc": "RFC 9110 \u00a75.6.1",
+          "level": "Should"
+        },
+        {
+          "id": "SMUG-TE-OBS-FOLD",
+          "test": "Transfer-Encoding with obs-fold line wrapping must be rejected",
+          "expected": "400 or 2xx+close",
+          "got": "501, connection closed",
+          "rfc": "RFC 9112 \u00a75.2",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-TE-TRAILING-COMMA",
+          "test": "Transfer-Encoding: chunked, \u2014 trailing comma produces empty list element",
+          "expected": "400 or 2xx",
+          "got": "501, connection closed",
+          "rfc": "RFC 9110 \u00a75.6.1",
+          "level": "Should"
+        },
+        {
+          "id": "MAL-LONG-METHOD",
+          "test": "100KB method name should be rejected",
+          "expected": "400, 501 or close",
+          "got": "431, connection closed",
+          "level": "Should"
+        },
+        {
+          "id": "MAL-NON-ASCII-URL",
+          "test": "Non-ASCII bytes (UTF-8 \u00e9) in URL must be rejected",
+          "expected": "400 or close",
+          "got": "404, connection left open",
+          "level": "Must"
+        },
+        {
+          "id": "MAL-URL-OVERLONG-UTF8",
+          "test": "Overlong UTF-8 encoding of / (0xC0 0xAF) in URL must be rejected",
+          "expected": "400 or close",
+          "got": "404, connection left open",
+          "level": "Must"
+        }
+      ]
+    },
+    "h2": {
+      "tool": "h2spec",
+      "version": "2.6.0",
+      "passed": 145,
+      "total": 146,
+      "failed": [
+        {
+          "id": "http2/3.5/2",
+          "test": "Sends invalid connection preface",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "Error: unexpected EOF"
+        }
+      ],
+      "listeners": {
+        "tls": {
+          "passed": 145,
+          "total": 146,
+          "failed": [
+            {
+              "id": "http2/3.5/2",
+              "test": "Sends invalid connection preface",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "Error: unexpected EOF"
+            }
+          ]
+        },
+        "h2c": {
+          "passed": 145,
+          "total": 146,
+          "failed": [
+            {
+              "id": "http2/3.5/2",
+              "test": "Sends invalid connection preface",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "Error: unexpected EOF"
+            }
+          ]
+        }
+      }
+    },
+    "ws": {
+      "tool": "autobahn-testsuite",
+      "version": "25.10.1",
+      "passed": 244,
+      "total": 244,
+      "non_strict": 11,
+      "failed": []
+    }
+  }
+}

@@ -2,13 +2,17 @@ import 'package:dox_core/dox_core.dart';
 import 'package:httparena_dox/app/http/controllers/baseline.controller.dart';
 import 'package:httparena_dox/app/http/controllers/database.controller.dart';
 import 'package:httparena_dox/app/http/controllers/json.controller.dart';
+import 'package:httparena_dox/app/http/controllers/spec.controller.dart';
+import 'package:httparena_dox/app/http/controllers/websocket.controller.dart';
 
 class ApiRouter extends Router {
-  ApiRouter(this.baseline, this.json, this.database);
+  ApiRouter(this.baseline, this.json, this.database, this.webSocket, this.spec);
 
   final BaselineController baseline;
   final JsonController json;
   final DatabaseController database;
+  final WebSocketController webSocket;
+  final SpecController spec;
 
   @override
   void register() {
@@ -21,6 +25,14 @@ class ApiRouter extends Router {
     Route.get('/json/{count}', json.items);
     Route.get('/async-db', database.items);
     Route.get('/fortunes', database.fortunes);
+    Route.websocket('/ws', webSocket.echo);
+
+    /// For the h1 and h2 compliance suites. POST echoes the body.
+    Route.get('/spec', spec.index);
+    Route.options('/spec', spec.options);
+    Route.post('/spec', baseline.echo);
+    Route.get('/spec/headers', spec.headers);
+    Route.post('/spec/headers', spec.headers);
 
     /// The files that the runner mounts, read from the disk per request.
     /// A client that accepts br or gzip gets the `.br` or `.gz` file.
