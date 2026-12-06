@@ -1,13 +1,10 @@
 #include "httppeer.h"
-#include "arena_static_cache.hpp"
-#include "arena_json.h"
+#include "types/arena_json.h"
 #include "json_reflect_headers.h"
 
 #include <asio/steady_timer.hpp>
 #include <asio/this_coro.hpp>
 #include <asio/use_awaitable.hpp>
-
-#include <sys/stat.h>
 
 #include <chrono>
 #include <cstdio>
@@ -22,17 +19,18 @@
 //
 // Routes are picked up by paozhu_pre at build time: every //@urlpath(...)
 // annotation registers the function that follows it. Path parameters must be
-// the last segment, so /json/:count, /static/:filename and /delay/:ms are
-// registered as the fixed prefixes /json, /static and /delay with a
-// parameter-name table.
+// the last segment, so /json/:count and /delay/:ms are registered as the
+// fixed prefixes /json and /delay with a parameter-name table. /static/* is
+// not a route: it falls through to the framework's native static handler
+// (three-tier cache, see conf/server.conf).
 namespace
 {
 
-// /data/dataset.json, read once at startup with json_decode: paozhu's JSON
-// reflection, generated from libs/types/arena_json.h.
 std::vector<http::arena_item_t> load_dataset()
 {
-    std::ifstream in("/data/dataset.json", std::ios::binary);
+    // macOS 压测根目录只读：ARENA_DATASET 指路，缺省仍走容器内 /data 路径。
+    const char *env = std::getenv("ARENA_DATASET");
+    std::ifstream in(env && *env ? env : "/data/dataset.json", std::ios::binary);
     if (!in)
     {
         return {};
@@ -93,69 +91,26 @@ std::string raw_body(const std::shared_ptr<http::httppeer> &peer)
     return body;
 }
 
-const char *mime_of(const std::string &filename)
-{
-    const std::size_t dot = filename.rfind('.');
-    if (dot == std::string::npos)
-    {
-        return "application/octet-stream";
-    }
-    const std::string ext = filename.substr(dot + 1);
-    if (ext == "css")  return "text/css";
-    if (ext == "js")   return "application/javascript";
-    if (ext == "html") return "text/html";
-    if (ext == "json") return "application/json";
-    if (ext == "svg")  return "image/svg+xml";
-    if (ext == "webp") return "image/webp";
-    if (ext == "woff2") return "font/woff2";
-    return "application/octet-stream";
-}
-
-bool safe_filename(const std::string &name)
-{
-    if (name.empty() || name.size() > 128 || name.find("..") != std::string::npos)
-    {
-        return false;
-    }
-    for (char c : name)
-    {
-        const bool allowed = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                             (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_';
-        if (!allowed)
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-bool read_whole_file(const std::string &path, std::string &body)
-{
-    const auto blob = http::arena::load_static_file(path);
-    if (!blob)
-    {
-        return false;
-    }
-    body = blob->content;
-    return true;
-}
-
-// 只有文本类型存在预压缩变体（与压测脚本的预压缩范围一致）。
-static bool is_compressible_ext(const std::string &filename)
-{
-    const std::size_t dot = filename.rfind('.');
-    if (dot == std::string::npos)
-    {
-        return false;
-    }
-    const std::string ext = filename.substr(dot + 1);
-    return ext == "css" || ext == "js" || ext == "html" || ext == "json" || ext == "svg";
-}
-
 }  // namespace
 
 namespace http
 {
+
+// Parse endpoint for HttpArena resilience parser-differential attacks.
+// The framework parses the request body (form-urlencoded, multipart, raw)
+// before the handler is invoked; we just return 200. The attacker-supplied
+// Content-Encoding header (gzip/deflate) is not auto-decoded by the framework
+// so decompression-bomb and decomp-codec-bypass can't explode here — the
+// payload travels as raw bytes. hashdos/multipart-flood are bounded by the
+// framework-level field/part cap added in cost_define.h.
+//@urlpath(null,parse)
+asio::awaitable<std::string> arena_parse(std::shared_ptr<httppeer> peer)
+{
+    peer->status(200);
+    peer->type("text/plain");
+    peer->output = "ok";
+    co_return "";
+}
 
 //@urlpath(null,pipeline)
 asio::awaitable<std::string> arena_pipeline(std::shared_ptr<httppeer> peer)
@@ -267,7 +222,7 @@ asio::awaitable<std::string> arena_baseline2(std::shared_ptr<httppeer> peer)
 //@urlpath(null,json/:count)
 asio::awaitable<std::string> arena_json(std::shared_ptr<httppeer> peer)
 {
-    const std::vector<arena_item_t> &items = dataset();
+    const std::vector<http::arena_item_t> &items = dataset();
     const long long count      = peer->get["count"].to_int();
     const obj_val &g           = peer->get;
     const long long multiplier = g["m"].is_null() ? 1 : g["m"].to_int();
@@ -279,72 +234,20 @@ asio::awaitable<std::string> arena_json(std::shared_ptr<httppeer> peer)
         peer->output = "{}";
         co_return "";
     }
-    // The first `count` items with their total, serialized per request by
-    // json_encode, paozhu's generated serializer.
-    arena_json_t body;
-    body.items.assign(items.begin(), items.begin() + count);
-    for (arena_item_t &item : body.items)
-    {
-        item.total = static_cast<int>(item.price * item.quantity * multiplier);
-    }
-    body.count   = static_cast<int>(count);
-    peer->output = json_encode(body);
-    co_return "";
-}
-
-//@urlpath(null,static/:filename)
-asio::awaitable<std::string> arena_static(std::shared_ptr<httppeer> peer)
-{
-    const std::string filename = peer->get["filename"].to_string();
-    if (!safe_filename(filename))
-    {
-        peer->status(404);
-        peer->type("text/plain");
-        peer->output = "Not Found";
-        co_return "";
-    }
-
-    // 线程私有内容缓存；命中后仍用一次 stat 校验 mtime/size，文件变化即时生效。
-    // 原始文件必须存在，再按客户端偏好 br → gz → 源文件依次尝试。
-    const std::string base = "/data/static/" + filename;
-    struct stat base_stat {};
-    if (::stat(base.c_str(), &base_stat) != 0 || (base_stat.st_mode & S_IFREG) == 0)
-    {
-        peer->status(404);
-        peer->type("text/plain");
-        peer->output = "Not Found";
-        co_return "";
-    }
-
-    unsigned char enc   = 0;
-    bool served         = false;
-    if (is_compressible_ext(filename))
-    {
-        if (peer->state.br && read_whole_file(base + ".br", peer->output))
-        {
-            enc    = 2;
-            served = true;
-        }
-        if (!served && peer->state.gzip && read_whole_file(base + ".gz", peer->output))
-        {
-            enc    = 1;
-            served = true;
-        }
-    }
-    if (!served && read_whole_file(base, peer->output))
-    {
-        served = true;
-    }
-    if (!served)
-    {
-        peer->status(404);
-        peer->type("text/plain");
-        peer->output = "Not Found";
-        co_return "";
-    }
-    peer->type(mime_of(filename));
-    peer->compress = enc;
-    peer->length(peer->output.size());
+    // 零拷贝：json_encode_view 直接读源行的 const 引用，仅 total 逐请求计算写入
+    // 栈上 arena_item_t_view_t，无 item 拷贝、无 arena_response_t 中间结构。
+    peer->output.clear();
+    peer->output.reserve(32 + static_cast<std::size_t>(count) * 256);
+    peer->output += "{\"items\":[";
+    http::json_encode_view(
+        peer->output, items, static_cast<unsigned int>(count),
+        [multiplier](http::arena_item_t_view_t &v) {
+            v.total = v.src->price * v.src->quantity * static_cast<int>(multiplier);
+        },
+        false);
+    peer->output += "],\"count\":";
+    peer->output += std::to_string(count);
+    peer->output += "}";
     co_return "";
 }
 

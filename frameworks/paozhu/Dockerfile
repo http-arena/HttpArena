@@ -29,7 +29,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Pinned so mini_project.sh, the controller generator and the CMake entry point
 # stay in sync with the scaffold this entry was written against.
-ARG PAOZHU_REF=6d5c69d00c5fc1adc379ff0515d8774223ac8f76
+ARG PAOZHU_REF=62d493e8600fbd4892dfe2db6fed9f8862bc471a
 WORKDIR /paozhu
 # Prefer a source archive shipped in the build context (offline / slow-GitHub
 # environments); otherwise fetch the pinned revision from codeload. The direct
@@ -53,7 +53,6 @@ RUN bash mini_project.sh && \
     unzip -q -o asio.zip
 
 COPY src/controller/ /paozhu/controller/
-COPY src/common/arena_static_cache.hpp /paozhu/common/arena_static_cache.hpp
 # The /json and /async-db bodies are paozhu JSON reflection types; the build
 # below runs paozhu_cli json to generate their json_encode / json_decode.
 COPY src/libs/types/arena_json.h /paozhu/libs/types/arena_json.h
@@ -86,6 +85,7 @@ COPY cost_define.h /paozhu/common/cost_define.h
 # the new sources up through CMake's CONFIGURE_DEPENDS globs.
 RUN cmake -B build -S . \
       -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON \
       -DCMAKE_CXX_FLAGS="-O3 -march=native" && \
     cmake --build build --target paozhu_cli -j"$(nproc)" && \
     ./bin/paozhu_cli json && \
