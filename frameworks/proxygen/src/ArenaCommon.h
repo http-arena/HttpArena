@@ -11,7 +11,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -256,16 +255,140 @@ inline StaticResponse serveStatic(std::string_view name,
   return out;
 }
 
-inline std::shared_ptr<const folly::dynamic> loadDataset() {
+// ── JSON ────────────────────────────────────────────────────────────────────
+//
+// The dataset is parsed once into typed records. Every /json request still
+// serializes each field of the requested slice and computes `total`, but it
+// writes straight into the response string instead of deep-copying a
+// folly::dynamic per item (an F14 node map plus a node, key and value per
+// field, ~20 allocations an item) and walking the copy with toJson.
+
+struct DatasetItem {
+  int64_t id{0};
+  std::string name;
+  std::string category;
+  int64_t price{0};
+  int64_t quantity{0};
+  bool active{false};
+  std::vector<std::string> tags;
+  folly::dynamic ratingScore;
+  folly::dynamic ratingCount;
+};
+
+using Dataset = std::vector<DatasetItem>;
+
+inline std::shared_ptr<const Dataset> loadDataset() {
   std::string contents;
   if (!folly::readFile("/data/dataset.json", contents)) {
     throw std::runtime_error("cannot open /data/dataset.json");
   }
-  auto dataset = folly::parseJson(contents);
-  if (!dataset.isArray() || dataset.size() < 50) {
+  const auto parsed = folly::parseJson(contents);
+  if (!parsed.isArray() || parsed.size() < 50) {
     throw std::runtime_error("/data/dataset.json must contain 50 items");
   }
-  return std::make_shared<const folly::dynamic>(std::move(dataset));
+  auto dataset = std::make_shared<Dataset>();
+  dataset->reserve(parsed.size());
+  for (const auto &item : parsed) {
+    DatasetItem &out = dataset->emplace_back();
+    out.id = item["id"].asInt();
+    out.name = item["name"].asString();
+    out.category = item["category"].asString();
+    out.price = item["price"].asInt();
+    out.quantity = item["quantity"].asInt();
+    out.active = item["active"].asBool();
+    for (const auto &tag : item["tags"]) {
+      out.tags.push_back(tag.asString());
+    }
+    out.ratingScore = item["rating"]["score"];
+    out.ratingCount = item["rating"]["count"];
+  }
+  return dataset;
+}
+
+inline void appendInt(std::string &out, int64_t value) {
+  std::array<char, 24> digits;
+  const auto end =
+      std::to_chars(digits.data(), digits.data() + digits.size(), value);
+  out.append(digits.data(), end.ptr);
+}
+
+inline void appendJsonString(std::string &out, std::string_view value) {
+  static const folly::json::serialization_opts opts;
+  folly::json::escapeString(value, out, opts);
+}
+
+inline void appendJsonScalar(std::string &out, const folly::dynamic &value) {
+  if (value.isInt()) {
+    appendInt(out, value.getInt());
+  } else {
+    out += folly::toJson(value);
+  }
+}
+
+// Serializes the first `count` items with `total = price * quantity *
+// multiplier`. Returns nullopt if a total overflows.
+inline std::optional<std::string>
+renderJson(const Dataset &dataset, size_t count, int64_t multiplier) {
+  std::string out;
+  out.reserve(64 + count * 256);
+  out += R"({"items":[)";
+  for (size_t index = 0; index < count; ++index) {
+    const DatasetItem &item = dataset[index];
+    int64_t subtotal = 0;
+    int64_t total = 0;
+    if (!checkedMultiply(item.price, item.quantity, subtotal) ||
+        !checkedMultiply(subtotal, multiplier, total)) {
+      return std::nullopt;
+    }
+    if (index > 0) {
+      out += ',';
+    }
+    out += R"({"id":)";
+    appendInt(out, item.id);
+    out += R"(,"name":)";
+    appendJsonString(out, item.name);
+    out += R"(,"category":)";
+    appendJsonString(out, item.category);
+    out += R"(,"price":)";
+    appendInt(out, item.price);
+    out += R"(,"quantity":)";
+    appendInt(out, item.quantity);
+    out += item.active ? R"(,"active":true)" : R"(,"active":false)";
+    out += R"(,"tags":[)";
+    for (size_t tag = 0; tag < item.tags.size(); ++tag) {
+      if (tag > 0) {
+        out += ',';
+      }
+      appendJsonString(out, item.tags[tag]);
+    }
+    out += R"(],"rating":{"score":)";
+    appendJsonScalar(out, item.ratingScore);
+    out += R"(,"count":)";
+    appendJsonScalar(out, item.ratingCount);
+    out += R"(},"total":)";
+    appendInt(out, total);
+    out += '}';
+  }
+  out += R"(],"count":)";
+  appendInt(out, static_cast<int64_t>(count));
+  out += '}';
+  return out;
+}
+
+// ── Async delay ─────────────────────────────────────────────────────────────
+
+inline constexpr std::string_view kDelayPrefix = "/delay/";
+// Bounds how long a request can hold its handler after the client is gone.
+inline constexpr int64_t kMaxDelayMs = 10'000;
+
+// Parses the `{ms}` of `/delay/{ms}`; nullopt if it is not in [0, kMaxDelayMs].
+inline std::optional<int64_t> parseDelay(std::string_view path) {
+  int64_t ms = 0;
+  if (!parseInteger(path.substr(kDelayPrefix.size()), ms) || ms < 0 ||
+      ms > kMaxDelayMs) {
+    return std::nullopt;
+  }
+  return ms;
 }
 
 inline bool validWebSocketKey(std::string_view key) noexcept {
