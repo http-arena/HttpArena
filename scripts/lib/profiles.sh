@@ -120,6 +120,15 @@ declare -A PROFILES=(
     # --rate, --ramp-tries). CON-5M is reference-only and runs only for the entries on
     # scripts/connections-5m-allowlist.json.
     [connections-1m]="1|0|0-31,64-95|1000000|connections-1m"
+    # JSON: POST /json?m=N over HTTP/1.1 + TLS on H1TLS_PORT. The body is a
+    # JSON document of items, 2 to 82 KiB; the server parses it, adds
+    # total = price x quantity x m to every item and sends it back, so both
+    # directions of a JSON API are measured, not only serialization. The
+    # bodies are premade in requests/json/ (scripts/json_bodies.py); a
+    # connection sends 25 requests, then reconnects - a new handshake - and
+    # moves on to the next body. One warm-up round, then RUNS runs of 15 s
+    # (PROFILE_WARMUP, PROFILE_DURATION below). Reference-only for now.
+    [json]="1|25|0-31,64-95|4096|json"
     [json-comp]="1|0|0-31,64-95|4096,16384|json-compressed"
     [json-tls]="1|0|0-31,64-95|4096|json-tls"
     # 8Gbit: 100 KB up and the same 100 KB back, over TLS. The only profile
@@ -158,7 +167,7 @@ declare -A PROFILES=(
 
 PROFILE_ORDER=(
     baseline pipelined limited-conn
-    json-comp json-tls
+    json json-comp json-tls
     8gbit
     static-tls async-db
     fortunes
@@ -179,6 +188,18 @@ PROFILE_ORDER=(
     connections-5m
     connections-1m-tls
     connections-1m
+)
+
+# Run plans that differ from the default, which is RUNS runs of DURATION
+# (common.sh), best kept, with nothing before them. PROFILE_DURATION is the
+# length of each run; PROFILE_WARMUP is how many discarded rounds of the same
+# load go first, to bring a JIT, a pool or a cache to where it serves under
+# load before anything is measured. Both are read by run_one in benchmark.sh.
+declare -A PROFILE_DURATION=(
+    [json]=15s
+)
+declare -A PROFILE_WARMUP=(
+    [json]=1
 )
 
 # The held-connection profiles. Everything the harness does around their load

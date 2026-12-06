@@ -24,6 +24,7 @@
         "Baseline",
         "Pipelined",
         "Async Delay",
+        "JSON Round Trip",
         "JSON",
         "8Gbit Echo",
         "Static Files over TLS",
@@ -72,7 +73,7 @@
     },
     {
       "url": "https://localhost:8081",
-      "description": "HTTP/1.1 + TLS - json-tls, static-tls and 8gbit profiles (ALPN: http/1.1)"
+      "description": "HTTP/1.1 + TLS - json, json-tls, static-tls and 8gbit profiles (ALPN: http/1.1)"
     },
     {
       "url": "http://localhost:8082",
@@ -110,6 +111,14 @@
       "externalDocs": {
         "description": "Test Profile",
         "url": "https://http-arena.com/docs/test-profiles/h1/async/"
+      }
+    },
+    {
+      "name": "JSON Round Trip",
+      "description": "A JSON document posted over HTTP/1.1 + TLS, parsed, given a total per item and sent back (json profile). Reference-only for now.",
+      "externalDocs": {
+        "description": "JSON Round Trip",
+        "url": "https://http-arena.com/docs/test-profiles/h1/json/"
       }
     },
     {
@@ -415,6 +424,106 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/json": {
+      "servers": [
+        {
+          "url": "https://localhost:8081",
+          "description": "HTTP/1.1 + TLS - json"
+        }
+      ],
+      "post": {
+        "tags": [
+          "JSON Round Trip"
+        ],
+        "summary": "Parse a posted JSON document, add a total to every item, send it back",
+        "description": "Used by **json** (port 8081, HTTP/1.1 + TLS, ALPN `http/1.1`). The body is `{\"items\": [...]}`; the server parses it, sets `total = price × quantity × m` on every item and responds with the same items, in the same order, and `count`, the number of items. Every field comes back with the value it was posted with; key order and whitespace are free.\n\nThe benchmark posts eight premade bodies of 2 to 82 KiB (`requests/json/`, written by `scripts/json_bodies.py`), 25 requests a connection, at 4096 connections: one 15 s warm-up round, then three 15 s runs, the best kept. Those bodies will change, so an entry must not depend on them: it must take any number of items (none included), strings of any length and content, integers up to 2^53 (64-bit fields), zero, false, empty strings and empty arrays sent back as such, keys in any order, and bodies up to 1 MiB. A body that is not JSON gets a 4xx.\n\nValidation makes its bodies at random on every run and compares every field, with its type, against the body sent.\n\n**Standard:** Must read the body with the framework's own request binding or its standard JSON library, and write the response with the framework's standard JSON serializer. Parsed and serialized on every request: no caches of parsed bodies or responses, and nothing copied from the request's bytes.\n\n**Tuned:** Any JSON library. The body must still be parsed into a data structure and the response serialized from it on every request: no caches, nothing copied or spliced from the request's bytes.",
+        "operationId": "jsonPost",
+        "externalDocs": {
+          "description": "Implementation Guidelines",
+          "url": "https://http-arena.com/docs/test-profiles/h1/json/implementation/"
+        },
+        "parameters": [
+          {
+            "name": "m",
+            "in": "query",
+            "required": true,
+            "description": "Integer multiplier for each item's `total`, `price × quantity × m`.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "example": 3
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostedDocument"
+              },
+              "example": {
+                "items": [
+                  {
+                    "id": 482913077,
+                    "name": "Café Panel",
+                    "category": "books",
+                    "price": 32767,
+                    "quantity": 316,
+                    "active": true,
+                    "tags": [
+                      "premium",
+                      "eco"
+                    ],
+                    "rating": {
+                      "score": 37,
+                      "count": 269
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The posted document, every item with its `total`, and `count`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostedResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": 482913077,
+                      "name": "Café Panel",
+                      "category": "books",
+                      "price": 32767,
+                      "quantity": 316,
+                      "active": true,
+                      "tags": [
+                        "premium",
+                        "eco"
+                      ],
+                      "rating": {
+                        "score": 37,
+                        "count": 269
+                      },
+                      "total": 31063116
+                    }
+                  ],
+                  "count": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON (any 4xx is accepted)."
           }
         }
       }
@@ -1460,6 +1569,186 @@
             "type": "integer",
             "format": "int32",
             "example": 3
+          }
+        }
+      },
+      "PostedRating": {
+        "type": "object",
+        "description": "An item's rating in a POST /json document. Integers are 64-bit.",
+        "additionalProperties": false,
+        "required": [
+          "score",
+          "count"
+        ],
+        "properties": {
+          "score": {
+            "type": "integer",
+            "format": "int64",
+            "example": 37
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "example": 269
+          }
+        }
+      },
+      "PostedItem": {
+        "type": "object",
+        "description": "An item of a POST /json request. Any number of items, strings of any length and content, integers up to 2^53.",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "category",
+          "price",
+          "quantity",
+          "active",
+          "tags",
+          "rating"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 482913077
+          },
+          "name": {
+            "type": "string",
+            "example": "Café Panel"
+          },
+          "category": {
+            "type": "string",
+            "example": "books"
+          },
+          "price": {
+            "type": "integer",
+            "format": "int64",
+            "example": 32767
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "example": 316
+          },
+          "active": {
+            "type": "boolean",
+            "example": true
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "premium",
+              "eco"
+            ]
+          },
+          "rating": {
+            "$ref": "#/components/schemas/PostedRating"
+          }
+        }
+      },
+      "PostedItemWithTotal": {
+        "type": "object",
+        "description": "An item as POST /json sends it back: every field as it was posted, plus `total`.",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "category",
+          "price",
+          "quantity",
+          "active",
+          "tags",
+          "rating",
+          "total"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 482913077
+          },
+          "name": {
+            "type": "string",
+            "example": "Café Panel"
+          },
+          "category": {
+            "type": "string",
+            "example": "books"
+          },
+          "price": {
+            "type": "integer",
+            "format": "int64",
+            "example": 32767
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "example": 316
+          },
+          "active": {
+            "type": "boolean",
+            "example": true
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "premium",
+              "eco"
+            ]
+          },
+          "rating": {
+            "$ref": "#/components/schemas/PostedRating"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "example": 31063116,
+            "description": "`price × quantity × m`, 64-bit integer arithmetic"
+          }
+        }
+      },
+      "PostedDocument": {
+        "type": "object",
+        "description": "The body of POST /json, up to 1 MiB.",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostedItem"
+            }
+          }
+        }
+      },
+      "PostedResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "count"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostedItemWithTotal"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of items",
+            "example": 1
           }
         }
       }

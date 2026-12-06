@@ -29,7 +29,7 @@ Defined in `scripts/lib/common.sh`. Override by exporting before you run the scr
 |---|---|---|
 | `PORT` | `8080` | HTTP/1.1 plaintext (all `h1*` profiles + `echo-ws`); also h2c for gRPC (`unary-grpc` - prior-knowledge on the same socket). |
 | `H2PORT` | `8443` | HTTPS / HTTP/2 over TLS (`baseline-h2`, `static-h2`, gateway + production-stack), HTTP/3 over QUIC (`baseline-h3`, `static-h3`, `gateway-h3`), and gRPC-TLS (`unary-grpc-tls`). |
-| `H1TLS_PORT` | `8081` | HTTP/1.1 + TLS for the `json-tls`, `static-tls` and `8gbit` profiles (ALPN `http/1.1`). |
+| `H1TLS_PORT` | `8081` | HTTP/1.1 + TLS for the `json`, `json-tls`, `static-tls` and `8gbit` profiles (ALPN `http/1.1`). |
 | `H2C_PORT` | `8082` | HTTP/2 cleartext prior-knowledge for the `baseline-h2c` and `json-h2c` profiles. The listener may also answer HTTP/1.1; the benchmark and the validator only ever speak h2c to it. |
 
 Every framework `Dockerfile` reads the same defaults from its env, so you rarely need to change these.
@@ -95,7 +95,7 @@ From `endpoint_tool()` in `scripts/lib/profiles.sh`:
 | `latency-1m`, `latency-10k`, `8gbit` | zrk |
 | `h2`, `static-h2`, `h2c`, `json-h2c`, `gateway-64`, `grpc`, `grpc-tls`, `production-stack` | h2load |
 | `h3`, `static-h3`, `gateway-h3` | h2load-h3 |
-| everything else (`""`, `pipeline`, `async-db`, `async`, `fortunes`, `json-compressed`, `ws-echo`, `connections-5m`, `connections-1m-tls`, `connections-1m`) | gcannon |
+| everything else (`""`, `pipeline`, `json`, `async-db`, `async`, `fortunes`, `json-compressed`, `ws-echo`, `connections-5m`, `connections-1m-tls`, `connections-1m`) | gcannon |
 
 ## Host profiles
 

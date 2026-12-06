@@ -37,7 +37,7 @@ The response must include a `Content-Type` header containing `application/json`.
 
 ## TLS checks
 
-These run on every profile that uses TLS: `json-tls`, `static-tls` and `8gbit` on port 8081, and `baseline-h2`, `static-h2` and `unary-grpc-tls` on 8443. They ask two separate questions: what this connection negotiated, and what the server is willing to negotiate at all. The first four checks below run for each of those profiles. The last one, which offers obsolete protocols and weak ciphers, runs only for `json-tls`, `baseline-h2` and `unary-grpc-tls`.
+These run on every profile that uses TLS: `json`, `json-tls`, `static-tls` and `8gbit` on port 8081, and `baseline-h2`, `static-h2` and `unary-grpc-tls` on 8443. They ask two separate questions: what this connection negotiated, and what the server is willing to negotiate at all. The first four checks below run for each of those profiles. The last one, which offers obsolete protocols and weak ciphers, runs only for `json`, `json-tls`, `baseline-h2` and `unary-grpc-tls`.
 
 ### Serves the certificate the harness mounted
 

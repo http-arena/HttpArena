@@ -209,7 +209,7 @@ if has_test "baseline-h2" || has_test "static-h2" || has_test "baseline-h3" || h
 fi
 
 needs_h1tls=false
-if has_test "json-tls" || has_test "static-tls" || has_test "8gbit" || has_test "connections-1m-tls"; then
+if has_test "json" || has_test "json-tls" || has_test "static-tls" || has_test "8gbit" || has_test "connections-1m-tls"; then
     needs_h1tls=true
 fi
 
@@ -1773,6 +1773,34 @@ print(f'{count} {valid} {faithful}')
         PASS=$((PASS + 1))
     else
         fail_with_link "[json-tls Content-Type]: expected application/json, got '$jt_ct'" "$JSONTLS_DOCS"
+    fi
+fi
+
+# ───── JSON (POST /json?m=X over HTTP/1.1 + TLS on :8081) ─────
+#
+# The checks are in scripts/validate-json.py. It makes its own bodies on every
+# run, from the same item generator as the benchmark's (scripts/json_bodies.py),
+# and works out every answer from what it sent - so the benchmark's bodies can
+# change without these checks changing with them.
+
+if has_test "json"; then
+    JSONPOST_DOCS="$DOCS_BASE/h1/json/validation"
+    tls_posture_probe "json" "$H1TLS_PORT" "$JSONPOST_DOCS" "http/1.1"
+    tls_quality_probe "json" "$H1TLS_PORT" "$JSONPOST_DOCS"
+    echo "[test] json endpoint (POST /json over TLS)"
+    JSONPOST_OUTPUT=$(python3 "$SCRIPT_DIR/validate-json.py" localhost "$H1TLS_PORT" 2>&1) || true
+    echo "$JSONPOST_OUTPUT"
+    JSONPOST_PASS=$(grep -oP '\d+(?= passed)' <<< "$JSONPOST_OUTPUT" | tail -1 || true)
+    JSONPOST_FAIL=$(grep -oP '\d+(?= failed)' <<< "$JSONPOST_OUTPUT" | tail -1 || true)
+    if [ -z "$JSONPOST_PASS" ] || [ -z "$JSONPOST_FAIL" ]; then
+        # No summary line: the script itself broke, which must not read as zero failures.
+        fail_with_link "[json]: validate-json.py stopped before its summary" "$JSONPOST_DOCS"
+    else
+        PASS=$((PASS + JSONPOST_PASS))
+        FAIL=$((FAIL + JSONPOST_FAIL))
+        if [ "$JSONPOST_FAIL" -gt 0 ]; then
+            echo "        → $JSONPOST_DOCS"
+        fi
     fi
 fi
 

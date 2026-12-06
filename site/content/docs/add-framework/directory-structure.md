@@ -19,7 +19,7 @@ frameworks/
 The Dockerfile should build and run your server. Containers are started with `--network host`, so bind to the ports of the profiles you subscribe to:
 
 - **Port 8080** - HTTP/1.1 (and WebSocket, and cleartext gRPC)
-- **Port 8081** - HTTP/1.1 over TLS (`json-tls`, `static-tls`, `8gbit`)
+- **Port 8081** - HTTP/1.1 over TLS (`json`, `json-tls`, `static-tls`, `8gbit`)
 - **Port 8082** - cleartext HTTP/2 with prior knowledge (`baseline-h2c`, `json-h2c`)
 - **Port 8443** - HTTPS with HTTP/2 and HTTP/3 (if supported), and gRPC over TLS
 

@@ -117,6 +117,55 @@ func jsonItems(c *gin.Context) {
 	c.JSON(http.StatusOK, ProcessResponse{Items: items, Count: count})
 }
 
+// PostedItem is an item of the document POST /json carries (the json profile):
+// parsed from the request, given its total and sent back. Every integer is
+// 64-bit, as the profile asks.
+type PostedItem struct {
+	ID       int64        `json:"id"`
+	Name     string       `json:"name"`
+	Category string       `json:"category"`
+	Price    int64        `json:"price"`
+	Quantity int64        `json:"quantity"`
+	Active   bool         `json:"active"`
+	Tags     []string     `json:"tags"`
+	Rating   PostedRating `json:"rating"`
+	Total    int64        `json:"total"`
+}
+
+type PostedRating struct {
+	Score int64 `json:"score"`
+	Count int64 `json:"count"`
+}
+
+type PostedItems struct {
+	Items []PostedItem `json:"items"`
+}
+
+type PostedResponse struct {
+	Items []PostedItem `json:"items"`
+	Count int          `json:"count"`
+}
+
+// jsonPost is POST /json: gin binds the body with encoding/json, every item
+// gets its total, and the same document goes back with its count.
+func jsonPost(c *gin.Context) {
+	m, err := strconv.ParseInt(c.Query("m"), 10, 64)
+	if err != nil {
+		c.String(http.StatusBadRequest, "m must be an integer")
+		return
+	}
+	var body PostedItems
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.String(http.StatusBadRequest, "the body is not a JSON document of items")
+		return
+	}
+	for i := range body.Items {
+		item := &body.Items[i]
+		item.Total = item.Price * item.Quantity * m
+	}
+	c.JSON(http.StatusOK, PostedResponse{Items: body.Items, Count: len(body.Items)})
+}
+
 func echoBody(c *gin.Context) {
 	// Read the whole body first: DataFromReader is io.Copy underneath, and
 	// net/http closes the request body once response headers flush with unread
@@ -429,6 +478,7 @@ func main() {
 	r.GET("/baseline11", baseline11)
 	r.POST("/baseline11", baseline11)
 	r.GET("/json/:count", jsonItems)
+	r.POST("/json", jsonPost)
 	r.POST("/echo", echoBody)
 	r.GET("/baseline2", baseline11)
 	r.GET("/static/:filename", staticFile)
@@ -438,7 +488,7 @@ func main() {
 	r.GET("/crud/items/:id", crudRead)
 	r.PUT("/crud/items/:id", crudUpdate)
 
-	// json-tls and static-tls on 8081, the same router behind TLS. The harness
+	// json, json-tls and static-tls on 8081, the same router behind TLS. The harness
 	// only mounts /certs for the TLS profiles, so without them it is not opened.
 	const cert, key = "/certs/server.crt", "/certs/server.key"
 	if _, err := os.Stat(cert); err == nil {

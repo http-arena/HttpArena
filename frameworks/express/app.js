@@ -182,10 +182,21 @@ if (cluster.isPrimary) {
     // the writes have already moved past.
     const CRUD_TTL_MS = 200;
 
-    // express.json() is mounted on the two crud routes that carry a body rather
-    // than globally: /echo takes a 100 KB body it returns verbatim, and a global
+    // express.json() is mounted on the routes that parse a body rather than
+    // globally: /echo takes a 100 KB body it returns verbatim, and a global
     // parser would try to parse it as JSON.
     const jsonBody = express.json();
+
+    // POST /json (the json profile): express.json() parses the body, every item
+    // gets its total, and the same document goes back with its count. The
+    // parser's limit is raised from its 100 KB default to the 1 MiB the profile
+    // asks an entry to take; a body that is not JSON is its 400.
+    app.post('/json', express.json({ limit: '1mb' }), (req, res) => {
+        const m = parseInt(req.query.m, 10);
+        const items = req.body.items;
+        for (const item of items) item.total = item.price * item.quantity * m;
+        res.set(SERVER_HDR).json({ items, count: items.length });
+    });
 
     app.get('/crud/items', async (req, res) => {
         if (!pgPool) return dbError(res, 'DB not available');

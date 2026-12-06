@@ -8,7 +8,7 @@ toc: false
 
 HttpArena runs every framework through multiple benchmark profiles. Each profile isolates a different performance dimension, ensuring frameworks are compared fairly across varied workloads.
 
-Your framework must implement endpoints depending on which test profiles it participates in. Plaintext HTTP/1.1 is served on **port 8080**, HTTP/1.1 over TLS (`json-tls`, `static-tls`, `8gbit`) on **port 8081**, cleartext HTTP/2 (`baseline-h2c`, `json-h2c`) on **port 8082**, and HTTP/2 and HTTP/3 over TLS on **port 8443**.
+Your framework must implement endpoints depending on which test profiles it participates in. Plaintext HTTP/1.1 is served on **port 8080**, HTTP/1.1 over TLS (`json`, `json-tls`, `static-tls`, `8gbit`) on **port 8081**, cleartext HTTP/2 (`baseline-h2c`, `json-h2c`) on **port 8082**, and HTTP/2 and HTTP/3 over TLS on **port 8443**.
 
 Many profiles run at more than one connection count to show how frameworks scale under increasing concurrency.
 
@@ -29,9 +29,9 @@ Five load generators are dispatched per profile - each one is built for a specif
 
 | Parameter | Value |
 |-----------|-------|
-| Load generators | `gcannon` (HTTP/1.1, WebSocket), `wrk` (`static-tls`, `json-tls`), `zrk` (fixed-rate: `latency-*`, `8gbit`), `h2load` (HTTP/2, h2c, gRPC, gateway), `h2load-h3` (HTTP/3 / QUIC) |
+| Load generators | `gcannon` (HTTP/1.1 plaintext and TLS, WebSocket), `wrk` (`static-tls`, `json-tls`), `zrk` (fixed-rate: `latency-*`, `8gbit`), `h2load` (HTTP/2, h2c, gRPC, gateway), `h2load-h3` (HTTP/3 / QUIC) |
 | Threads | 64 for every generator (`$THREADS` / `$H2THREADS` / `$H3THREADS`), 32 on the [database profiles](database/) (`$DB_THREADS`) |
-| Duration | 5s default; `async` and `async-db` 10s, `latency-*` 20s |
+| Duration | 5s default; `async` and `async-db` 10s, `json` 15s after one unmeasured 15s warm-up round, `latency-*` 20s |
 | Runs | 3 per (profile, connection count) - the best run is kept (highest RPS, or highest score on the fixed-rate profiles) |
 | Networking | Docker `--network host` for all containers (server + load generator + Postgres + Redis sidecars) |
 

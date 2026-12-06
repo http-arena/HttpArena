@@ -84,7 +84,7 @@ Set via `VAR=value ./scripts/benchmark.sh ...` or `export VAR=value`.
 |---|---|---|
 | `PORT` | `8080` | HTTP/1.1 plaintext (all `h1*` profiles + `echo-ws`); also h2c for gRPC (`unary-grpc`). |
 | `H2PORT` | `8443` | HTTPS / HTTP/2 TLS (`baseline-h2`, `static-h2`, gateway + production-stack), HTTP/3 QUIC (`baseline-h3`, `static-h3`, `gateway-h3`), gRPC-TLS (`unary-grpc-tls`). |
-| `H1TLS_PORT` | `8081` | HTTP/1.1 + TLS for `json-tls`, `static-tls` and `8gbit`. |
+| `H1TLS_PORT` | `8081` | HTTP/1.1 + TLS for `json`, `json-tls`, `static-tls` and `8gbit`. |
 | `H2C_PORT` | `8082` | HTTP/2 cleartext prior-knowledge for `baseline-h2c` and `json-h2c`. The listener may also answer HTTP/1.1; only h2c is ever sent to it. |
 
 ### Load generator selection
@@ -146,6 +146,7 @@ pipeline | req_per_conn | cpu_limit | connections | endpoint
 | `connections-5m` | 1 | ∞ | `0-31,64-95` | 5000000 | gcannon `--rate` (≥ 0.8.2) | `/baseline11` paced at 1.25M req/s over 5M held connections on 127.0.0.1-.160, 20s window |
 | `connections-1m-tls` | 1 | ∞ | `0-31,64-95` | 1000000 | gcannon step ramp (≥ 0.12.0) | `/baseline11` over TLS 1.3 on `H1TLS_PORT`: from 1,024 connections, 100K more a step, to 1M on 127.0.0.1-.32, one request per connection every 4s; stops at the first step it cannot hold or whose p99 goes over 1 s |
 | `connections-1m` | 1 | ∞ | `0-31,64-95` | 1000000 | gcannon step ramp (≥ 0.12.0) | `/baseline11`: from 1,024 connections, 100K more a step, to 1M on 127.0.0.1-.32, one request per connection every 4s; stops at the first step it cannot hold or whose p99 goes over 1 s |
+| `json` | 1 | 25 | `0-31,64-95` | 4096 | gcannon | `POST /json?m=N` over TLS on `H1TLS_PORT`, the 8 bodies in `requests/json/` (2-82 KiB); one 15s warm-up round, then 15s runs |
 | `json-comp` | 1 | ∞ | `0-31,64-95` | 4096, 16384 | gcannon | `/json/{count}` + `Accept-Encoding: gzip, br` |
 | `json-tls` | 1 | ∞ | `0-31,64-95` | 4096 | wrk | `/json/{count}` over TLS on `H1TLS_PORT` |
 | `8gbit` | 1 | ∞ | `0-31,64-95` | 512 | zrk | `POST /echo` on TLS `:8081` - 10 KB echoed, paced at 50k req/s |

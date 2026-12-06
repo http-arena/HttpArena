@@ -75,6 +75,7 @@ STATS_AVG_CPU=1%
 STATS_PEAK_MEM=1MiB
 STATS_BREAKDOWN=""
 declare -A PROFILES=([production-stack]=ignored)
+declare -A PROFILE_DURATION=() PROFILE_WARMUP=()
 declare -A BEST_M
 '''
         output = H2 if valid else H2.replace("100 succeeded, 0 failed", "99 succeeded, 1 failed")

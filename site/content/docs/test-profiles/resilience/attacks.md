@@ -74,7 +74,7 @@ Only when the entry has a `/ws` profile (`echo-ws`/`echo-ws-pipeline`/`echo-ws-l
 
 ## TLS
 
-Only when the entry has a TLS listener (`json-tls`/`static-tls`/`8gbit` on :8081, else `baseline-h2`/`static-h2` on :8443):
+Only when the entry has a TLS listener (`json`/`json-tls`/`static-tls`/`8gbit` on :8081, else `baseline-h2`/`static-h2` on :8443):
 
 | Attack | Exhausts | What it does |
 |---|---|---|

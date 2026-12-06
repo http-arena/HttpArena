@@ -134,6 +134,18 @@ static class Handlers
         return TypedResults.Ok(response);
     }
 
+    // POST /json (the json profile): minimal API binds the body through
+    // System.Text.Json (AppJsonContext), every item gets its total, and the same
+    // document goes back with its count. A body that is not JSON is a 400 from
+    // the binding, before this runs.
+    public static IResult JsonPost(PostedItems body, long m)
+    {
+        foreach (var item in body.Items)
+            item.Total = item.Price * item.Quantity * m;
+
+        return TypedResults.Ok(new ItemsResponse<PostedItem>(body.Items, body.Items.Count));
+    }
+
     public static async Task<IResult> AsyncDatabase(ItemService items, double min = 10, double max = 50, int limit = 50)
     {
         if (!items.IsAvailable)
