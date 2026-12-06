@@ -175,6 +175,76 @@ fn echoResponse(body: []const u8) response_mod.Response {
     };
 }
 
+// ── Compliance route (/spec and /spec/headers) ───────────────────
+// The protocol-compliance suites ("spec" in meta.json) run against this route:
+// Http11Probe over HTTP/1.1 and h2spec over HTTP/2. Nothing here is measured;
+// the contract is just that every method behaves. See
+// site/content/docs/test-profiles/compliance/.
+
+/// GET /spec — 200 with a non-empty body (h2spec needs at least 5 bytes).
+fn handleSpecGet(_: *router.HandlerContext) response_mod.Response {
+    return .{
+        .status = 200,
+        .headers = &[_]response_mod.Header{
+            .{ .name = "Content-Type", .value = "text/plain" },
+        },
+        .body = .{ .bytes = "swerver\n" },
+    };
+}
+
+/// HEAD /spec — 200 and no body.
+fn handleSpecHead(_: *router.HandlerContext) response_mod.Response {
+    return .{
+        .status = 200,
+        .headers = &[_]response_mod.Header{
+            .{ .name = "Content-Type", .value = "text/plain" },
+        },
+        .body = .none,
+    };
+}
+
+/// OPTIONS /spec — 200 with an Allow header naming every method the route has.
+fn handleSpecOptions(_: *router.HandlerContext) response_mod.Response {
+    return .{
+        .status = 200,
+        .headers = &[_]response_mod.Header{
+            .{ .name = "Allow", .value = "GET, HEAD, POST, OPTIONS" },
+        },
+        .body = .none,
+    };
+}
+
+/// POST /spec — the request body back byte for byte (chunked framing already
+/// undone by the server), an empty body a 200 with an empty body. Same shape
+/// as POST /echo.
+fn handleSpecPost(ctx: *router.HandlerContext) response_mod.Response {
+    if (ctx.request.body.sliceOrNull()) |body| return echoResponse(body);
+    const copied = ctx.request.body.copyTo(echo_buf[0..]) orelse return .{
+        .status = 413,
+        .headers = &[_]response_mod.Header{},
+        .body = .{ .bytes = "Body too large to echo" },
+    };
+    return echoResponse(copied);
+}
+
+/// GET or POST /spec/headers — reflect the request headers into the body as
+/// `Name: Value` lines (the probe looks for its X-Spec-Probe value back). A
+/// POST body is read by the server and ignored here.
+fn handleSpecHeaders(ctx: *router.HandlerContext) response_mod.Response {
+    var used: usize = 0;
+    for (ctx.request.headers) |h| {
+        const line = std.fmt.bufPrint(ctx.response_buf[used..], "{s}: {s}\r\n", .{ h.name, h.value }) catch break;
+        used += line.len;
+    }
+    return .{
+        .status = 200,
+        .headers = &[_]response_mod.Header{
+            .{ .name = "Content-Type", .value = "text/plain" },
+        },
+        .body = .{ .bytes = ctx.response_buf[0..used] },
+    };
+}
+
 fn handlePlaintext(_: *router.HandlerContext) response_mod.Response {
     return .{
         .status = 200,
@@ -454,6 +524,14 @@ pub fn main(init: std.process.Init) !void {
     try app_router.get("/json/:count", handleJson);
     try app_router.get("/delay/:ms", handleDelay);
     try app_router.post("/benchmark.BenchmarkService/GetSum", handleGrpcSum);
+    // Compliance route for the "spec" suites (Http11Probe on h1, h2spec on h2).
+    // Registered once; the router serves every listener, so h1 and h2 share it.
+    try app_router.get("/spec", handleSpecGet);
+    try app_router.route(.HEAD, "/spec", handleSpecHead);
+    try app_router.route(.OPTIONS, "/spec", handleSpecOptions);
+    try app_router.post("/spec", handleSpecPost);
+    try app_router.get("/spec/headers", handleSpecHeaders);
+    try app_router.post("/spec/headers", handleSpecHeaders);
     try db_routes.register(&app_router);
 
     if (cfg.workers != 1) {
