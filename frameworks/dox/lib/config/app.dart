@@ -31,7 +31,7 @@ AppConfig appConfig = AppConfig(
     ],
   ],
 
-  /// gzip a response on a Rust thread when the client asks for gzip.
+  /// gzip a response when the client asks for gzip.
   compress: true,
 
   /// One isolate group per core: each isolate has its own heap and GC.

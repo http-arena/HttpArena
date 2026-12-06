@@ -9,8 +9,8 @@
     "request": true,
     "response": true
   },
-  "engine": "dox-http-native",
-  "description": "Dox, a Dart web framework, on its native Rust HTTP server with one isolate per CPU core. gRPC uses dox_grpc. Queries use Dox ORM models; fortunes render with dox_view.",
+  "engine": "dox_http_server",
+  "description": "Dox, a Dart web framework, on dox_http_server, its pure Dart HTTP server (epoll through dart:ffi), with one isolate per CPU core. gRPC uses dox_grpc. Queries use Dox ORM models; fortunes render with dox_view.",
   "repo": "https://github.com/dartondox/dox",
   "website": "https://dartondox.dev",
   "enabled": true,
