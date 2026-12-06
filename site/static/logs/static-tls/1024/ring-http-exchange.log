@@ -1,40 +1,44 @@
-Nov 30, 2026 10:26:10 PM robaho.net.httpserver.ServerImpl <init>
+WARNING: Using incubator modules: jdk.incubator.vector
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+Dec 06, 2026 9:44:43 AM robaho.net.httpserver.ServerImpl <init>
 INFO: [http:8080] server bound to /0.0.0.0:8080 with backlog 8192
-Nov 30, 2026 10:26:10 PM robaho.net.httpserver.ServerImpl start
-INFO: [http:8080] using java.util.concurrent.ThreadPerTaskExecutor@7d70638 as executor
+Dec 06, 2026 9:44:43 AM robaho.net.httpserver.ServerImpl start
+INFO: [http:8080] using java.util.concurrent.ThreadPerTaskExecutor@7ac9af2a as executor
 Server running on port 8080
-Nov 30, 2026 10:26:10 PM robaho.net.httpserver.ServerImpl <init>
+Dec 06, 2026 9:44:44 AM robaho.net.httpserver.ServerImpl <init>
 INFO: [https:8081] server bound to /0.0.0.0:8081 with backlog 8192
-Nov 30, 2026 10:26:10 PM robaho.net.httpserver.ServerImpl start
-INFO: [https:8081] using java.util.concurrent.ThreadPerTaskExecutor@39c96e48 as executor
+Dec 06, 2026 9:44:44 AM robaho.net.httpserver.ServerImpl start
+INFO: [https:8081] using java.util.concurrent.ThreadPerTaskExecutor@7ac9af2a as executor
 Server running on port 8081 (TLS)
-Nov 30, 2026 10:26:11 PM robaho.net.httpserver.ServerImpl$Dispatcher lambda$run$0
+Dec 06, 2026 9:44:44 AM robaho.net.httpserver.ServerImpl$Dispatcher lambda$run$0
 WARNING: [https:8081] unable to accept connection
 java.net.SocketException: Socket is closed
-	at java.base/sun.security.ssl.SSLSocketImpl.getInputStream(Unknown Source)
+	at java.base/sun.security.ssl.SSLSocketImpl.getInputStream(SSLSocketImpl.java:894)
 	at robaho.net.httpserver.HttpConnection.<init>(HttpConnection.java:73)
 	at robaho.net.httpserver.ServerImpl$Dispatcher.acceptConnection(ServerImpl.java:417)
 	at robaho.net.httpserver.ServerImpl$Dispatcher.lambda$run$0(ServerImpl.java:349)
-	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(Unknown Source)
-	at java.base/java.lang.VirtualThread.run(Unknown Source)
+	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(ThreadPerTaskExecutor.java:291)
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:470)
 
-Nov 30, 2026 10:26:18 PM robaho.net.httpserver.ServerImpl$Dispatcher lambda$run$0
+Dec 06, 2026 9:45:04 AM robaho.net.httpserver.ServerImpl$Dispatcher lambda$run$0
 WARNING: [https:8081] unable to accept connection
 java.net.SocketException: Socket is closed
-	at java.base/sun.security.ssl.SSLSocketImpl.getInputStream(Unknown Source)
+	at java.base/sun.security.ssl.SSLSocketImpl.getInputStream(SSLSocketImpl.java:894)
 	at robaho.net.httpserver.HttpConnection.<init>(HttpConnection.java:73)
 	at robaho.net.httpserver.ServerImpl$Dispatcher.acceptConnection(ServerImpl.java:417)
 	at robaho.net.httpserver.ServerImpl$Dispatcher.lambda$run$0(ServerImpl.java:349)
-	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(Unknown Source)
-	at java.base/java.lang.VirtualThread.run(Unknown Source)
+	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(ThreadPerTaskExecutor.java:291)
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:470)
 
-Nov 30, 2026 10:26:25 PM robaho.net.httpserver.ServerImpl$Dispatcher lambda$run$0
+Dec 06, 2026 9:45:24 AM robaho.net.httpserver.ServerImpl$Dispatcher lambda$run$0
 WARNING: [https:8081] unable to accept connection
 java.net.SocketException: Socket is closed
-	at java.base/sun.security.ssl.SSLSocketImpl.getInputStream(Unknown Source)
+	at java.base/sun.security.ssl.SSLSocketImpl.getInputStream(SSLSocketImpl.java:894)
 	at robaho.net.httpserver.HttpConnection.<init>(HttpConnection.java:73)
 	at robaho.net.httpserver.ServerImpl$Dispatcher.acceptConnection(ServerImpl.java:417)
 	at robaho.net.httpserver.ServerImpl$Dispatcher.lambda$run$0(ServerImpl.java:349)
-	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(Unknown Source)
-	at java.base/java.lang.VirtualThread.run(Unknown Source)
+	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(ThreadPerTaskExecutor.java:291)
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:470)
 
