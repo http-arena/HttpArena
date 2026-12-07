@@ -1,7 +1,7 @@
 {
   "display_name": "Fluid gRPC",
   "language": "Fluid",
-  "engine": "axonpipe gRPC",
+  "engine": "Fluid gRPC",
   "type": "experimental",
   "mode": "tuned",
   "description": "Fluid gRPC over cleartext HTTP/2, built from the included generated LLVM IR.",
