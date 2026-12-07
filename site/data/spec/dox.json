@@ -5,19 +5,10 @@
     "h1": {
       "tool": "http11probe",
       "version": "d50d818",
-      "passed": 158,
+      "passed": 159,
       "total": 159,
       "warnings": 24,
-      "failed": [
-        {
-          "id": "COMP-POST-CL-UNDERSEND",
-          "test": "POST with Content-Length: 10 but only 5 bytes sent \u2014 incomplete body",
-          "expected": "400/close/timeout",
-          "got": "408, timed out",
-          "rfc": "RFC 9112 \u00a76.2",
-          "level": "Must"
-        }
-      ]
+      "failed": []
     },
     "h2": {
       "tool": "h2spec",
