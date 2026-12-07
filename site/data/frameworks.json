@@ -1856,7 +1856,7 @@
   },
   "naati": {
     "dir": "naati",
-    "description": "naati v0.1.8 \u2014 a faster, more secure drop-in replacement for NGINX running existing nginx.conf configurations directly, with a memory-safe core, HTTP/1.1, HTTP/2, HTTP/3 (QUIC), TLS 1.3, gRPC, WebSocket, and built-in brotli_static and gzip_static. Built with Clang two-stage PGO and ThinLTO alongside a compiled-in HttpArena handler module for /baseline11, /baseline2, /json/{count}, /echo, /delay/{ms}, /ws, /spec, and unary gRPC (/benchmark.BenchmarkService/GetSum); /pipeline and /static/* are served by naati's native return and static-file handlers. Listeners: HTTP/1.1 + h2c + WS on :8080, HTTP/1.1 TLS on :8081, h2c on :8082, HTTP/2 + HTTP/3 on :8443, and live-reloading TLS on :9000.",
+    "description": "naati v0.1.8: a faster, more secure drop-in replacement for NGINX running existing nginx.conf configurations directly, with a memory-safe core, HTTP/1.1, HTTP/2, HTTP/3 (QUIC), TLS 1.3 (OpenSSL + kTLS), gRPC, WebSocket, and built-in brotli_static and gzip_static. Built with Clang two-stage PGO and ThinLTO alongside a compiled-in HttpArena handler module for /baseline11, /baseline2, /pipeline, /json/{count}, /echo, /delay/{ms}, /ws, /spec, and unary gRPC (/benchmark.BenchmarkService/GetSum); /static/* is served by naati's native static-file handler. Listeners: HTTP/1.1 + h2c + WS on :8080, HTTP/1.1 TLS on :8081, h2c on :8082, HTTP/2 + HTTP/3 on :8443, and live-reloading TLS on :9000.",
     "repo": "https://github.com/malotho/naati",
     "type": "infrastructure",
     "engine": "naati",
