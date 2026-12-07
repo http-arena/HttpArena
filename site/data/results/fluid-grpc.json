@@ -1,0 +1,45 @@
+{
+  "framework": "Fluid gRPC",
+  "results": {
+    "unary-grpc-1024": {
+      "framework": "Fluid gRPC",
+      "language": "Fluid",
+      "rps": 7365276,
+      "avg_latency": "7.12ms",
+      "p99_latency": "16.15ms",
+      "max_latency": "35.70ms",
+      "cpu": "1617.8%",
+      "memory": "419MiB",
+      "connections": 1024,
+      "threads": 64,
+      "duration": "5.06s",
+      "pipeline": 1,
+      "bandwidth": "263.05MB/s",
+      "reconnects": 0,
+      "status_2xx": 37268300,
+      "status_3xx": 0,
+      "status_4xx": 0,
+      "status_5xx": 0
+    },
+    "unary-grpc-256": {
+      "framework": "Fluid gRPC",
+      "language": "Fluid",
+      "rps": 7441726,
+      "avg_latency": "1.99ms",
+      "p99_latency": "2.64ms",
+      "max_latency": "10.57ms",
+      "cpu": "1557.6%",
+      "memory": "117MiB",
+      "connections": 256,
+      "threads": 64,
+      "duration": "5.04s",
+      "pipeline": 1,
+      "bandwidth": "264.72MB/s",
+      "reconnects": 0,
+      "status_2xx": 37506300,
+      "status_3xx": 0,
+      "status_4xx": 0,
+      "status_5xx": 0
+    }
+  }
+}
