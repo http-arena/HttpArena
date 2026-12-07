@@ -23,6 +23,10 @@ use Bootgly\WPI\Nodes\HTTP_Server_CLI\Request;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Response;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Router;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Router\Middlewares\Compression;
+use Bootgly\WPI\Nodes\WS_Server_CLI\Events;
+use Bootgly\WPI\Nodes\WS_Server_CLI\Message;
+use Bootgly\WPI\Nodes\WS_Server_CLI\Session;
+use Bootgly\WPI\Nodes\WS_Server_CLI\Upgrade;
 use Web\App\Statics;
 
 
@@ -42,7 +46,12 @@ $Compression = new Compression;
 // ! The Web platform's static-file handler, jailed to `static/` (a link to the mounted /data/static)
 $Statics = new Statics(path: 'static');
 
-return static function (Request $Request, Response $Response, Router $Router) use ($Dataset, $Integer, $Compression, $Statics): Generator
+// ! The WebSocket endpoint `/ws` upgrades to, built before the workers fork: every message comes back
+//   as it arrived (text or binary). `anonymous`: the benchmark clients carry no identity
+$Echo = new Upgrade(anonymous: true);
+$Echo->on(Events::MessageReceived, static fn (Session $Session, Message $Message): string => $Message->payload);
+
+return static function (Request $Request, Response $Response, Router $Router) use ($Dataset, $Integer, $Compression, $Statics, $Echo): Generator
 {
    yield $Router->route('/pipeline', function (Request $Request, Response $Response) {
       return $Response->Plaintext->send('ok');
@@ -131,6 +140,11 @@ return static function (Request $Request, Response $Response, Router $Router) us
             $Response(code: 500, body: $Throwable->getMessage());
          }
       });
+   }, GET);
+
+   // # echo-ws, echo-ws-pipeline and echo-ws-limited (:8080): the HTTP server's own port
+   yield $Router->route('/ws', function (Request $Request, Response $Response) use ($Echo) {
+      return $Response->upgrade($Echo);
    }, GET);
 
    yield $Router->route('/*', function (Request $Request, Response $Response) {
