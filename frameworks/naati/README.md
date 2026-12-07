@@ -1,12 +1,12 @@
 # naati
 
-**[naati](https://github.com/malotho/naati)** is a faster, more secure drop-in replacement for NGINX — running existing `nginx.conf` configurations, CLI flags, and signals directly with a memory-safe core, built-in `brotli_static`, and full HTTP/1.1, HTTP/2, HTTP/3 (QUIC), TLS 1.3, and gRPC support ([Documentation](https://malotho.github.io/naati/)).
+**[naati](https://github.com/malotho/naati)** is a faster, more secure drop-in replacement for NGINX, running existing `nginx.conf` configurations, CLI flags, and signals directly with a memory-safe core, built-in `brotli_static`, and full HTTP/1.1, HTTP/2, HTTP/3 (QUIC), TLS 1.3 (OpenSSL + kTLS), and gRPC support ([Documentation](https://malotho.github.io/naati/)).
 
 ## Build & Configuration
 
 - **Version:** `naati v0.1.8` (pinned via `ARG NAATI_REF=v0.1.8`)
 - **Build:** Debian Trixie, compiled with Clang two-stage PGO (`make pgo`) and ThinLTO (`-O3 -march=native`)
-- **Configuration:** Standard `nginx.conf`-compatible config (`naati.conf`) with `worker_processes $(nproc)`, `reuseport`, `open_file_cache`, `brotli_static on`, and `gzip_static on`
+- **Configuration:** Standard `nginx.conf`-compatible config (`naati.conf`) with `worker_processes $(nproc)`, `reuseport`, `ssl_conf_command Options KTLS`, `open_file_cache`, `brotli_static on`, and `gzip_static on`
 - **Verification Tracks:** Opted into `h1`, `h2`, and `h3` protocol spec suites, `resilience`, and `tls_check` (live certificate rotation on `:9000` via `ssl_certificate_cache`)
 
 ## Listeners
@@ -23,7 +23,7 @@
 
 | Endpoint | Method | Handler |
 |---|---|---|
-| `/pipeline` | `GET` | Native `naati` `return 200 "ok"` handler |
+| `/pipeline` | `GET` | Compiled-in HttpArena handler module (`ok`, `text/plain`) |
 | `/static/{filename}` | `GET` | Native `naati` static file handler (`brotli_static on` + `gzip_static on`) |
 | `/baseline11` | `GET`, `POST` | Compiled-in HttpArena handler module (sums query parameters and request body) |
 | `/baseline2` | `GET` | Compiled-in HttpArena handler module (sums query parameters over H2/h2c/H3) |

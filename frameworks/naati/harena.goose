@@ -4,7 +4,7 @@
 // Answers /baseline11 (GET/POST), /baseline2 (GET), /json/{count}?m={multiplier} (GET),
 // /echo (POST), /delay/{ms} (GET, non-blocking CS_DELAY timer), /spec (GET/HEAD/OPTIONS/POST),
 // /spec/headers (GET/POST), /benchmark.BenchmarkService/GetSum (POST unary gRPC), and
-// /pipeline (fallback); /static/* and /pipeline run on naati's native fast paths.
+// /pipeline (GET); /static/* runs on naati's native static file handler.
 import std;
 import json;
 import core.sys;
@@ -381,54 +381,6 @@ fn arena_json_handler(r: Req&, uri: const u8[:]) -> i64 {
     var out: u8[>..] = [];
     arena_json_serialize(count, m, out);
     return arena_send_resp(r, 200, "application/json", out[..]);
-}
-
-// Zero-alloc fast-sync dynamic hook invoked directly from H1/TLS/H2/H3 fast paths (L.fast_dyn).
-fn arena_fast_dyn(method: i64, uri: const u8[:], args: const u8[:], req_body: const u8[:],
-                  out_status: i64&, out_ct: u8[..64]&, out_body: u8[>..<]&) -> bool {
-    if uri.len == 10 && uri[0] == '/' && uri[9] == '2' && pf_eq(uri, "/baseline2") {
-        if method != M_GET { return false; }
-        out_body.clear();
-        format(out_body, arena_sum_args(args));
-        out_status = 200;
-        if out_ct.len != 10 || out_ct[0] != 't' || !pf_eq(out_ct[..], "text/plain") {
-            out_ct.clear();
-            out_ct.append("text/plain");
-        }
-        return true;
-    }
-    if uri.len == 11 && uri[0] == '/' && uri[10] == '1' && pf_eq(uri, "/baseline11") {
-        if method != M_GET && method != M_POST { return false; }
-        var sum = arena_sum_args(args);
-        if method == M_POST { sum += arena_parse_int(req_body); }
-        out_body.clear();
-        format(out_body, sum);
-        out_status = 200;
-        if out_ct.len != 10 || out_ct[0] != 't' || !pf_eq(out_ct[..], "text/plain") {
-            out_ct.clear();
-            out_ct.append("text/plain");
-        }
-        return true;
-    }
-    if uri.len > 6 && uri[1] == 'j' && pf_eq(uri[..6], "/json/") {
-        if method != M_GET { return false; }
-        arena_ensure_dataset();
-        if arena_item_count == 0 { return false; }
-        let count = arena_parse_json_count(uri);
-        if count < 1 || count > arena_item_count { return false; }
-        let m = arena_arg_m(args);
-        var out: u8[>..] = [];
-        arena_json_serialize(count, m, out);
-        out_body.clear();
-        out_body.append(out[..]);
-        out_status = 200;
-        if out_ct.len != 16 || out_ct[0] != 'a' || !pf_eq(out_ct[..], "application/json") {
-            out_ct.clear();
-            out_ct.append("application/json");
-        }
-        return true;
-    }
-    return false;
 }
 
 // ---- fast inline body parse for already-buffered small POST /baseline11 ----

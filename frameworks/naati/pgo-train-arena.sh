@@ -74,6 +74,7 @@ http {
     etag off;
     ssl_prefer_server_ciphers on;
     ssl_conf_command Ciphersuites TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256;
+    ssl_conf_command Options KTLS;
     types {
         text/css css;
         application/javascript js;
@@ -93,7 +94,6 @@ http {
     server {
         listen 127.0.0.1:$PORT_H1 reuseport;
         http2 on;
-        location = /pipeline { default_type text/plain; return 200 "ok"; }
         location /json/ { gzip on; gzip_min_length 100; gzip_comp_level 1; gzip_types application/json; httparena; }
         location /static/ { root $DIR; brotli_static on; gzip_static on; }
         location / { httparena; }
