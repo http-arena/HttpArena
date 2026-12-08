@@ -26,7 +26,9 @@ class ApiRouter extends Router {
     Route.get('/json/{count}', json.items);
     Route.get('/async-db', database.items);
     Route.get('/fortunes', database.fortunes);
-    Route.websocket('/ws', webSocket.echo);
+    /// [] = same host only. A client with no Origin header (like the
+    /// load generators) still connects.
+    Route.websocket('/ws', webSocket.echo, allowedOrigins: <String>[]);
 
     /// For the h1 and h2 compliance suites. POST echoes the body.
     Route.get('/spec', spec.index);
