@@ -20,6 +20,7 @@ class ApiRouter extends Router {
     Route.post('/baseline11', baseline.sum);
     Route.get('/baseline2', baseline.querySum);
     Route.post('/echo', baseline.echo);
+    Route.post('/parse', baseline.parse);
     Route.get('/pipeline', baseline.pipeline);
     Route.get('/delay/{ms}', baseline.delay);
     Route.get('/json/{count}', json.items);
