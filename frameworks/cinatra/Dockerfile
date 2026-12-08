@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN apt-get update && apt-get install -y --no-install-recommends liburing-dev \
     && rm -rf /var/lib/apt/lists/*
 
-ARG CINATRA_REF=a8543f412408ef7476304a3f4a708fca57b1d932
+ARG CINATRA_REF=bbfa86e35f075556ca0d6acfac8452c57000fa7b
 WORKDIR /src/cinatra
 RUN git init . \
     && git remote add origin https://github.com/qicosmos/cinatra.git \

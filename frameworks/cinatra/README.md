@@ -1,7 +1,7 @@
 # cinatra
 
 The benchmark service is maintained in cinatra at
-[`benchmark/httparena/`](https://github.com/qicosmos/cinatra/tree/a8543f412408ef7476304a3f4a708fca57b1d932/benchmark/httparena).
+[`benchmark/httparena/`](https://github.com/qicosmos/cinatra/tree/bbfa86e35f075556ca0d6acfac8452c57000fa7b/benchmark/httparena).
 This entry fetches that fixed revision and builds the cases there.
 It explicitly enables `HTTPARENA_X86_64_V3` for the benchmark host. The local
 cinatra Dockerfile instead builds the current checkout, with that option off
@@ -24,8 +24,10 @@ JSON/echo, plus gzip level 3 through the native response API.
 
 This revision also carries cinatra's compact connection layout with lazy upload
 buffers, in-place route parameter filling and a per-worker `/delay/{ms}` timer
-(one `steady_timer` per io thread with an exact deadline heap). The connection
-drops from 11.04 to 4.91 KiB per connection (TLS 25.19 to 18.41).
+(one `steady_timer` per io thread with an exact deadline heap). Radix-tree
+lookups borrow the tree nodes and lookup keys, avoiding per-segment ownership
+copies and temporary strings. The connection drops from 11.04 to 4.91 KiB per
+connection (TLS 25.19 to 18.41).
 
 The case keeps automatic Date and disables only Server through cinatra's native
 server configuration, including WS/WSS handshakes. It omits extra Connection
