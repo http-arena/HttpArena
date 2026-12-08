@@ -19,9 +19,9 @@ use Thesis\Http\Status;
 use Thesis\Net\Certificate;
 use Thesis\Net\InetAddress;
 use Thesis\Net\ServerTls;
+use function Thesis\Async\async;
 use function Thesis\Async\awaitShutdownSignal;
 use function Thesis\Async\delay;
-use function Thesis\Async\group;
 use function Thesis\exceptionally;
 use function Thesis\Http\Server\routeParam;
 use function Thesis\Time\ms;
@@ -35,10 +35,11 @@ $dataset = json_decode(
     flags: JSON_THROW_ON_ERROR,
 );
 
+$maxBodyBytes = 16 * 1024 * 1024;
 $router = new Router([
     new Route([Method::GET, Method::POST], '/baseline11', static function (Request $request) {
-        $a = filter_var($request->query->get('a'), FILTER_VALIDATE_INT);
-        $b = filter_var($request->query->get('b'), FILTER_VALIDATE_INT);
+        $a = filter_var($request->query['a'] ?? null, FILTER_VALIDATE_INT);
+        $b = filter_var($request->query['b'] ?? null, FILTER_VALIDATE_INT);
 
         if ($a === false || $b === false) {
             return new Response(status: Status::BAD_REQUEST);
@@ -82,13 +83,14 @@ $router = new Router([
     Route::get('/json/{count}', Pipeline::wrap(
         handler: static function (Request $request) use ($dataset) {
             $count = filter_var(routeParam($request, 'count'), FILTER_VALIDATE_INT);
-            $multiplier = filter_var($request->query->get('m'), FILTER_VALIDATE_INT);
+            $multiplier = filter_var($request->query['m'] ?? null, FILTER_VALIDATE_INT);
 
             if ($count === false || $count < 1 || $count > count($dataset) || $multiplier === false) {
                 return new Response(status: Status::BAD_REQUEST);
             }
 
             $items = [];
+
             foreach ($dataset as $i => $item) {
                 if ($i === $count) {
                     break;
@@ -113,7 +115,7 @@ $router = new Router([
     }),
     Route::post('/spec', static fn(Request $request) => new Response(
         headers: ['Content-Type' => 'application/octet-stream'],
-        body: $request->takeBody(),
+        body: $request->takeBody()->readAll(limit: $maxBodyBytes),
     )),
     new Route([Method::GET, Method::POST], '/spec/headers', static function (Request $request) {
         $request->takeBody()->discard();
@@ -141,7 +143,7 @@ $router = new Router([
 ]);
 
 $server = new Server(
-    config: new Config(endpoints: [
+    config: new Config(maxBodyBytes: $maxBodyBytes, endpoints: [
         new TcpEndpoint(
             address: new InetAddress('0.0.0.0', 8080),
             backlog: 4096,
@@ -165,7 +167,8 @@ $server = new Server(
     handler: $router,
 );
 
-group(static function (Group $group) use ($server) {
+async(static function (Group $group) use ($server) {
     $server->start($group);
     awaitShutdownSignal();
+    $server->stop();
 });
