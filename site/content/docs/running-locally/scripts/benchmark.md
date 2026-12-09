@@ -140,7 +140,7 @@ pipeline | req_per_conn | cpu_limit | connections | endpoint
 | `baseline` | 1 | ∞ | `0-31,64-95` | 4096 | gcannon | `/baseline11` |
 | `pipelined` | 16 | ∞ | `0-31,64-95` | 4096 | gcannon | `/pipeline` |
 | `limited-conn` | 1 | 10 | `0-31,64-95` | 4096 | gcannon | `/baseline11` (reconnect every 10 req) |
-| `uneven` | 1 | ∞ | `0-31,64-95` | 8192 | gcannon `--skew` (≥ 0.13.1) | `GET /baseline11?a=1&b=2`: a 10 s window with every connection busy, then another 10 s after the connections of 90% of the server's CPUs go quiet |
+| `uneven` | 1 | ∞ | `0-31,64-95` | 64000 | gcannon `--skew` (≥ 0.13.2) | `GET /baseline11?a=1&b=2`: a 10 s window with every connection busy, then another 10 s after the connections of all but one of the server's CPUs go quiet |
 | `async` | 1 | ∞ | `0-31,64-95` | 32000 | gcannon | `GET /delay/10`, 10s runs |
 | `latency-1m` | 1 | ∞ | `0-31,64-95` | 1024 | zrk | `/baseline11` paced at 1M req/s, 20s runs |
 | `latency-10k` | 1 | ∞ | `0-31,64-95` | 1024 | zrk | `/baseline11` paced at 10K req/s, 20s runs |

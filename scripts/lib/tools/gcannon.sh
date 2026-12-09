@@ -58,7 +58,7 @@ CONN_RAMP_WARMUP_MAX_TLS="${CONN_RAMP_WARMUP_MAX_TLS:-90}"
 CONN_RAMP_P99="${CONN_RAMP_P99:-1s}"
 CONN_RAMP_TRIES="${CONN_RAMP_TRIES:-3}"
 
-# uneven: the baseline GET in a closed loop, measured twice (gcannon >= 0.13.1,
+# uneven: the baseline GET in a closed loop, measured twice (gcannon >= 0.13.2,
 # --skew). The load runs UNEVEN_SETTLE seconds once every connection is up, then
 # UNEVEN_WINDOW with all of them busy. gcannon then reads which CPU answers each
 # connection (SO_INCOMING_CPU, over loopback the CPU the server's thread sent
@@ -70,7 +70,9 @@ CONN_RAMP_TRIES="${CONN_RAMP_TRIES:-3}"
 # longer timeout than the 45 s every other gcannon run has.
 UNEVEN_WINDOW="${UNEVEN_WINDOW:-10}"
 UNEVEN_SETTLE="${UNEVEN_SETTLE:-5}"
-UNEVEN_SHARE="${UNEVEN_SHARE:-90%}"
+UNEVEN_SHARE="${UNEVEN_SHARE:-99%}"   # all but one of up to 100 CPUs: 63 of 64
+UNEVEN_CONNECT_LIMIT="${UNEVEN_CONNECT_LIMIT:-64}"
+UNEVEN_WARMUP_MAX="${UNEVEN_WARMUP_MAX:-60}"
 UNEVEN_SKEW_SETTLE="${UNEVEN_SKEW_SETTLE:-10}"
 
 # ── Build arguments ─────────────────────────────────────────────────────────
@@ -153,10 +155,13 @@ gcannon_build_args() {
             # One request, the baseline GET (as CON-1M's). A connection keeps its
             # request for life, so with baseline's three the connections left
             # busy after the skew could carry another mix than the first
-            # window's. Twice baseline's connections, so that the tenth left busy
-            # once the rest are quiet are still several hundred.
+            # window's. 64,000 connections, the most one source address holds to
+            # one port here (see async in profiles.sh), so that the one CPU left
+            # busy still carries about 1,000. Their first connects are paced,
+            # --connect-limit per thread, so that no listen backlog overflows.
             args=("http://127.0.0.1:$PORT/baseline11?a=1&b=2"
                   -c "$conns" -t "$THREADS" -d "${UNEVEN_WINDOW}s" -p "$pipeline"
+                  --connect-limit "$UNEVEN_CONNECT_LIMIT" --warmup-max "${UNEVEN_WARMUP_MAX}s"
                   --settle "${UNEVEN_SETTLE}s" --skew "$UNEVEN_SHARE"
                   --skew-settle "${UNEVEN_SKEW_SETTLE}s" --json)
             # The server's CPUs, when it was given them: the profile's cpuset,
@@ -225,7 +230,7 @@ gcannon_run() {
     local limit=45
     local -a wrap=()
     if [[ " ${args[*]} " == *" --skew "* ]]; then
-        limit=$(( UNEVEN_SETTLE + 2 * UNEVEN_WINDOW + UNEVEN_SKEW_SETTLE + 60 ))
+        limit=$(( UNEVEN_WARMUP_MAX + UNEVEN_SETTLE + 2 * UNEVEN_WINDOW + UNEVEN_SKEW_SETTLE + 60 ))
         local cpu_stat=""
         [ -n "${CONTAINER_NAME:-}" ] && cpu_stat=$(_cgroup_cpu_path "$CONTAINER_NAME" 2>/dev/null)
         [ -n "$cpu_stat" ] && wrap=(python3 "$SCRIPT_DIR/window_cpu.py" --cpu-stat "$cpu_stat" --)
@@ -336,7 +341,7 @@ PY
 }
 
 # uneven: gcannon's --json report, whose figures are the second window's (the
-# one with 90% of the server's CPUs quiet), and its skew block: the first
+# one with all but one of the server's CPUs quiet), and its skew block: the first
 # window's rate, the ratio of the two, and what went quiet. With window_cpu.py's
 # server_cpu, the server's CPU over each window: the second's replaces the
 # whole run's sampled average (cpu_pct_window, cpu_usec_window). Fails without
@@ -353,7 +358,7 @@ except ValueError:
 k = d.get("skew")
 if not k:
     lines = [l for l in raw.splitlines() if l.strip()]
-    sys.stderr.write("[gcannon] no skew report in the output (uneven needs gcannon >= 0.13.1): %s\n"
+    sys.stderr.write("[gcannon] no skew report in the output (uneven needs gcannon >= 0.13.2): %s\n"
                      % (lines[0][:300] if lines else "<empty>"))
     sys.exit(1)
 lat = d.get("latency_us") or {}

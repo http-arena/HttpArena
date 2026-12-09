@@ -54,40 +54,41 @@ def keys(out):
 class UnevenTests(unittest.TestCase):
     def test_args(self):
         r = adapter('nproc() { echo 128; }\nPROF_CPU=0-31,64-95 PORT=8080 THREADS=64 REQUESTS_DIR=/req '
-                    'gcannon_build_args uneven 8192 1 5s 0')
+                    'gcannon_build_args uneven 64000 1 5s 0')
         self.assertEqual(r.returncode, 0, r.stderr)
         args = r.stdout.split("\n")
         # one request on every connection, the baseline GET
         self.assertEqual(args[0], "http://127.0.0.1:8080/baseline11?a=1&b=2")
         self.assertNotIn("--raw", args)
         line = " ".join(args)
-        for want in ("-c 8192", "-t 64", "-d 10s", "-p 1", "--settle 5s", "--skew 90%",
-                     "--skew-settle 10s", "--json", "--skew-cpus 0-31,64-95"):
+        for want in ("-c 64000", "-t 64", "-d 10s", "-p 1", "--settle 5s", "--skew 99%",
+                     "--skew-settle 10s", "--json", "--skew-cpus 0-31,64-95",
+                     "--connect-limit 64", "--warmup-max 60s"):
             self.assertIn(want, line)
         self.assertNotIn(" -r ", line)
 
     def test_no_server_cpus_on_a_box_too_small_for_them(self):
         # framework_start gives the server every CPU then, so none is left out
         r = adapter('nproc() { echo 32; }\nPROF_CPU=0-31,64-95 PORT=8080 THREADS=64 REQUESTS_DIR=/req '
-                    'gcannon_build_args uneven 8192 1 5s 0')
+                    'gcannon_build_args uneven 64000 1 5s 0')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotIn("--skew-cpus", r.stdout)
 
     def test_skew_run_gets_a_longer_timeout(self):
         script = ('timeout() { echo "LIMIT $1"; }\nGCANNON_MODE=native GCANNON_CPUS=0 GCANNON=gcannon\n'
-                  'gcannon_run http://localhost:8080 -c 8 --skew 90%\n'
+                  'gcannon_run http://localhost:8080 -c 8 --skew 99%\n'
                   'gcannon_run http://localhost:8080 -c 8\n')
         r = adapter(script)
-        self.assertEqual(r.stdout.split(), ["LIMIT", "95", "LIMIT", "45"], r.stderr)
+        self.assertEqual(r.stdout.split(), ["LIMIT", "155", "LIMIT", "45"], r.stderr)
 
     def test_skew_run_goes_under_the_cpu_wrapper(self):
         script = ('timeout() { echo "$@"; }\n_cgroup_cpu_path() { printf /cg/cpu.stat; }\n'
                   'GCANNON_MODE=native GCANNON_CPUS=0 GCANNON=gcannon SCRIPT_DIR=/s CONTAINER_NAME=srv\n'
-                  'gcannon_run http://localhost:8080 -c 8 --skew 90%\n'
+                  'gcannon_run http://localhost:8080 -c 8 --skew 99%\n'
                   'gcannon_run http://localhost:8080 -c 8\n')
         r = adapter(script)
         skewed, plain = r.stdout.splitlines()
-        self.assertTrue(skewed.startswith("95 python3 /s/window_cpu.py --cpu-stat /cg/cpu.stat -- taskset"), skewed)
+        self.assertTrue(skewed.startswith("155 python3 /s/window_cpu.py --cpu-stat /cg/cpu.stat -- taskset"), skewed)
         self.assertNotIn("window_cpu", plain)
 
     def test_parse(self):
@@ -113,7 +114,7 @@ class UnevenTests(unittest.TestCase):
         r = adapter('gcannon_parse uneven "$OUT"',
                     OUT="Usage: gcannon <url> -c <conns> -t <threads> -d <duration>")
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("needs gcannon >= 0.13.1", r.stderr)
+        self.assertIn("needs gcannon >= 0.13.2", r.stderr)
         self.assertNotIn("rps=", r.stdout)
 
 
@@ -128,7 +129,7 @@ class WindowCpuTests(unittest.TestCase):
                 f.write("""import sys, time
 stat = sys.argv[1]
 for usec, mark in ((1000, "even window open"), (51000, "even window closed"),
-                   (60000, "skew: 57 of 64 server CPUs quiet"), (70000, "skewed window open"),
+                   (60000, "skew: 63 of 64 server CPUs quiet"), (70000, "skewed window open"),
                    (80000, "skewed window closed")):
     with open(stat, "w") as f:
         f.write("usage_usec %d\\nuser_usec 0\\n" % usec)
