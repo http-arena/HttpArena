@@ -195,7 +195,7 @@ done
 # not from frameworks/<fw>/. Covers gateway-64, gateway-h3, production-stack,
 # and any combination thereof.
 _has_isolated_test=false
-for t in baseline pipelined limited-conn json-comp json-tls upload \
+for t in baseline pipelined limited-conn uneven json-comp json-tls upload \
          static-tls async-db async latency-1m latency-10k connections-5m connections-1m-tls connections-1m \
          baseline-h2 static-h2 baseline-h2c json-h2c \
          baseline-h3 static-h3 \
@@ -555,6 +555,12 @@ run_one() {
 
     echo ""; echo "=== Best: ${best_rps} req/s (CPU: $best_cpu, Mem: $best_mem) ==="
 
+    # uneven: the rps above is the second window's, with half the server's CPUs
+    # quiet; the first, with every connection busy, and what went quiet
+    if [ "$endpoint" = "uneven" ]; then
+        echo "=== Uneven: even ${BEST_M[even_rps]:-n/a} req/s, skewed ${best_rps} req/s, ratio ${BEST_M[skew_ratio]:-n/a} | ${BEST_M[skew_cpus_quiet]:-?} of ${BEST_M[skew_cpus]:-?} server CPUs quiet, ${BEST_M[skew_connections_quiet]:-?} of $CONNS connections | readings agree ${BEST_M[skew_agreement]:-?} ==="
+    fi
+
     # The fixed-rate profiles' headline number, and the check that it counts.
     if [ "$endpoint" = "latency-1m" ] || [ "$endpoint" = "latency-10k" ] || [ "$endpoint" = "8gbit" ] || held_conn_profile "$endpoint"; then
         # Two different failures that used to print the same line. "No CPU
@@ -735,6 +741,23 @@ save_result() {
   \"ramp_stopped\": \"${BEST_M[ramp_stopped]:-unknown}\""
             fi
         fi
+    fi
+
+    # uneven: the first window (every connection busy) next to the second, which
+    # is the row's rps, and how the server's CPUs were split
+    if [ "$profile" = "uneven" ]; then
+        eff_extra=",
+  \"p50_latency\": \"${BEST_M[p50_lat]:-}\",
+  \"p99_9_latency\": \"${BEST_M[p999_lat]:-}\",
+  \"even_rps\": ${BEST_M[even_rps]:-0},
+  \"even_p99_latency\": \"${BEST_M[even_p99_lat]:-}\",
+  \"skew_ratio\": ${BEST_M[skew_ratio]:-0},
+  \"skew_cpus\": ${BEST_M[skew_cpus]:-0},
+  \"skew_cpus_quiet\": ${BEST_M[skew_cpus_quiet]:-0},
+  \"skew_connections_quiet\": ${BEST_M[skew_connections_quiet]:-0},
+  \"skew_connections_unplaced\": ${BEST_M[skew_connections_unplaced]:-0},
+  \"skew_agreement\": ${BEST_M[skew_agreement]:-0},
+  \"skew_quiet_closed\": ${BEST_M[skew_quiet_closed]:-0}"
     fi
 
     local cpu_extra=""

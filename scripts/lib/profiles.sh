@@ -120,6 +120,17 @@ declare -A PROFILES=(
     # --rate, --ramp-tries). CON-5M is reference-only and runs only for the entries on
     # scripts/connections-5m-allowlist.json.
     [connections-1m]="1|0|0-31,64-95|1000000|connections-1m"
+    # Uneven: baseline's requests on 8,192 keep-alive connections in a closed
+    # loop, run twice. After 5 s of load, a 10 s window with every connection
+    # busy; then the connections of half the server's CPUs go quiet - open,
+    # sending nothing - and after 10 s more the same window on the rest. gcannon
+    # finds which CPU serves each connection from SO_INCOMING_CPU (>= 0.13.0,
+    # --skew; tools/gcannon.sh). A server that keeps each connection on the
+    # event loop that accepted it is left with half its loops busy; one that
+    # moves work between threads still uses every CPU. The rps is the second
+    # window's, and the row also keeps the first's and the ratio of the two.
+    # Reference-only.
+    [uneven]="1|0|0-31,64-95|8192|uneven"
     [json-comp]="1|0|0-31,64-95|4096,16384|json-compressed"
     [json-tls]="1|0|0-31,64-95|4096|json-tls"
     # 8Gbit: 100 KB up and the same 100 KB back, over TLS. The only profile
@@ -158,6 +169,7 @@ declare -A PROFILES=(
 
 PROFILE_ORDER=(
     baseline pipelined limited-conn
+    uneven
     json-comp json-tls
     8gbit
     static-tls async-db

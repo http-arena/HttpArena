@@ -58,6 +58,19 @@ CONN_RAMP_WARMUP_MAX_TLS="${CONN_RAMP_WARMUP_MAX_TLS:-90}"
 CONN_RAMP_P99="${CONN_RAMP_P99:-1s}"
 CONN_RAMP_TRIES="${CONN_RAMP_TRIES:-3}"
 
+# uneven: baseline's requests in a closed loop, measured twice (gcannon >= 0.13.0,
+# --skew). The load runs UNEVEN_SETTLE seconds once every connection is up, then
+# UNEVEN_WINDOW with all of them busy. gcannon then reads which CPU answers each
+# connection (SO_INCOMING_CPU, over loopback the CPU the server's thread sent
+# from), and the connections of UNEVEN_SHARE of the server's CPUs go quiet: they
+# send nothing more and stay open. UNEVEN_SKEW_SETTLE later, the second window
+# runs on the rest. About 45 s in all, so the run gets a longer timeout than
+# the 45 s every other gcannon run has.
+UNEVEN_WINDOW="${UNEVEN_WINDOW:-10}"
+UNEVEN_SETTLE="${UNEVEN_SETTLE:-5}"
+UNEVEN_SHARE="${UNEVEN_SHARE:-50%}"
+UNEVEN_SKEW_SETTLE="${UNEVEN_SKEW_SETTLE:-10}"
+
 # ── Build arguments ─────────────────────────────────────────────────────────
 
 # Usage: gcannon_build_args <endpoint> <conns> <pipeline> <duration> [req_per_conn]
@@ -134,6 +147,15 @@ gcannon_build_args() {
             # redoes the HTTP/1.1 upgrade, which is what that profile measures.
             [ "$req_per_conn" -gt 0 ] 2>/dev/null && args+=(-r "$req_per_conn")
             ;;
+        uneven)
+            # baseline's mix, on twice its connections, so that every one of
+            # the server's loops still has plenty once half of them are quiet
+            args=("http://localhost:$PORT"
+                  --raw "$REQUESTS_DIR/get.raw,$REQUESTS_DIR/post_cl.raw,$REQUESTS_DIR/post_chunked.raw"
+                  -c "$conns" -t "$THREADS" -d "${UNEVEN_WINDOW}s" -p "$pipeline"
+                  --settle "${UNEVEN_SETTLE}s" --skew "$UNEVEN_SHARE"
+                  --skew-settle "${UNEVEN_SKEW_SETTLE}s" --json)
+            ;;
         connections-5m)
             # The baseline GET: what varies here is how many connections are
             # held, so the request stays the one subscribers are already
@@ -186,11 +208,15 @@ gcannon_run() {
         return 0
     fi
     local -a args=("$@")
+    # --skew (uneven) measures two windows with a wait between them
+    local limit=45
+    [[ " ${args[*]} " == *" --skew "* ]] \
+        && limit=$(( UNEVEN_SETTLE + 2 * UNEVEN_WINDOW + UNEVEN_SKEW_SETTLE + 60 ))
     if [ "$GCANNON_MODE" = "native" ]; then
-        timeout 45 taskset -c "$GCANNON_CPUS" \
+        timeout "$limit" taskset -c "$GCANNON_CPUS" \
             env LD_LIBRARY_PATH=/usr/lib "$GCANNON" "${args[@]}" 2>&1 || true
     else
-        timeout 45 docker run --rm --init --network host \
+        timeout "$limit" docker run --rm --init --network host \
             --cpuset-cpus="$GCANNON_CPUS" \
             --security-opt seccomp=unconfined \
             --ulimit memlock=-1:-1 --ulimit nofile=1048576:1048576 \
@@ -291,6 +317,50 @@ if d.get("hold_error"):
 PY
 }
 
+# uneven: gcannon's --json report, whose figures are the second window's (the
+# one with half the server's CPUs quiet), and its skew block: the first
+# window's rate, the ratio of the two, and what went quiet. Fails without the
+# block, which is what a gcannon older than 0.13.0 leaves out.
+_gcannon_skew_parse() {
+    python3 - "$1" <<'PY'
+import json, sys
+raw = sys.argv[1]
+s, e = raw.find("{"), raw.rfind("}")
+try:
+    d = json.loads(raw[s:e + 1]) if s >= 0 and e > s else {}
+except ValueError:
+    d = {}
+k = d.get("skew")
+if not k:
+    lines = [l for l in raw.splitlines() if l.strip()]
+    sys.stderr.write("[gcannon] no skew report in the output (uneven needs gcannon >= 0.13.0): %s\n"
+                     % (lines[0][:300] if lines else "<empty>"))
+    sys.exit(1)
+lat = d.get("latency_us") or {}
+st = d.get("status") or {}
+print("rps=%d" % round(d.get("rps") or 0))
+print("avg_lat=%.1fus" % (lat.get("avg") or 0))
+print("p50_lat=%.1fus" % (lat.get("p50") or 0))
+print("p99_lat=%.1fus" % (lat.get("p99") or 0))
+print("p999_lat=%.1fus" % (lat.get("p999") or 0))
+print("reconnects=%d" % (d.get("reconnects") or 0))
+print("bandwidth=%.2fMB/s" % ((d.get("bandwidth_bps") or 0) / 1e6))
+for c in ("2xx", "3xx", "4xx", "5xx"):
+    print("status_%s=%d" % (c, st.get(c) or 0))
+print("duration=%.0fs" % (d.get("elapsed_sec") or 0))
+even = k.get("even") or {}
+print("even_rps=%d" % round(even.get("rps") or 0))
+print("even_p99_lat=%.1fus" % (even.get("p99_us") or 0))
+print("skew_ratio=%.4f" % (k.get("ratio") or 0))
+print("skew_cpus=%d" % (k.get("cpus") or 0))
+print("skew_cpus_quiet=%d" % (k.get("cpus_quiet") or 0))
+print("skew_connections_quiet=%d" % (k.get("connections_quiet") or 0))
+print("skew_connections_unplaced=%d" % (k.get("connections_unplaced") or 0))
+print("skew_agreement=%.4f" % (k.get("agreement") or 0))
+print("skew_quiet_closed=%d" % (k.get("quiet_closed_by_server") or 0))
+PY
+}
+
 # Usage: gcannon_parse <endpoint> <output>
 # Echoes KEY=VALUE lines. Caller reads into an assoc array.
 gcannon_parse() {
@@ -300,6 +370,10 @@ gcannon_parse() {
         connections-5m|connections-1m-tls|connections-1m)
             _gcannon_hold_parse "$output"
             return 0
+            ;;
+        uneven)
+            _gcannon_skew_parse "$output"
+            return $?
             ;;
     esac
 

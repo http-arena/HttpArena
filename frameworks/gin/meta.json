@@ -20,6 +20,7 @@
     "latency-10k",
     "pipelined",
     "limited-conn",
+    "uneven",
     "json-comp",
     "json-tls",
     "8gbit",
