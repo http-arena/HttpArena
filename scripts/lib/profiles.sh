@@ -121,13 +121,14 @@ declare -A PROFILES=(
     # scripts/connections-5m-allowlist.json.
     [connections-1m]="1|0|0-31,64-95|1000000|connections-1m"
     # JSON: POST /json?m=N over HTTP/1.1. The body is a JSON document of
-    # items, 2 to 82 KiB; the server parses it, adds total = price x
-    # quantity x m to every item and sends it back, so both directions of a
-    # JSON API are measured, not only serialization. The bodies are premade
-    # in requests/json/ (scripts/json_bodies.py); a connection sends 25
-    # requests, then reconnects and moves on to the next body. One warm-up
-    # round, then RUNS runs of 15 s (PROFILE_WARMUP, PROFILE_DURATION below).
-    # Reference-only for now.
+    # 2 to 24 KiB whose structure the server does not know in advance; it
+    # parses it into its dynamic JSON type, multiplies every integer by m
+    # and sends it back, so both directions of a JSON API are measured, not
+    # only serialization. The 23 bodies are premade in requests/json/
+    # (scripts/json_bodies.py), each with a structure of its own; a
+    # connection sends 25 requests, then reconnects and moves on to the next
+    # body. One warm-up round, then RUNS runs of 15 s (PROFILE_WARMUP,
+    # PROFILE_DURATION below). Reference-only for now.
     [json]="1|25|0-31,64-95|4096|json"
     [json-comp]="1|0|0-31,64-95|4096,16384|json-compressed"
     [json-tls]="1|0|0-31,64-95|4096|json-tls"

@@ -1,56 +1,84 @@
 ---
 title: Validation
 seo_title: "JSON Round-Trip Benchmark: Validation Checks"
-description: "The correctness checks validate.sh runs against the JSON round-trip benchmark before a framework's results are accepted."
+description: "The correctness checks validate.sh runs against the dynamic JSON round-trip benchmark before a framework's results are accepted."
 ---
 
 The validation script (`scripts/validate.sh`) runs these checks for the `json` test profile, through `scripts/validate-json.py`. All must pass for a framework to be considered valid for this benchmark.
 
-Every body is made at random on every run, so no response can be prepared in advance. The expected answer is always the body that was sent, with `total = price × quantity × m` added to each item and `count` set to the number of items. Every field is compared, with its type: `1.0` is not `1`, and `true` is not `1`. The output prints the seed the bodies came from; `VALIDATE_JSON_SEED=<seed>` sends the same ones again.
+The documents are drawn at random on every run, each with a structure of its own, from the generator that writes the benchmark's bodies: no answer can be prepared in advance, and no class can be written for them. The expected answer is always the document that was sent, with every integer multiplied by `m`. Every value is compared, with its type: `1.0` is not `1`, `true` is not `1`, `"1"` is not `1` and `{}` is not `[]`. A response must be strict JSON: no `NaN`, and no key twice in one object. The output prints the seed the documents came from; `VALIDATE_JSON_SEED=<seed>` sends the same ones again.
 
-The checks deliberately go past the benchmark's current bodies, so an entry that depends on them fails here rather than when they change. See [what an entry may not assume](../implementation/#what-an-entry-may-not-assume).
+The checks go past the benchmark's bodies on purpose, so an entry that depends on them fails here rather than when they change. See [what a document may hold](../implementation/#what-a-document-may-hold).
 
 ## Checks
 
 ### Round trip
 
-Four documents of 1, up to 40, up to 200 and up to 900 items, each with a random `m` from 2 to 97 and the keys of every object in a random order. Non-ASCII text is sent as UTF-8 in some and as `\u` escapes in others.
+Ten documents with structures drawn on the spot, in all four wrappings, from a single record to a quarter MiB, with the keys of every object in a random order. Non-ASCII text is sent as UTF-8 in half of them and as `\u` escapes in the other half; `m` is from 2 to 97.
+
+### Benchmark bodies
+
+Every body in `requests/json/`, as gcannon sends it: a random 9-digit id in place of the placeholder, and the body's own `m`.
 
 ### Content-Type is application/json
 
 The response must carry a `Content-Type` header containing `application/json`.
 
-### No items
+### Root array
 
-`{"items":[]}` must be answered with `{"items":[],"count":0}`.
+An array at the root, holding records, integers, a string, `null`, booleans, a fraction, `[]`, `{}` and nested arrays.
 
-### Zero, false and empty values
+### Empty documents
 
-An item whose integers are `0`, strings `""`, booleans `false` and arrays `[]` must come back with every field. A serializer set to leave out default values drops them.
+`{}` and `[]` must come back as `{}` and `[]`.
 
-### Formatting
+### Any value anywhere
 
-An indented body with line breaks around it must be read like a compact one.
+One key holding every type in turn across the objects of an array; numbers in strings (`"42"`, `"1e5"`, `"0x1F"`), which stay strings; `true`, `false` and `null`; and `{}` and `[]` nested where a serializer may confuse the two or drop them.
+
+### Keys
+
+An empty key, a space, keys that differ only in case (`Name`, `name`, `NAME`), `constructor` and `toString`, non-ASCII and emoji keys, keys with quotes, backslashes, tabs and line breaks, `$id`, `$ref` and `$type`, keys that read like numbers or literals, a 1,000-character key, and an object whose only keys are `"0"`, `"1"` and `"2"` (an array, to PHP). Sent once as UTF-8 and once as `\u` escapes.
+
+### Integers
+
+0, ±1, past 2^31 and 2^32, and ±⌊(2^53 − 1) / m⌋, whose product with `m` is a 16-digit integer just under 2^53. They must come back multiplied, and still integers. An entry with 32-bit integers, or one that writes numbers with 14 significant digits, fails.
+
+### Fractions
+
+17-digit doubles such as `0.30000000000000004`, small, large and negative ones, and exponents written the ways JSON allows (`2.5E-3`, `-1.5e-7`, `1.255E+2`). They must come back as the same doubles, not multiplied.
 
 ### Strings
 
-Strings with quotes, backslashes, slashes, tabs, line breaks, control characters, non-ASCII text and emoji, and one string of 100,000 characters, sent once as UTF-8 and once as `\u` escapes, must come back as the same strings.
+Quotes, backslashes, slashes, tabs, line breaks, control characters, `\u0000`, DEL, U+2028 and U+2029, non-ASCII text, emoji and emoji sequences, a backslash followed by `u0041` as plain text (it must not be decoded a second time), and one string of 100,000 characters. Sent once as UTF-8 and once as `\u` escapes.
 
 ### Strings are decoded
 
-Every string of one item is sent with letters written as escapes, such as `\u0041rena` for `Arena`. A serializer writes them back as plain letters. A response that still has the escapes was copied from the request, not serialized, and fails.
+Keys and values written with escaped letters, such as `Arena` for `Arena`. A serializer writes them back as letters. A response that still has the escapes was copied from the request, not serialized, and fails.
 
-### 64-bit integers
+### Nesting
 
-An item whose integers are all past 2^40, with a `total` of 21,000,000,007,000. Everything stays under 2^53, so JavaScript's numbers hold it exactly. An entry with 32-bit fields or 32-bit arithmetic fails.
+32 levels of objects and arrays, alternating, with an integer to multiply and a fraction to keep at every level.
+
+### Wide and long
+
+An object of 2,000 keys and an array of 20,000 integers.
+
+### Formatting
+
+A body indented with tabs, with CRLF line breaks and spaces around every token, must be read like a compact one.
+
+### Keep-alive
+
+Three documents on one connection, each answered in full, without the server closing it.
 
 ### 1 MiB body
 
-A body of exactly 1,048,576 bytes, about 6,000 items, must be answered in full.
+A document of exactly 1,048,576 bytes, every value compared.
 
 ### Malformed body
 
-A body cut off halfway must be answered with a `4xx` status, not a `200`.
+A body cut off halfway, and one with a `]` closing a `{`, must each be answered with a `4xx`, not a `200`.
 
 ## Running locally
 

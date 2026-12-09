@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -117,53 +118,49 @@ func jsonItems(c *gin.Context) {
 	c.JSON(http.StatusOK, ProcessResponse{Items: items, Count: count})
 }
 
-// PostedItem is an item of the document POST /json carries (the json profile):
-// parsed from the request, given its total and sent back. Every integer is
-// 64-bit, as the profile asks.
-type PostedItem struct {
-	ID       int64        `json:"id"`
-	Name     string       `json:"name"`
-	Category string       `json:"category"`
-	Price    int64        `json:"price"`
-	Quantity int64        `json:"quantity"`
-	Active   bool         `json:"active"`
-	Tags     []string     `json:"tags"`
-	Rating   PostedRating `json:"rating"`
-	Total    int64        `json:"total"`
-}
-
-type PostedRating struct {
-	Score int64 `json:"score"`
-	Count int64 `json:"count"`
-}
-
-type PostedItems struct {
-	Items []PostedItem `json:"items"`
-}
-
-type PostedResponse struct {
-	Items []PostedItem `json:"items"`
-	Count int          `json:"count"`
-}
-
-// jsonPost is POST /json: gin binds the body with encoding/json, every item
-// gets its total, and the same document goes back with its count.
+// jsonPost is POST /json (the json profile): the body is a JSON document of
+// any structure, bound with encoding/json into its own dynamic types
+// (map[string]any, []any, float64, string, bool, nil); every integer in it is
+// multiplied by m and the same document goes back.
 func jsonPost(c *gin.Context) {
 	m, err := strconv.ParseInt(c.Query("m"), 10, 64)
 	if err != nil {
 		c.String(http.StatusBadRequest, "m must be an integer")
 		return
 	}
-	var body PostedItems
-	if err := c.ShouldBindJSON(&body); err != nil {
-		c.String(http.StatusBadRequest, "the body is not a JSON document of items")
+	var doc any
+	if err := c.ShouldBindJSON(&doc); err != nil {
+		c.String(http.StatusBadRequest, "the body is not a JSON document")
 		return
 	}
-	for i := range body.Items {
-		item := &body.Items[i]
-		item.Total = item.Price * item.Quantity * m
+	c.JSON(http.StatusOK, multiplyIntegers(doc, float64(m)))
+}
+
+// multiplyIntegers multiplies every integer in v by m, at any depth, in place
+// where it can. encoding/json reads every number as a float64: the profile
+// keeps integers and their products within 2^53, where a float64 is exact,
+// and never sends a whole number with a fraction or an exponent, so a whole
+// float64 here was an integer in the request.
+func multiplyIntegers(v any, m float64) any {
+	switch t := v.(type) {
+	case float64:
+		if t == math.Trunc(t) {
+			return t * m
+		}
+		return t
+	case []any:
+		for i, x := range t {
+			t[i] = multiplyIntegers(x, m)
+		}
+		return t
+	case map[string]any:
+		for k, x := range t {
+			t[k] = multiplyIntegers(x, m)
+		}
+		return t
+	default:
+		return v
 	}
-	c.JSON(http.StatusOK, PostedResponse{Items: body.Items, Count: len(body.Items)})
 }
 
 func echoBody(c *gin.Context) {

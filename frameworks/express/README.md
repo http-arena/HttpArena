@@ -17,7 +17,7 @@ Express 5 on node's own HTTP server, with the cluster module for multi-core scal
 | `/baseline11` | GET/POST | Sums query parameter values, plus the body for POST |
 | `/baseline2` | GET | Sums query parameter values |
 | `/json/:count` | GET | Serializes a slice of the dataset |
-| `/json?m=N` | POST | Parses the posted items with `express.json()` (limit 1 MiB), adds `total` to each, sends them back (json profile, port 8080) |
+| `/json?m=N` | POST | Parses a JSON document of any structure with `express.json()` (limit 1 MiB), multiplies every integer in it by `m`, sends it back (json profile, port 8080) |
 | `/db` | GET | Reads from SQLite, read-only, memory mapped |
 | `/async-db` | GET | Reads from PostgreSQL through a pool of four |
 | `/echo` | POST | Returns the request body back verbatim |

@@ -1,19 +1,19 @@
 ---
 title: Implementation Guidelines
 seo_title: "JSON Round-Trip Benchmark: Implementation Guide"
-description: "Endpoint contract, request and response shapes, the limits an entry must accept, and the run plan of the JSON round-trip benchmark."
+description: "Endpoint contract, what a posted document may hold, the limits an entry must accept, and the run plan of the dynamic JSON round-trip benchmark."
 ---
-{{< type-rules standard="Must read the body with the framework's own request binding or its standard JSON library, into the entry's own types or the library's document model, and write the response with the framework's standard JSON serializer. The body is parsed and the response serialized on every request: no caches of parsed bodies or of responses, and no part of the response copied from the request's bytes." tuned="May use any JSON library and framework-specific optimizations. The body must still be parsed into a data structure and the response serialized from it on every request: no caches of parsed bodies or of responses, and no part of the response copied or spliced from the request's bytes." engine="No specific rules." >}}
+{{< type-rules standard="Must read the body with the framework's own request binding or its standard JSON library into that library's document model (its dynamic JSON type: JsonNode, map[string]any, JsonElement, serde_json::Value and the like), and write the response from it with the framework's standard JSON serializer. The body is parsed and the response serialized on every request: no caches of parsed bodies or of responses, and no part of the response copied from the request's bytes." tuned="May use any JSON library and framework-specific optimizations. The whole body must still be parsed into a data structure that holds the document, and the response serialized from it, on every request: no caches of parsed bodies or of responses, and no part of the response copied or spliced from the request's bytes." engine="No specific rules." >}}
 
-The client POSTs a JSON document of items over HTTP/1.1 on port 8080. The server parses it, sets `total = price × quantity × m` on every item, where `m` comes from the query string, and sends the document back with `count`, the number of items.
+The client POSTs a JSON document over HTTP/1.1 on port 8080, and its structure is not known in advance: every body has a shape of its own, and validation draws new ones on every run. The server parses it into its dynamic JSON type, multiplies every integer in it by `m` from the query string, and sends the document back. There is no class to bind it to: the test measures reading and writing JSON whose structure only the data knows.
 
 ## How it works
 
 1. The server listens on **port 8080**, serving HTTP/1.1
 2. On each `POST /json?m={m}` with `Content-Type: application/json`, the server:
-   - parses the body, `{"items": [...]}`
-   - sets `total = price × quantity × m` on every item (integer arithmetic, 64-bit)
-   - responds `200` with `Content-Type: application/json` and `{"items": [...], "count": N}`: the same items in the same order, each with its `total`, and `N` the number of items
+   - parses the body, a JSON object or array, into a document model
+   - multiplies **every integer** in it by `m`: at any depth, in objects and in arrays, with 64-bit integer arithmetic
+   - responds `200` with `Content-Type: application/json` and the document, everything else exactly as it came
 3. A body that is not valid JSON gets a `4xx`
 
 Nothing is read from disk: everything the server needs is in the request.
@@ -23,73 +23,62 @@ Nothing is read from disk: everything the server needs is in the request.
 ```
 POST /json?m=3 HTTP/1.1
 Content-Type: application/json
-Content-Length: 2048
+Content-Length: 208
 
-{"items":[{"id":482913077,"name":"Café Panel","category":"books","price":32767,"quantity":316,"active":true,"tags":["premium","eco"],"rating":{"score":37,"count":269}}, ...]}
+{"version":4,"generated":"2026-03-14T09:26:53Z","orders":[{"uid":482913077,"summary":"Café \"Nova\" Panel","price":129.99,"qty":2,"lines":[{"sku":"KD-48213","n":5}],"zip":"02134","paid":true,"coupon":null}]}
 ```
-
-Each item:
-
-| Field | Type |
-|-------|------|
-| `id` | integer |
-| `name` | string |
-| `category` | string |
-| `price` | integer |
-| `quantity` | integer |
-| `active` | boolean |
-| `tags` | array of strings |
-| `rating` | object: `score` (integer), `count` (integer) |
 
 ## Response
 
 ```json
-{
-  "items": [
-    {
-      "id": 482913077,
-      "name": "Café Panel",
-      "category": "books",
-      "price": 32767,
-      "quantity": 316,
-      "active": true,
-      "tags": ["premium", "eco"],
-      "rating": { "score": 37, "count": 269 },
-      "total": 31063116
-    }
-  ],
-  "count": 12
-}
+{"version":12,"generated":"2026-03-14T09:26:53Z","orders":[{"uid":1448739231,"summary":"Café \"Nova\" Panel","price":129.99,"qty":6,"lines":[{"sku":"KD-48213","n":15}],"zip":"02134","paid":true,"coupon":null}]}
 ```
 
-Every field comes back with the value it was sent with, `total` is added, and nothing else is. Key order and whitespace are free, and non-ASCII may come back as UTF-8 or as `\u` escapes.
+The integers are multiplied (`4` becomes `12`, `2` becomes `6`, `5` becomes `15`); `129.99`, the string `"02134"`, `true` and `null` come back as they were sent. The next body may have an array at its root or its records keyed by their ids, and none of these keys.
 
-## What an entry may not assume
+Key order and whitespace are free, a number may be written in any notation that reads back as the same number, and non-ASCII may come back as UTF-8 or as `\u` escapes.
 
-The bodies the benchmark sends will change: more items, larger objects, other values. The field list above is the contract; everything else may change without notice, and validation sends bodies well outside what the benchmark uses today, so an entry that depends on the current bodies fails now rather than later. An entry has to accept:
+## What a document may hold
 
-- **any number of items**, including none
-- **strings of any length and content**: quotes, backslashes, control characters, non-ASCII and emoji, sent as UTF-8 or as `\u` escapes, and sent back as the same strings
-- **every integer up to 2^53**, ids and counts included: use 64-bit integers (or JavaScript's numbers), not 32-bit ones. `total` is past 2^32 in validation
-- **zero, `false`, `""` and `[]`**, sent back as they came: a serializer set to leave out defaults (`omitempty`, ignoring nulls or default values) drops them
-- **keys in any order, and any whitespace** in the body
-- **bodies up to 1 MiB**. Some parsers stop well short of that by default (Express's `express.json()` at 100 KB, Spring WebFlux at 256 KB); raise the limit.
+Nothing about the structure is fixed: an entry must not assume any key, type or shape, and the same key can hold a number in one object and a string, an array or an object in the next. What every document keeps to:
+
+| What | Rule |
+|------|------|
+| Root | an object or an array |
+| Nesting | up to 32 levels of objects and arrays |
+| Keys | any string: empty, non-ASCII, escaped, `"0"`, `"$ref"`, and keys that differ only in case (`Name` and `name` are two keys). No object repeats a key. |
+| Integers | written without a fraction or an exponent; at most 2^53 − 1 in magnitude after multiplying by `m`, so JavaScript's numbers hold them exactly. Use 64-bit integers, not 32-bit ones. |
+| Other numbers | always have a fraction, so they are never whole: `2.0` and `1e5` are never sent. They come back as the same double, not multiplied. |
+| Strings | any length and content, `\u0000` included, sent as UTF-8 or as `\u` escapes, sent back as the same strings |
+| `true`, `false`, `null` | come back as they were: `true` is not `1`, and a `null` is not left out |
+| `{}` and `[]` | come back as they were: an empty object stays an object |
+| Body | up to 1 MiB |
+
+Because no whole number is ever written with a fraction or an exponent, "an integer" means the same to a parser that keeps integers apart (`long`, `i64`) as to one that reads every number as a double (JavaScript, Go's `any`): there, `Number.isInteger(v)` or `v == math.Trunc(v)` is a correct test.
+
+Some defaults stop short of this. Raise them or go around them:
+
+- Express's `express.json()` takes 100 KB and Spring WebFlux 256 KB: raise the limit to 1 MiB.
+- ASP.NET Core's minimal API binding of a `JsonNode` parameter reads with the web defaults, whose keys are case-insensitive: an object holding both `Name` and `name` fails. Read the body with `JsonNode.ParseAsync`.
+- System.Text.Json stops at 64 levels and Ruby's `JSON.parse` at 100: both above 32, but a lower limit of your own fails.
+- Lua's `cjson` writes an empty array as `{}`, and numbers with 14 significant digits, unless told otherwise (`decode_array_with_array_mt(true)`, `encode_number_precision(16)`). PHP's `json_decode($body, true)` turns `{}` and `{"0": …, "1": …}` into arrays: use object mode.
+- A serializer set to leave out nulls or default values drops fields.
 
 ## Parameters
 
 | Parameter | Value |
 |-----------|-------|
 | Endpoint | `POST /json?m={m}` on port 8080, HTTP/1.1 |
-| Bodies | 8, from 2 KiB to 82 KiB (12 to 499 items), each with its own `m` from 2 to 9, in `requests/json/` |
+| Bodies | 23, one per KiB from 2 to 24 KiB, each with a structure of its own and its own `m` from 2 to 9, in `requests/json/` |
 | Requests per connection | 25, then the connection closes and a new one moves on to the next body |
 | Connections | 4096 |
 | Warm-up | 1 round of 15 s, not measured |
 | Runs | 3 of 15 s, the best kept |
 | Load generator | gcannon |
 
-No two requests carry the same bytes: gcannon writes a random 9-digit `id` into the first item of every request.
+The bodies wrap their records four ways, in turn: an array at the root, an object holding the list, the list one level further down, and an object keyed by the records' ids. A third of them carry their non-ASCII text as `\u` escapes. No two requests carry the same bytes: gcannon writes a random 9-digit integer into the first record of every request.
 
-`scripts/json_bodies.py` writes the bodies. Changing them means changing `SIZES` or `MULTIPLIERS` there, or the item it makes, and running it again: the profile sends every file in `requests/json/`, and validation builds its own bodies from the same items.
+`scripts/json_bodies.py` writes the bodies. Changing them means changing `SIZES` there, or the generator, and running it again: the profile sends every file in `requests/json/`, and validation draws its documents from the same generator.
 
 ## Scoring
 

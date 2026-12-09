@@ -4,6 +4,7 @@ using HttpArena.Types;
 using System.Buffers;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 static class Handlers
 {
@@ -134,16 +135,66 @@ static class Handlers
         return TypedResults.Ok(response);
     }
 
-    // POST /json (the json profile): minimal API binds the body through
-    // System.Text.Json (AppJsonContext), every item gets its total, and the same
-    // document goes back with its count. A body that is not JSON is a 400 from
-    // the binding, before this runs.
-    public static IResult JsonPost(PostedItems body, long m)
+    // POST /json (the json profile): the body is a JSON document of any
+    // structure, read into System.Text.Json's document model (JsonNode); every
+    // integer in it is multiplied by m and the same document goes back.
+    // JsonNode.ParseAsync rather than a bound JsonNode parameter: binding reads
+    // with the app's web defaults, whose case-insensitive keys turn an object
+    // holding both "Name" and "name" into a 500. A body that is not JSON is a 400.
+    public static async Task<IResult> JsonPost(HttpRequest request, long m)
     {
-        foreach (var item in body.Items)
-            item.Total = item.Price * item.Quantity * m;
+        JsonNode? document;
+        try
+        {
+            document = await JsonNode.ParseAsync(request.Body);
+        }
+        catch (JsonException)
+        {
+            return TypedResults.BadRequest();
+        }
 
-        return TypedResults.Ok(new ItemsResponse<PostedItem>(body.Items, body.Items.Count));
+        return TypedResults.Json(MultiplyIntegers(document, m), AppJsonContext.Default.JsonNode);
+    }
+
+    // Every integer in the document times m, at any depth, in place. A number
+    // with a fraction or an exponent fails TryGetValue<long> and stays as it came.
+    static JsonNode? MultiplyIntegers(JsonNode? node, long m)
+    {
+        switch (node)
+        {
+            case JsonObject obj:
+                List<(string Key, long Value)>? integers = null;
+                foreach (var (key, child) in obj)
+                {
+                    if (IsInteger(child, out var value))
+                        (integers ??= []).Add((key, value * m));
+                    else
+                        MultiplyIntegers(child, m);
+                }
+                if (integers is not null)
+                    foreach (var (key, value) in integers)
+                        obj[key] = value;
+                return obj;
+
+            case JsonArray array:
+                for (var i = 0; i < array.Count; i++)
+                {
+                    if (IsInteger(array[i], out var value))
+                        array[i] = value * m;
+                    else
+                        MultiplyIntegers(array[i], m);
+                }
+                return array;
+
+            default:
+                return IsInteger(node, out var top) ? JsonValue.Create(top * m) : node;
+        }
+    }
+
+    static bool IsInteger(JsonNode? node, out long value)
+    {
+        value = 0;
+        return node is JsonValue v && v.GetValueKind() == JsonValueKind.Number && v.TryGetValue(out value);
     }
 
     public static async Task<IResult> AsyncDatabase(ItemService items, double min = 10, double max = 50, int limit = 50)

@@ -1779,10 +1779,10 @@ fi
 
 # ───── JSON (POST /json?m=X over HTTP/1.1) ─────
 #
-# The checks are in scripts/validate-json.py. It makes its own bodies on every
-# run, from the same item generator as the benchmark's (scripts/json_bodies.py),
-# and works out every answer from what it sent - so the benchmark's bodies can
-# change without these checks changing with them.
+# The checks are in scripts/validate-json.py. It draws its own documents on
+# every run, each with a structure of its own, from the generator that writes
+# the benchmark's bodies (scripts/json_bodies.py), works out every answer from
+# what it sent, and sends the benchmark's bodies as well.
 
 if has_test "json"; then
     JSONPOST_DOCS="$DOCS_BASE/h1/json/validation"

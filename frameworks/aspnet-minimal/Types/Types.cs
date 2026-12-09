@@ -31,36 +31,6 @@ public sealed class ProcessedItem
     public long Total { get; set; }
 }
 
-/// <summary>
-/// An item of the document POST /json carries (the json profile): parsed from
-/// the request, given its total and sent back. Every integer is 64-bit, as the
-/// profile asks.
-/// </summary>
-public sealed class PostedItem
-{
-    public long Id { get; set; }
-    public string Name { get; set; } = "";
-    public string Category { get; set; } = "";
-    public long Price { get; set; }
-    public long Quantity { get; set; }
-    public bool Active { get; set; }
-    public List<string> Tags { get; set; } = [];
-    public PostedRating Rating { get; set; } = new();
-    public long Total { get; set; }
-}
-
-public sealed class PostedRating
-{
-    public long Score { get; set; }
-    public long Count { get; set; }
-}
-
-/// <summary>The body of POST /json.</summary>
-public sealed class PostedItems
-{
-    public List<PostedItem> Items { get; set; } = [];
-}
-
 public sealed class RatingInfo
 {
     public int Score { get; set; }
