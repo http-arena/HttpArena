@@ -18,7 +18,7 @@
     "baseline",
     "pipelined",
     "limited-conn",
-    "uneven",
+    "uneven-con",
     "async",
     "latency-1m",
     "connections-5m",

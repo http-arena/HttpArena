@@ -195,7 +195,7 @@ done
 # not from frameworks/<fw>/. Covers gateway-64, gateway-h3, production-stack,
 # and any combination thereof.
 _has_isolated_test=false
-for t in baseline pipelined limited-conn uneven json-comp json-tls upload \
+for t in baseline pipelined limited-conn uneven-con json-comp json-tls upload \
          static-tls async-db async latency-1m latency-10k connections-5m connections-1m-tls connections-1m \
          baseline-h2 static-h2 baseline-h2c json-h2c \
          baseline-h3 static-h3 \
@@ -433,7 +433,7 @@ run_one() {
         if [ -n "${m[server_mem_mib]:-}" ]; then
             STATS_PEAK_MEM="${m[server_mem_mib]}MiB"
         fi
-        # uneven: the server's CPU over the second window, the one the rps is
+        # uneven-con: the server's CPU over the second window, the one the rps is
         # from (scripts/window_cpu.py), rather than the whole run's average,
         # which is mostly the first window at full load
         if [ -n "${m[cpu_pct_window]:-}" ]; then
@@ -561,10 +561,10 @@ run_one() {
 
     echo ""; echo "=== Best: ${best_rps} req/s (CPU: $best_cpu, Mem: $best_mem) ==="
 
-    # uneven: the rps above is the second window's, with all but two of the server's
+    # uneven-con: the rps above is the second window's, with all but two of the server's
     # CPUs quiet; the first, with every connection busy, and what went quiet
-    if [ "$endpoint" = "uneven" ]; then
-        echo "=== Uneven: even ${BEST_M[even_rps]:-n/a} req/s at ${BEST_M[even_cpu_pct]:-n/a}% CPU, skewed ${best_rps} req/s at ${BEST_M[cpu_pct_window]:-n/a}% CPU, ratio ${BEST_M[skew_ratio]:-n/a} | ${BEST_M[skew_cpus_quiet]:-?} of ${BEST_M[skew_cpus]:-?} server CPUs quiet, ${BEST_M[skew_connections_quiet]:-?} of $CONNS connections | readings agree ${BEST_M[skew_agreement]:-?} | busy connections the server closed ${BEST_M[skew_busy_closed]:-0} ==="
+    if [ "$endpoint" = "uneven-con" ]; then
+        echo "=== Uneven-con: even ${BEST_M[even_rps]:-n/a} req/s at ${BEST_M[even_cpu_pct]:-n/a}% CPU, skewed ${best_rps} req/s at ${BEST_M[cpu_pct_window]:-n/a}% CPU, ratio ${BEST_M[skew_ratio]:-n/a} | ${BEST_M[skew_cpus_quiet]:-?} of ${BEST_M[skew_cpus]:-?} server CPUs quiet, ${BEST_M[skew_connections_quiet]:-?} of $CONNS connections | readings agree ${BEST_M[skew_agreement]:-?} | busy connections the server closed ${BEST_M[skew_busy_closed]:-0} ==="
     fi
 
     # The fixed-rate profiles' headline number, and the check that it counts.
@@ -749,9 +749,9 @@ save_result() {
         fi
     fi
 
-    # uneven: the first window (every connection busy) next to the second, which
+    # uneven-con: the first window (every connection busy) next to the second, which
     # is the row's rps, and how the server's CPUs were split
-    if [ "$profile" = "uneven" ]; then
+    if [ "$profile" = "uneven-con" ]; then
         local _cpr="null"
         if [ -n "$best_cpu_usec" ] && [ "${BEST_M[status_2xx]:-0}" -gt 0 ] 2>/dev/null; then
             _cpr=$(awk -v c="$best_cpu_usec" -v r="${BEST_M[status_2xx]}" 'BEGIN{printf "%.4f", c/r}')

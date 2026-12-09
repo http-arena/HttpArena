@@ -1,5 +1,5 @@
 ---
-title: Uneven Load
+title: Uneven Load (UNEVEN-CON)
 seo_title: "Uneven Load Benchmark"
 description: "The baseline GET on 64,000 connections, measured with every connection busy and again with the connections of all but two of the server's CPUs quiet: how much of its CPU a server still uses when the load is not spread evenly."
 ---

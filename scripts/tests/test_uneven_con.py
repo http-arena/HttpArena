@@ -1,4 +1,4 @@
-"""The uneven profile's gcannon adapter (scripts/lib/tools/gcannon.sh): the
+"""The uneven-con profile's gcannon adapter (scripts/lib/tools/gcannon.sh): the
 arguments it builds, the longer timeout a --skew run gets, the CPU wrapper it
 runs gcannon under, the parser of gcannon's --json report, and
 scripts/window_cpu.py, which reads the server's CPU over each window."""
@@ -54,7 +54,7 @@ def keys(out):
 class UnevenTests(unittest.TestCase):
     def test_args(self):
         r = adapter('nproc() { echo 128; }\nPROF_CPU=0-31,64-95 PORT=8080 THREADS=64 REQUESTS_DIR=/req '
-                    'gcannon_build_args uneven 64000 1 5s 0')
+                    'gcannon_build_args uneven-con 64000 1 5s 0')
         self.assertEqual(r.returncode, 0, r.stderr)
         args = r.stdout.split("\n")
         # one request on every connection, the baseline GET
@@ -70,7 +70,7 @@ class UnevenTests(unittest.TestCase):
     def test_no_server_cpus_on_a_box_too_small_for_them(self):
         # framework_start gives the server every CPU then, so none is left out
         r = adapter('nproc() { echo 32; }\nPROF_CPU=0-31,64-95 PORT=8080 THREADS=64 REQUESTS_DIR=/req '
-                    'gcannon_build_args uneven 64000 1 5s 0')
+                    'gcannon_build_args uneven-con 64000 1 5s 0')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotIn("--skew-cpus", r.stdout)
 
@@ -92,7 +92,7 @@ class UnevenTests(unittest.TestCase):
         self.assertNotIn("window_cpu", plain)
 
     def test_parse(self):
-        r = adapter('gcannon_parse uneven "$REPORT"', REPORT=REPORT)
+        r = adapter('gcannon_parse uneven-con "$REPORT"', REPORT=REPORT)
         self.assertEqual(r.returncode, 0, r.stderr)
         k = keys(r.stdout)
         self.assertEqual(k["rps"], "1339814")
@@ -112,7 +112,7 @@ class UnevenTests(unittest.TestCase):
 
     def test_no_skew_block_is_a_failed_run(self):
         # what a gcannon older than 0.13.0 prints for --skew
-        r = adapter('gcannon_parse uneven "$OUT"',
+        r = adapter('gcannon_parse uneven-con "$OUT"',
                     OUT="Usage: gcannon <url> -c <conns> -t <threads> -d <duration>")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("needs gcannon >= 0.13.2", r.stderr)

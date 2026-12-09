@@ -120,7 +120,7 @@ declare -A PROFILES=(
     # --rate, --ramp-tries). CON-5M is reference-only and runs only for the entries on
     # scripts/connections-5m-allowlist.json.
     [connections-1m]="1|0|0-31,64-95|1000000|connections-1m"
-    # Uneven: the baseline GET on 64,000 keep-alive connections in a closed
+    # Uneven-con: the baseline GET on 64,000 keep-alive connections in a closed
     # loop, run twice. After 5 s of load, a 10 s window with every connection
     # busy; then the connections of all but two of the server's CPUs go quiet - open,
     # sending nothing - and after 10 s more the same window on the rest. gcannon
@@ -132,7 +132,7 @@ declare -A PROFILES=(
     # are the second window's (the server's CPU is read over each window at
     # gcannon's marks); the row also keeps the first's and the ratio of the two.
     # Reference-only.
-    [uneven]="1|0|0-31,64-95|64000|uneven"
+    [uneven-con]="1|0|0-31,64-95|64000|uneven-con"
     [json-comp]="1|0|0-31,64-95|4096,16384|json-compressed"
     [json-tls]="1|0|0-31,64-95|4096|json-tls"
     # 8Gbit: 100 KB up and the same 100 KB back, over TLS. The only profile
@@ -186,7 +186,7 @@ PROFILE_ORDER=(
     # Near the end for async's reason below: its 64,000 connections sit in
     # TIME_WAIT for a minute after it, so it goes where async already makes
     # the next profile wait out the same.
-    uneven
+    uneven-con
     # Last on purpose. It closes ~49K sockets at exit and every one sits in
     # TIME_WAIT for the kernel's fixed ~60s, so anything scheduled after it
     # starts against a nearly full port table.

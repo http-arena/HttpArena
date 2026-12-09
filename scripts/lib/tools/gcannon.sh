@@ -58,7 +58,7 @@ CONN_RAMP_WARMUP_MAX_TLS="${CONN_RAMP_WARMUP_MAX_TLS:-90}"
 CONN_RAMP_P99="${CONN_RAMP_P99:-1s}"
 CONN_RAMP_TRIES="${CONN_RAMP_TRIES:-3}"
 
-# uneven: the baseline GET in a closed loop, measured twice (gcannon >= 0.13.2,
+# uneven-con: the baseline GET in a closed loop, measured twice (gcannon >= 0.13.2,
 # --skew). The load runs UNEVEN_SETTLE seconds once every connection is up, then
 # UNEVEN_WINDOW with all of them busy. gcannon then reads which CPU answers each
 # connection (SO_INCOMING_CPU, over loopback the CPU the server's thread sent
@@ -153,7 +153,7 @@ gcannon_build_args() {
             # redoes the HTTP/1.1 upgrade, which is what that profile measures.
             [ "$req_per_conn" -gt 0 ] 2>/dev/null && args+=(-r "$req_per_conn")
             ;;
-        uneven)
+        uneven-con)
             # One request, the baseline GET (as CON-1M's). A connection keeps its
             # request for life, so with baseline's three the connections left
             # busy after the skew could carry another mix than the first
@@ -228,7 +228,7 @@ gcannon_run() {
         return 0
     fi
     local -a args=("$@")
-    # --skew (uneven) measures two windows with a wait between them, and
+    # --skew (uneven-con) measures two windows with a wait between them, and
     # scripts/window_cpu.py reads the server's CPU over each at gcannon's marks
     local limit=45
     local -a wrap=()
@@ -343,7 +343,7 @@ if d.get("hold_error"):
 PY
 }
 
-# uneven: gcannon's --json report, whose figures are the second window's (the
+# uneven-con: gcannon's --json report, whose figures are the second window's (the
 # one with all but two of the server's CPUs quiet), and its skew block: the first
 # window's rate, the ratio of the two, and what went quiet. With window_cpu.py's
 # server_cpu, the server's CPU over each window: the second's replaces the
@@ -361,7 +361,7 @@ except ValueError:
 k = d.get("skew")
 if not k:
     lines = [l for l in raw.splitlines() if l.strip()]
-    sys.stderr.write("[gcannon] no skew report in the output (uneven needs gcannon >= 0.13.2): %s\n"
+    sys.stderr.write("[gcannon] no skew report in the output (uneven-con needs gcannon >= 0.13.2): %s\n"
                      % (lines[0][:300] if lines else "<empty>"))
     sys.exit(1)
 lat = d.get("latency_us") or {}
@@ -410,7 +410,7 @@ gcannon_parse() {
             _gcannon_hold_parse "$output"
             return 0
             ;;
-        uneven)
+        uneven-con)
             _gcannon_skew_parse "$output"
             return $?
             ;;
