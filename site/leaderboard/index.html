@@ -1300,7 +1300,8 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
     if(!el || state.view!=='profile' || !p) return;
     var t=leagueType(), fam=familyOf(p);
     el.setAttribute('data-tip', weightTip(p.id, t));
-    el.innerHTML='Weight in the '+esc(FAM_NAME[fam]||scopeLabel(fam))+' composite <b>'+fmtW(weightForType(p.id, t))+'</b>';
+    el.innerHTML='Weight in the '+esc(FAM_NAME[fam]||scopeLabel(fam))+' composite <b>'+fmtW(weightForType(p.id, t))+'</b>'
+      +(newMark(p.id, t)?'<span class="newt">'+esc(p.newTest)+'</span>':'');
   }
 
   // ── columns ──────────────────────────────────────────────
@@ -1430,13 +1431,14 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
   // type t: 0 where the profile is not scored, and 1 split evenly over the
   // scored profiles of its group - CON-1M and CON-1M-TLS, Latency-1M and
   // Latency-10K, JSON Comp and JSON TLS each measure one thing twice, so a pair
-  // counts as one test, 0.5 apiece - and 1 for any other. The groups are
-  // WEIGHT_GROUP in gen_leaderboard_data.py, carried on each profile in data.js;
-  // _weight_for() there is this function.
+  // counts as one test, 0.5 apiece - and 1 for any other. A new test is scored
+  // but weighs 0, and takes no share of a group. The groups are WEIGHT_GROUP in
+  // gen_leaderboard_data.py and the new tests NEW_TESTS, carried on each profile
+  // in data.js as "group" and "newTest"; _weight_for() there is this function.
   function weightForType(pid,t){
-    if(!scoredForType(pid,t)) return 0;
+    if(!scoredForType(pid,t) || PROF[pid].newTest) return 0;
     var g=PROF[pid].group; if(!g) return 1;
-    var n=0; D.profiles.forEach(function(p){ if(p.group===g && scoredForType(p.id,t)) n++; });
+    var n=0; D.profiles.forEach(function(p){ if(p.group===g && !p.newTest && scoredForType(p.id,t)) n++; });
     return 1/n;
   }
   // The league the current view ranks. The exclusive types name themselves; any
@@ -1862,17 +1864,23 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
   // Why a profile weighs what it does, for the league of type t.
   function weightTip(pid, t){
     var p=PROF[pid], w=weightForType(pid, t), lab=FAM_NAME[familyOf(p)]||scopeLabel(familyOf(p));
+    if(newMark(pid, t)) return p.newTest+': '+p.label+' is scored - ranked, with medals - but adds nothing to the '+lab+' composite yet.';
     if(!w) return 'Weight 0: '+p.label+' is shown for reference and is not part of the composite score.';
     var mates=p.group ? D.profiles.filter(function(q){ return q.group===p.group && scoredForType(q.id, t); }) : [];
     if(mates.length>1) return 'Weight '+String(+w.toFixed(2))+': '+listJoin(mates.map(function(q){ return q.label; }))
       + ' measure the same thing, so they share the weight of one test in the '+lab+' composite.';
     return 'Weight 1: '+p.label+' counts in full in the '+lab+' composite.';
   }
-  // A test column's weight for the league in view, as a header shows it.
+  // A test column's weight for the league in view, as a header shows it. A new
+  // test's carries its mark ahead of the ×0.
   function weightTag(pid, cls){
-    var t=leagueType();
-    return '<span class="'+cls+'" data-tip="'+esc(weightTip(pid, t))+'">'+fmtW(weightForType(pid, t))+'</span>';
+    var t=leagueType(), mark=newMark(pid, t);
+    return '<span class="'+cls+(mark?' newt':'')+'" data-tip="'+esc(weightTip(pid, t))+'">'
+      +(mark?'<b>'+mark+'</b> ':'')+fmtW(weightForType(pid, t))+'</span>';
   }
+  // A new test's mark, where the league of type t scores it: the word headers
+  // show; the full note (NEW_TESTS) is the tooltip and the test's own view.
+  function newMark(pid, t){ return PROF[pid].newTest && scoredForType(pid, t) ? 'new' : ''; }
   // The overall adds the family composites up as they are.
   function famWeightTag(k, cls){
     return '<span class="'+cls+'" data-tip="'+esc('Weight 1: the '+(FAM_NAME[k]||scopeLabel(k))+' composite is added to the overall as it is, its own profiles weighted as on its board.')+'">'+fmtW(1)+'</span>';

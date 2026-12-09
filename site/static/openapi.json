@@ -115,7 +115,7 @@
     },
     {
       "name": "JSON Round Trip",
-      "description": "A JSON document of any structure posted over HTTP/1.1, parsed into a dynamic tree and sent back (json profile). Reference-only for now.",
+      "description": "A JSON document of any structure posted over HTTP/1.1, parsed into a dynamic tree and sent back (json profile). Scored, with weight 0 for its first week.",
       "externalDocs": {
         "description": "JSON Round Trip",
         "url": "https://http-arena.com/docs/test-profiles/h1/json/"

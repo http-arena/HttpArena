@@ -127,7 +127,8 @@ declare -A PROFILES=(
     # (scripts/json_bodies.py), each with a structure of its own; a
     # connection sends 25 requests, then reconnects and moves on to the next
     # body. One warm-up round, then RUNS runs of 15 s (PROFILE_WARMUP,
-    # PROFILE_DURATION below). Reference-only for now.
+    # PROFILE_DURATION below). Scored, at weight 0 for its first week
+    # (NEW_TESTS in gen_leaderboard_data.py).
     [json]="1|25|0-31,64-95|4096|json"
     [json-comp]="1|0|0-31,64-95|4096,16384|json-compressed"
     [json-tls]="1|0|0-31,64-95|4096|json-tls"

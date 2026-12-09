@@ -107,9 +107,10 @@ CATALOG = [
     ("Workload", [
         # A JSON document of any structure posted, parsed into a dynamic
         # tree and sent back: deserialization as well as serialization.
-        # Reference-only while entries take it up.
-        ("json",      "JSON",       "POST a JSON document, parsed, changed and sent back (reference).",
-                                                    [4096],              [4096],          False,False,False),
+        # Scored for frameworks and engines (a proxy has no JSON to parse), at
+        # weight 0 while it is new: see NEW_TESTS.
+        ("json",      "JSON",       "Any JSON document posted, parsed into a dynamic tree and sent back.",
+                                                    [4096],              [4096],          True,True,False),
         ("json-comp", "JSON Comp", "gzip/brotli content negotiation.",         [4096,16384],        [4096,16384],    True,False,False),
         ("json-tls",  "JSON TLS",        "JSON over HTTP/1.1 + TLS.",                [4096],              [4096],          True,True,True),
         # Paced like the latency profiles, and scored the same way: the rate is
@@ -173,6 +174,18 @@ WEIGHT_GROUP = {
     "connections-1m": "connections", "connections-1m-tls": "connections",
     "latency-1m": "latency", "latency-10k": "latency",
     "json-comp": "json", "json-tls": "json",
+}
+
+# New tests. A profile here is scored - it has its column, its ranking and its
+# medals - but enters the composite with weight 0 while it is new, so a test
+# the field has not taken up yet moves nobody's composite. The text is the mark
+# its header carries. The user: "make the test scored but weight x0 and ...
+# add a mark that says 'new test, weight 0 for first week'". Carried on the
+# profile in data.js as "newTest"; weightForType() in index.html and
+# _weight_for() below give it 0, and keep it out of its group's share. Take a
+# profile out of here to give it its weight.
+NEW_TESTS = {
+    "json": "New test, weight 0 for first week",
 }
 
 # Fields kept per result row. tpl_* only emitted when present (api/gateway/prod).
@@ -748,6 +761,8 @@ def _round_views(bundle):
                         "scored": s, "engineScored": es, "infraScored": isf}
                 if WEIGHT_GROUP.get(pid):
                     prof["group"] = WEIGHT_GROUP[pid]
+                if NEW_TESTS.get(pid):
+                    prof["newTest"] = NEW_TESTS[pid]
                 if PROFILE_DOC.get(pid):
                     prof["doc"] = PROFILE_DOC[pid]
                 profiles.append(prof)
@@ -1350,15 +1365,17 @@ def _scored_for(prof, meta, pid, fw):
 
 def _weight_for(prof, pid, t):
     """weightForType() in index.html: what a profile's 0-1000 is multiplied by in
-    the composite of an entry of type `t`. 0 where it is not scored; 1 split
-    evenly over the scored profiles of its WEIGHT_GROUP; 1 for any other."""
+    the composite of an entry of type `t`. 0 where it is not scored, and for a
+    new test (NEW_TESTS); 1 split evenly over the scored profiles of its
+    WEIGHT_GROUP that are not new; 1 for any other."""
     p = prof[pid]
-    if not _scored_type(p, t):
+    if not _scored_type(p, t) or p.get("newTest"):
         return 0.0
     g = p.get("group")
     if not g:
         return 1.0
-    return 1.0 / sum(1 for q in prof.values() if q.get("group") == g and _scored_type(q, t))
+    return 1.0 / sum(1 for q in prof.values()
+                     if q.get("group") == g and not q.get("newTest") and _scored_type(q, t))
 
 
 # Framework tiers are the only ones graded on completeness. Engine and
@@ -4459,6 +4476,8 @@ def build_profiles(index, docs_content=None):
                 }
                 if WEIGHT_GROUP.get(pid):
                     prof["group"] = WEIGHT_GROUP[pid]
+                if NEW_TESTS.get(pid):
+                    prof["newTest"] = NEW_TESTS[pid]
                 docid = PROFILE_DOC.get(pid)
                 if docid and docs_content is not None and docid in docs_content:
                     prof["doc"] = docid

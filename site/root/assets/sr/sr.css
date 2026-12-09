@@ -2015,3 +2015,9 @@ html.aisle .tools .a3d-btn{display:inline-flex}
 /* a test's own view */
 .pweight{margin-left:.9rem; font:500 .8125rem/1 var(--sans); color:var(--text-2); white-space:nowrap; cursor:help}
 .pweight b{margin-left:.3rem; font-weight:650; color:var(--text); font-variant-numeric:tabular-nums}
+/* a new test (NEW_TESTS in gen_leaderboard_data.py): scored, but weight 0 for
+   its first week. The user: "add a mark that says 'new test, weight 0 for first
+   week'". Every header shows NEW ahead of the x0, the note as its tooltip; a
+   test's own view spells the note out. */
+.newt>b{font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:.04em; font-size:.85em}
+.pweight .newt{margin-left:.6rem; padding:1px 6px; border-radius:3px; background:var(--accent-weak); color:var(--accent); font-weight:600}

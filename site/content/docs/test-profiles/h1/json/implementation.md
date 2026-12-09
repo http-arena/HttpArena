@@ -81,4 +81,4 @@ The bodies wrap their records four ways, in turn: an array at the root, an objec
 
 ## Scoring
 
-Reference-only for now: the profile is on the board but not in the composite score.
+Scored for frameworks and engines, with **weight 0 for its first week**: the profile has its column, its ranking and its medals, but adds nothing to the composite yet. Its column header is marked **NEW**. See [weights](/docs/scoring/composite-score/#weights).
