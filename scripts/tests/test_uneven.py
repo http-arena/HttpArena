@@ -61,7 +61,7 @@ class UnevenTests(unittest.TestCase):
         self.assertEqual(args[0], "http://127.0.0.1:8080/baseline11?a=1&b=2")
         self.assertNotIn("--raw", args)
         line = " ".join(args)
-        for want in ("-c 64000", "-t 64", "-d 10s", "-p 1", "--settle 5s", "--skew 99%",
+        for want in ("-c 64000", "-t 64", "-d 10s", "-p 1", "--settle 5s", "--skew-keep 2", "--skew-active 1024",
                      "--skew-settle 10s", "--json", "--skew-cpus 0-31,64-95",
                      "--connect-limit 64", "--warmup-max 60s"):
             self.assertIn(want, line)
@@ -76,7 +76,7 @@ class UnevenTests(unittest.TestCase):
 
     def test_skew_run_gets_a_longer_timeout(self):
         script = ('timeout() { echo "LIMIT $1"; }\nGCANNON_MODE=native GCANNON_CPUS=0 GCANNON=gcannon\n'
-                  'gcannon_run http://localhost:8080 -c 8 --skew 99%\n'
+                  'gcannon_run http://localhost:8080 -c 8 --skew-keep 2\n'
                   'gcannon_run http://localhost:8080 -c 8\n')
         r = adapter(script)
         self.assertEqual(r.stdout.split(), ["LIMIT", "155", "LIMIT", "45"], r.stderr)
@@ -84,7 +84,7 @@ class UnevenTests(unittest.TestCase):
     def test_skew_run_goes_under_the_cpu_wrapper(self):
         script = ('timeout() { echo "$@"; }\n_cgroup_cpu_path() { printf /cg/cpu.stat; }\n'
                   'GCANNON_MODE=native GCANNON_CPUS=0 GCANNON=gcannon SCRIPT_DIR=/s CONTAINER_NAME=srv\n'
-                  'gcannon_run http://localhost:8080 -c 8 --skew 99%\n'
+                  'gcannon_run http://localhost:8080 -c 8 --skew-keep 2\n'
                   'gcannon_run http://localhost:8080 -c 8\n')
         r = adapter(script)
         skewed, plain = r.stdout.splitlines()
@@ -129,7 +129,7 @@ class WindowCpuTests(unittest.TestCase):
                 f.write("""import sys, time
 stat = sys.argv[1]
 for usec, mark in ((1000, "even window open"), (51000, "even window closed"),
-                   (60000, "skew: 63 of 64 server CPUs quiet"), (70000, "skewed window open"),
+                   (60000, "skew: 62 of 64 server CPUs quiet"), (70000, "skewed window open"),
                    (80000, "skewed window closed")):
     with open(stat, "w") as f:
         f.write("usage_usec %d\\nuser_usec 0\\n" % usec)
