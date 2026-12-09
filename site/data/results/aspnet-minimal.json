@@ -762,6 +762,38 @@
       "status_3xx": 0,
       "status_4xx": 0,
       "status_5xx": 0
+    },
+    "uneven-8192": {
+      "framework": "aspnet-minimal",
+      "language": "C#",
+      "rps": 1293035,
+      "avg_latency": "2342.0us",
+      "p99_latency": "4917.0us",
+      "max_latency": "",
+      "cpu": "5936.4%",
+      "memory": "549MiB",
+      "connections": 8192,
+      "threads": 64,
+      "duration": "10s",
+      "pipeline": 1,
+      "bandwidth": "237.92MB/s",
+      "input_bw": "99.88MB/s",
+      "reconnects": 0,
+      "status_2xx": 12932186,
+      "status_3xx": 0,
+      "status_4xx": 0,
+      "status_5xx": 0,
+      "p50_latency": "854.0us",
+      "p99_9_latency": "7986.0us",
+      "even_rps": 1207486,
+      "even_p99_latency": "8432.0us",
+      "skew_ratio": 1.0708,
+      "skew_cpus": 101,
+      "skew_cpus_quiet": 90,
+      "skew_connections_quiet": 6729,
+      "skew_connections_unplaced": 194,
+      "skew_agreement": 0.1973,
+      "skew_quiet_closed": 0
     }
   }
 }
