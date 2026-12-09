@@ -410,27 +410,6 @@
       "status_4xx": 0,
       "status_5xx": 0
     },
-    "json-4096": {
-      "framework": "aspnet-minimal",
-      "language": "C#",
-      "rps": 77848,
-      "avg_latency": "52.58ms",
-      "p99_latency": "89.60ms",
-      "max_latency": "",
-      "cpu": "5994.4%",
-      "memory": "709MiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 1,
-      "bandwidth": "2.01GB/s",
-      "input_bw": "1.83GB/s",
-      "reconnects": 46516,
-      "status_2xx": 1167724,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "json-comp-16384": {
       "framework": "aspnet-minimal",
       "language": "C#",
