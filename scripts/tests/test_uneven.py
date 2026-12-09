@@ -53,14 +53,14 @@ class UnevenTests(unittest.TestCase):
         self.assertEqual(args[0], "http://localhost:8080")
         self.assertIn("/req/get.raw,/req/post_cl.raw,/req/post_chunked.raw", args)
         line = " ".join(args)
-        for want in ("-c 8192", "-t 64", "-d 10s", "-p 1", "--settle 5s", "--skew 50%",
+        for want in ("-c 8192", "-t 64", "-d 10s", "-p 1", "--settle 5s", "--skew 90%",
                      "--skew-settle 10s", "--json"):
             self.assertIn(want, line)
         self.assertNotIn(" -r ", line)
 
     def test_skew_run_gets_a_longer_timeout(self):
         script = ('timeout() { echo "LIMIT $1"; }\nGCANNON_MODE=native GCANNON_CPUS=0 GCANNON=gcannon\n'
-                  'gcannon_run http://localhost:8080 -c 8 --skew 50%\n'
+                  'gcannon_run http://localhost:8080 -c 8 --skew 90%\n'
                   'gcannon_run http://localhost:8080 -c 8\n')
         r = adapter(script)
         self.assertEqual(r.stdout.split(), ["LIMIT", "95", "LIMIT", "45"], r.stderr)

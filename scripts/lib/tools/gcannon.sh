@@ -68,7 +68,7 @@ CONN_RAMP_TRIES="${CONN_RAMP_TRIES:-3}"
 # the 45 s every other gcannon run has.
 UNEVEN_WINDOW="${UNEVEN_WINDOW:-10}"
 UNEVEN_SETTLE="${UNEVEN_SETTLE:-5}"
-UNEVEN_SHARE="${UNEVEN_SHARE:-50%}"
+UNEVEN_SHARE="${UNEVEN_SHARE:-90%}"
 UNEVEN_SKEW_SETTLE="${UNEVEN_SKEW_SETTLE:-10}"
 
 # ── Build arguments ─────────────────────────────────────────────────────────
@@ -148,8 +148,8 @@ gcannon_build_args() {
             [ "$req_per_conn" -gt 0 ] 2>/dev/null && args+=(-r "$req_per_conn")
             ;;
         uneven)
-            # baseline's mix, on twice its connections, so that every one of
-            # the server's loops still has plenty once half of them are quiet
+            # baseline's mix on twice its connections, so that the tenth left
+            # busy once the rest are quiet are still several hundred
             args=("http://localhost:$PORT"
                   --raw "$REQUESTS_DIR/get.raw,$REQUESTS_DIR/post_cl.raw,$REQUESTS_DIR/post_chunked.raw"
                   -c "$conns" -t "$THREADS" -d "${UNEVEN_WINDOW}s" -p "$pipeline"
@@ -318,7 +318,7 @@ PY
 }
 
 # uneven: gcannon's --json report, whose figures are the second window's (the
-# one with half the server's CPUs quiet), and its skew block: the first
+# one with 90% of the server's CPUs quiet), and its skew block: the first
 # window's rate, the ratio of the two, and what went quiet. Fails without the
 # block, which is what a gcannon older than 0.13.0 leaves out.
 _gcannon_skew_parse() {

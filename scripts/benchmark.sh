@@ -555,8 +555,8 @@ run_one() {
 
     echo ""; echo "=== Best: ${best_rps} req/s (CPU: $best_cpu, Mem: $best_mem) ==="
 
-    # uneven: the rps above is the second window's, with half the server's CPUs
-    # quiet; the first, with every connection busy, and what went quiet
+    # uneven: the rps above is the second window's, with 90% of the server's
+    # CPUs quiet; the first, with every connection busy, and what went quiet
     if [ "$endpoint" = "uneven" ]; then
         echo "=== Uneven: even ${BEST_M[even_rps]:-n/a} req/s, skewed ${best_rps} req/s, ratio ${BEST_M[skew_ratio]:-n/a} | ${BEST_M[skew_cpus_quiet]:-?} of ${BEST_M[skew_cpus]:-?} server CPUs quiet, ${BEST_M[skew_connections_quiet]:-?} of $CONNS connections | readings agree ${BEST_M[skew_agreement]:-?} ==="
     fi

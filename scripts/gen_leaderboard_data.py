@@ -62,11 +62,11 @@ CATALOG = [
         ("async", "Async Delay", "A 10ms wait named in the route, at 32K held connections.",
                                                     [32000],             [32000],         True,True,False),
         # Uneven: baseline's requests on 8,192 connections, measured with every
-        # connection busy and again once the connections of half the server's
+        # connection busy and again once the connections of 90% of the server's
         # CPUs have gone quiet. The rps is the second window's; the row keeps the
         # first's (even_rps) and the ratio (skew_ratio). Reference-only while
         # the first field is measured.
-        ("uneven", "Uneven", "Baseline's requests once the connections of half the server's CPUs have gone quiet (reference).",
+        ("uneven", "Uneven", "Baseline's requests once the connections of 90% of the server's CPUs have gone quiet (reference).",
                                                     [8192],              [8192],          False,False,False),
         # The held-connection profiles: a fleet of keep-alive connections held
         # open, with the baseline GET paced across it at one request per
