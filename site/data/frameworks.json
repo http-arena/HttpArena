@@ -2893,6 +2893,21 @@
       "response": true
     }
   },
+  "tinystruct": {
+    "dir": "tinystruct",
+    "description": "tinystruct on its Netty module (tinystruct-netty-http-server). Routes are @Action methods with path segments bound to arguments and Request/Response injected; the same actions also run from the CLI.",
+    "repo": "https://github.com/tinystruct/tinystruct",
+    "type": "emerging",
+    "engine": "netty",
+    "mode": "standard",
+    "website": "https://tinystruct.org",
+    "completeness": {
+      "routing": true,
+      "middleware": false,
+      "request": true,
+      "response": true
+    }
+  },
   "tokio-uring-ws": {
     "dir": "tokio-uring-ws",
     "description": "Hand-rolled WebSocket echo on tokio-uring \u2014 the io_uring-backed Rust runtime with a completion/owned-buffer API. One tokio-uring runtime per core with SO_REUSEPORT, and a from-scratch RFC 6455 handshake (hand-written SHA-1 + base64) and frame parser/masking on tokio-uring's TcpStream. No WebSocket library.",
