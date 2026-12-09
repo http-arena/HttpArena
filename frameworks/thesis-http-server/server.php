@@ -161,7 +161,7 @@ $server = new Server(
                 ),
                 alpnProtocols: ['http/1.1'],
             ),
-            maxConnections: 4096,
+            maxConnections: 32_000,
         ),
     ]),
     handler: $router,
