@@ -691,6 +691,38 @@
       "status_3xx": 0,
       "status_4xx": 0,
       "status_5xx": 0
+    },
+    "uneven-8192": {
+      "framework": "actix",
+      "language": "Rust",
+      "rps": 548325,
+      "avg_latency": "1633.0us",
+      "p99_latency": "2239.0us",
+      "max_latency": "",
+      "cpu": "3425.4%",
+      "memory": "481MiB",
+      "connections": 8192,
+      "threads": 64,
+      "duration": "10s",
+      "pipeline": 1,
+      "bandwidth": "56.48MB/s",
+      "input_bw": "42.36MB/s",
+      "reconnects": 0,
+      "status_2xx": 5483816,
+      "status_3xx": 0,
+      "status_4xx": 0,
+      "status_5xx": 0,
+      "p50_latency": "1568.0us",
+      "p99_9_latency": "2283.0us",
+      "even_rps": 2876068,
+      "even_p99_latency": "3982.0us",
+      "skew_ratio": 0.1907,
+      "skew_cpus": 64,
+      "skew_cpus_quiet": 57,
+      "skew_connections_quiet": 7296,
+      "skew_connections_unplaced": 0,
+      "skew_agreement": 1.0,
+      "skew_quiet_closed": 7296
     }
   }
 }
