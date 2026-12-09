@@ -433,6 +433,12 @@ run_one() {
         if [ -n "${m[server_mem_mib]:-}" ]; then
             STATS_PEAK_MEM="${m[server_mem_mib]}MiB"
         fi
+        # uneven: the server's CPU over the second window, the one the rps is
+        # from (scripts/window_cpu.py), rather than the whole run's average,
+        # which is mostly the first window at full load
+        if [ -n "${m[cpu_pct_window]:-}" ]; then
+            STATS_AVG_CPU="${m[cpu_pct_window]}%"
+        fi
 
         local rps_int=${m[rps]:-0}
 
@@ -558,7 +564,7 @@ run_one() {
     # uneven: the rps above is the second window's, with 90% of the server's
     # CPUs quiet; the first, with every connection busy, and what went quiet
     if [ "$endpoint" = "uneven" ]; then
-        echo "=== Uneven: even ${BEST_M[even_rps]:-n/a} req/s, skewed ${best_rps} req/s, ratio ${BEST_M[skew_ratio]:-n/a} | ${BEST_M[skew_cpus_quiet]:-?} of ${BEST_M[skew_cpus]:-?} server CPUs quiet, ${BEST_M[skew_connections_quiet]:-?} of $CONNS connections | readings agree ${BEST_M[skew_agreement]:-?} ==="
+        echo "=== Uneven: even ${BEST_M[even_rps]:-n/a} req/s at ${BEST_M[even_cpu_pct]:-n/a}% CPU, skewed ${best_rps} req/s at ${BEST_M[cpu_pct_window]:-n/a}% CPU, ratio ${BEST_M[skew_ratio]:-n/a} | ${BEST_M[skew_cpus_quiet]:-?} of ${BEST_M[skew_cpus]:-?} server CPUs quiet, ${BEST_M[skew_connections_quiet]:-?} of $CONNS connections | readings agree ${BEST_M[skew_agreement]:-?} ==="
     fi
 
     # The fixed-rate profiles' headline number, and the check that it counts.
@@ -746,7 +752,15 @@ save_result() {
     # uneven: the first window (every connection busy) next to the second, which
     # is the row's rps, and how the server's CPUs were split
     if [ "$profile" = "uneven" ]; then
+        local _cpr="null"
+        if [ -n "$best_cpu_usec" ] && [ "${BEST_M[status_2xx]:-0}" -gt 0 ] 2>/dev/null; then
+            _cpr=$(awk -v c="$best_cpu_usec" -v r="${BEST_M[status_2xx]}" 'BEGIN{printf "%.4f", c/r}')
+        fi
         eff_extra=",
+  \"cpu_usec\": ${best_cpu_usec:-null},
+  \"cpu_per_req_us\": $_cpr,
+  \"even_cpu\": \"${BEST_M[even_cpu_pct]:+${BEST_M[even_cpu_pct]}%}\",
+  \"even_cpu_per_req_us\": ${BEST_M[even_cpu_per_req_us]:-null},
   \"p50_latency\": \"${BEST_M[p50_lat]:-}\",
   \"p99_9_latency\": \"${BEST_M[p999_lat]:-}\",
   \"even_rps\": ${BEST_M[even_rps]:-0},

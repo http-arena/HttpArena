@@ -124,11 +124,12 @@ declare -A PROFILES=(
     # loop, run twice. After 5 s of load, a 10 s window with every connection
     # busy; then the connections of 90% of the server's CPUs go quiet - open,
     # sending nothing - and after 10 s more the same window on the rest. gcannon
-    # finds which CPU serves each connection from SO_INCOMING_CPU (>= 0.13.0,
+    # finds which CPU serves each connection from SO_INCOMING_CPU (>= 0.13.1,
     # --skew; tools/gcannon.sh). A server that keeps each connection on the
     # event loop that accepted it is left with a tenth of its loops busy; one
-    # that moves work between threads still uses every CPU. The rps is the second
-    # window's, and the row also keeps the first's and the ratio of the two.
+    # that moves work between threads still uses every CPU. The rps and the CPU
+    # are the second window's (the server's CPU is read over each window at
+    # gcannon's marks); the row also keeps the first's and the ratio of the two.
     # Reference-only.
     [uneven]="1|0|0-31,64-95|8192|uneven"
     [json-comp]="1|0|0-31,64-95|4096,16384|json-compressed"

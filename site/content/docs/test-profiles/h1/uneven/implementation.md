@@ -15,6 +15,8 @@ The profile asks nothing of its own from an entry. It sends [baseline](/docs/tes
 
 The row also keeps the even window's rps (`even_rps`) and the skewed window's over it (`skew_ratio`).
 
+The server's CPU is read from its cgroup at gcannon's marks on both windows, so each window has its own: the row's CPU, and its CPU per request, are the skewed window's, the one its rps is from, and `even_cpu` is the even window's. A server with fixed loops shows how little of the machine it uses once the load is uneven.
+
 ## What it shows
 
 A server with one event loop per CPU, each keeping the connections it accepted, is left with a tenth of its loops busy, 7 of 64 on the bench host, and the idle ones can't take any of the work. A server whose threads take requests from any connection, through work stealing or a shared queue, still keeps every CPU busy, and runs its skewed window about as fast as its even one, or faster: it has fewer connections to look after.
@@ -25,7 +27,7 @@ Whatever an entry does about it counts: moving connections between its loops, a 
 
 ## Which CPU answers a connection
 
-Over loopback the kernel takes a packet in on the CPU that sent it, so `SO_INCOMING_CPU` on gcannon's socket names the CPU the server's thread was on when it wrote the connection's last response. gcannon reads it 16 times for each connection, a couple of response times apart, and places the connection on the CPU named most often. A connection stays with one thread, so the connections of one thread end up together as long as the thread mostly stays on one CPU, which a busy one does. A server that hands requests to whichever thread is free scatters its connections at random, and for it the choice changes nothing.
+Over loopback the kernel takes a packet in on the CPU that sent it, so `SO_INCOMING_CPU` on gcannon's socket names the CPU the server's thread was on when it wrote the connection's last response. A reading that names one of gcannon's own CPUs, a response the kernel sent while it handled one of gcannon's packets there, is left out: gcannon is given the server's CPUs (`--skew-cpus 0-31,64-95`). gcannon reads it 16 times for each connection, a couple of response times apart, and places the connection on the CPU named most often. A connection stays with one thread, so the connections of one thread end up together as long as the thread mostly stays on one CPU, which a busy one does. A server that hands requests to whichever thread is free scatters its connections at random, and for it the choice changes nothing.
 
 Then 90% of the CPUs found go quiet (rounded down: 57 of 64), whole ones, with every connection placed on them. The CPUs that keep their load are picked one per core first. A connection with no reading, and those placed on a CPU with under a quarter of the median CPU's connections (a stray reading rather than one of the server's CPUs), keep sending.
 
@@ -46,6 +48,6 @@ A quiet connection sends nothing more, and gcannon never reopens it, since a new
 | Quiet | the connections of 90% of the server's CPUs (57 of 64 on the bench host) |
 | Wait before the second window | 10 s |
 | CPU pinning | `0-31,64-95` |
-| Load generator | gcannon 0.13.0 or later (`--skew 90%`) |
+| Load generator | gcannon 0.13.1 or later (`--skew 90% --skew-cpus 0-31,64-95`) |
 | Runs | 3 (best taken) |
 | Scored | no (reference) |

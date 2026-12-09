@@ -194,9 +194,10 @@ TPL_FIELDS = ("tpl_baseline", "tpl_json", "tpl_upload", "tpl_static", "tpl_async
 EFF_FIELDS = ("cpu_usec", "cpu_per_req_us", "rate_ratio", "target_rate",
               "p99_9_latency", "connections_open", "p50_latency",
               "connections_reached", "ramp_stopped",
-              # uneven: the window with every connection busy, and the
-              # skewed one's rps (the row's) over it
-              "even_rps", "skew_ratio")
+              # uneven: the window with every connection busy (its rate and
+              # the server's CPU over it), and the skewed one's rps (the
+              # row's) over it
+              "even_rps", "skew_ratio", "even_cpu", "even_cpu_per_req_us")
 
 # Map each benchmark profile to its Knowledge Base "Implementation Guidelines"
 # page (docs ids differ from profile ids; TLS gRPC variants share one page).
