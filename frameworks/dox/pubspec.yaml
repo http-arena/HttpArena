@@ -5,9 +5,9 @@ environment:
   sdk: ^3.13.0
 
 dependencies:
-  dox_core: ^3.2.14
+  dox_core: ^3.2.15
   dox_grpc: ^0.0.5
-  dox_http_server: ^0.0.4
+  dox_http_server: ^0.0.5
   dox_orm: ^3.2.6
   dox_postgres_native: ^3.2.5
   dox_view: ^3.2.2
@@ -23,22 +23,3 @@ hooks:
       skip: true
     sqlite3:
       source: system
-
-# Temporary, to check unreleased Dox changes on the arena: these packages come
-# from GitHub, not from pub.dev. Remove after the next Dox release.
-dependency_overrides:
-  dox_core:
-    git:
-      url: https://github.com/dartondox/dox.git
-      ref: fc549258e4811b6e3c60eba3e611e6665f1027ad
-      path: packages/dox-core
-  dox_http_server:
-    git:
-      url: https://github.com/dartondox/dox.git
-      ref: fc549258e4811b6e3c60eba3e611e6665f1027ad
-      path: packages/dox-http-server
-  dox_annotation:
-    git:
-      url: https://github.com/dartondox/dox.git
-      ref: fc549258e4811b6e3c60eba3e611e6665f1027ad
-      path: packages/dox-annotation
