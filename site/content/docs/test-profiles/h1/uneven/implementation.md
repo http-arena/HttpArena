@@ -1,10 +1,10 @@
 ---
 title: Implementation Guidelines
 seo_title: "Uneven Load Benchmark: Implementation Guide"
-description: "How the uneven load profile runs: two windows of baseline's requests, the connections of 90% of the server's CPUs quiet in the second, and how the load generator finds which CPU serves a connection."
+description: "How the uneven load profile runs: two windows of the baseline GET, the connections of 90% of the server's CPUs quiet in the second, and how the load generator finds which CPU serves a connection."
 ---
 
-The profile asks nothing of its own from an entry. It sends [baseline](/docs/test-profiles/h1/baseline/implementation/)'s requests to the same `/baseline11` handler; what changes is how the load is spread over the server.
+The profile asks nothing of its own from an entry: what changes is how the load is spread over the server. Every connection sends the same request, the [baseline](/docs/test-profiles/h1/baseline/implementation/) GET `GET /baseline11?a=1&b=2`. Only one, because a connection keeps its request for life: with baseline's three, the connections left busy after the skew could carry another mix than the first window's.
 
 ## How it works
 
@@ -39,7 +39,7 @@ A quiet connection sends nothing more, and gcannon never reopens it, since a new
 
 | Parameter | Value |
 |-----------|-------|
-| Requests | baseline's: `GET`, `POST` with `Content-Length` and `POST` chunked to `/baseline11` |
+| Request | `GET /baseline11?a=1&b=2`, the same on every connection |
 | Connections | 8,192 |
 | Pipeline | 1 |
 | Requests per connection | unlimited |

@@ -58,7 +58,7 @@ CONN_RAMP_WARMUP_MAX_TLS="${CONN_RAMP_WARMUP_MAX_TLS:-90}"
 CONN_RAMP_P99="${CONN_RAMP_P99:-1s}"
 CONN_RAMP_TRIES="${CONN_RAMP_TRIES:-3}"
 
-# uneven: baseline's requests in a closed loop, measured twice (gcannon >= 0.13.1,
+# uneven: the baseline GET in a closed loop, measured twice (gcannon >= 0.13.1,
 # --skew). The load runs UNEVEN_SETTLE seconds once every connection is up, then
 # UNEVEN_WINDOW with all of them busy. gcannon then reads which CPU answers each
 # connection (SO_INCOMING_CPU, over loopback the CPU the server's thread sent
@@ -150,10 +150,12 @@ gcannon_build_args() {
             [ "$req_per_conn" -gt 0 ] 2>/dev/null && args+=(-r "$req_per_conn")
             ;;
         uneven)
-            # baseline's mix on twice its connections, so that the tenth left
-            # busy once the rest are quiet are still several hundred
-            args=("http://localhost:$PORT"
-                  --raw "$REQUESTS_DIR/get.raw,$REQUESTS_DIR/post_cl.raw,$REQUESTS_DIR/post_chunked.raw"
+            # One request, the baseline GET (as CON-1M's). A connection keeps its
+            # request for life, so with baseline's three the connections left
+            # busy after the skew could carry another mix than the first
+            # window's. Twice baseline's connections, so that the tenth left busy
+            # once the rest are quiet are still several hundred.
+            args=("http://127.0.0.1:$PORT/baseline11?a=1&b=2"
                   -c "$conns" -t "$THREADS" -d "${UNEVEN_WINDOW}s" -p "$pipeline"
                   --settle "${UNEVEN_SETTLE}s" --skew "$UNEVEN_SHARE"
                   --skew-settle "${UNEVEN_SKEW_SETTLE}s" --json)

@@ -57,8 +57,9 @@ class UnevenTests(unittest.TestCase):
                     'gcannon_build_args uneven 8192 1 5s 0')
         self.assertEqual(r.returncode, 0, r.stderr)
         args = r.stdout.split("\n")
-        self.assertEqual(args[0], "http://localhost:8080")
-        self.assertIn("/req/get.raw,/req/post_cl.raw,/req/post_chunked.raw", args)
+        # one request on every connection, the baseline GET
+        self.assertEqual(args[0], "http://127.0.0.1:8080/baseline11?a=1&b=2")
+        self.assertNotIn("--raw", args)
         line = " ".join(args)
         for want in ("-c 8192", "-t 64", "-d 10s", "-p 1", "--settle 5s", "--skew 90%",
                      "--skew-settle 10s", "--json", "--skew-cpus 0-31,64-95"):

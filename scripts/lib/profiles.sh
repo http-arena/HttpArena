@@ -120,7 +120,7 @@ declare -A PROFILES=(
     # --rate, --ramp-tries). CON-5M is reference-only and runs only for the entries on
     # scripts/connections-5m-allowlist.json.
     [connections-1m]="1|0|0-31,64-95|1000000|connections-1m"
-    # Uneven: baseline's requests on 8,192 keep-alive connections in a closed
+    # Uneven: the baseline GET on 8,192 keep-alive connections in a closed
     # loop, run twice. After 5 s of load, a 10 s window with every connection
     # busy; then the connections of 90% of the server's CPUs go quiet - open,
     # sending nothing - and after 10 s more the same window on the rest. gcannon
