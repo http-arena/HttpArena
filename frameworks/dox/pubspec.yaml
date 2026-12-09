@@ -30,15 +30,15 @@ dependency_overrides:
   dox_core:
     git:
       url: https://github.com/dartondox/dox.git
-      ref: fec4183ebdf19cd8a7572eccb66022d88217448d
+      ref: fc549258e4811b6e3c60eba3e611e6665f1027ad
       path: packages/dox-core
   dox_http_server:
     git:
       url: https://github.com/dartondox/dox.git
-      ref: fec4183ebdf19cd8a7572eccb66022d88217448d
+      ref: fc549258e4811b6e3c60eba3e611e6665f1027ad
       path: packages/dox-http-server
   dox_annotation:
     git:
       url: https://github.com/dartondox/dox.git
-      ref: fec4183ebdf19cd8a7572eccb66022d88217448d
+      ref: fc549258e4811b6e3c60eba3e611e6665f1027ad
       path: packages/dox-annotation
