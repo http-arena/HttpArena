@@ -8,6 +8,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/thesis"
 git -C "$1" archive -o "$work/packages.tar" "$revision" -- 'packages/*/composer.json' 'packages/*/src/*' 'packages/*/LICENSE' packages/time/polyfill
 tar -xf "$work/packages.tar" -C "$work/thesis"
+git -C "$work/thesis" apply "$entry/chunk-line-ending.patch"
 cp "$entry/composer.json" "$entry/composer.lock" "$work/"
 cd "$work"
 composer install --no-dev --no-interaction --no-plugins --no-scripts --classmap-authoritative
