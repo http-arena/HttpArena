@@ -3,6 +3,7 @@ title: Implementation Guidelines
 seo_title: "Uneven Load Benchmark: Implementation Guide"
 description: "How the uneven load profile runs: two windows of the baseline GET, the connections of all but two of the server's CPUs quiet in the second, and how the load generator finds which CPU serves a connection."
 ---
+{{< type-rules standard="Keep every connection open for the whole test: no limit on the requests a connection may carry. Once the connections go quiet gcannon opens none, so a busy connection the server closes is gone, and the server has that many fewer to serve. Closing idle connections costs nothing: they carry no load." tuned="Keep every connection open for the whole test: no limit on the requests a connection may carry. Once the connections go quiet gcannon opens none, so a busy connection the server closes is gone, and the server has that many fewer to serve. Closing idle connections costs nothing: they carry no load." engine="Keep every connection open for the whole test: no limit on the requests a connection may carry. Once the connections go quiet gcannon opens none, so a busy connection the server closes is gone, and the server has that many fewer to serve. Closing idle connections costs nothing: they carry no load." infrastructure="Keep every connection open for the whole test: no limit on the requests a connection may carry. Once the connections go quiet gcannon opens none, so a busy connection the server closes is gone, and the server has that many fewer to serve. Closing idle connections costs nothing: they carry no load." >}}
 
 The profile asks nothing of its own from an entry: what changes is how the load is spread over the server. Every connection sends the same request, the [baseline](/docs/test-profiles/h1/baseline/implementation/) GET `GET /baseline11?a=1&b=2`. Only one, because a connection keeps its request for life: with baseline's three, the connections left busy after the skew could carry another mix than the first window's.
 
@@ -23,7 +24,7 @@ A server with one event loop per CPU, each keeping the connections it accepted, 
 
 Exactly 1,024 of the 64,000 connections stay busy, 512 on each of the two CPUs that keep their load: the same for every server, whatever its number of threads. The two CPUs are on two different cores, and both cores' other hardware threads are quiet, so each busy loop has a core to itself.
 
-Whatever an entry does about it counts: moving connections between its loops, a shared queue, or closing connections so that clients reconnect and land somewhere else. It has the 10 s before the second window to do it.
+Whatever an entry does about it counts: moving connections between its loops, or a shared queue. It has the 10 s before the second window to do it. Closing connections so that clients reconnect elsewhere doesn't: gcannon opens none after the skew.
 
 ## Which CPU answers a connection
 
@@ -33,7 +34,7 @@ Then all but two of the CPUs found go quiet (`--skew-keep 2`), whole ones, with 
 
 ## The quiet connections
 
-A quiet connection sends nothing more, and gcannon never reopens it, since a new connection could land on any of the server's threads. The server may close quiet connections, with a keep-alive timeout for instance: that changes nothing in the second window, and the run counts them. A busy connection the server closes is reopened, as on any run.
+A quiet connection sends nothing more. Once the connections go quiet, gcannon opens no connection: one the server closes, quiet or busy, is gone for the rest of the run, since a new connection could land on any of the server's threads. The server may close quiet connections, with a keep-alive timeout for instance: that changes nothing in the second window, and the run counts them. A busy connection it closes leaves it with fewer to serve, and the row counts those too (`skew_busy_closed`).
 
 ## Parameters
 

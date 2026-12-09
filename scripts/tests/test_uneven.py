@@ -35,7 +35,7 @@ REPORT = """{
   "status": {"2xx": 4019784, "3xx": 0, "4xx": 0, "5xx": 0, "other": 0},
   "errors": {"connect": 0, "read": 0, "timeout": 0},
   "reconnects": 0,
-  "skew": {"share_pct": 50, "settle_sec": 3, "looks": 16, "agreement": 1.0000, "cpus": 8, "cpus_quiet": 4, "connections": 512, "connections_quiet": 233, "connections_unplaced": 0, "quiet_closed_by_server": 233,
+  "skew": {"share_pct": 50, "settle_sec": 3, "looks": 16, "agreement": 1.0000, "cpus": 8, "cpus_quiet": 4, "connections": 512, "connections_quiet": 233, "connections_unplaced": 0, "quiet_closed_by_server": 233, "busy_closed_by_server": 3,
     "even": {"sec": 3.000, "rps": 1920488.14, "p50_us": 275, "p99_us": 377}, "ratio": 0.6976},
   "server_cpu": {"even": {"usec": 23040000, "sec": 3.0}, "skewed": {"usec": 9000000, "sec": 3.0}}
 }"""
@@ -100,6 +100,7 @@ class UnevenTests(unittest.TestCase):
         self.assertEqual(k["skew_ratio"], "0.6976")
         self.assertEqual((k["skew_cpus"], k["skew_cpus_quiet"]), ("8", "4"))
         self.assertEqual((k["skew_connections_quiet"], k["skew_quiet_closed"]), ("233", "233"))
+        self.assertEqual(k["skew_busy_closed"], "3")
         self.assertEqual(k["skew_agreement"], "1.0000")
         self.assertEqual((k["p99_lat"], k["even_p99_lat"]), ("259.0us", "377.0us"))
         self.assertEqual(k["status_2xx"], "4019784")

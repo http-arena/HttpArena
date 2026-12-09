@@ -564,7 +564,7 @@ run_one() {
     # uneven: the rps above is the second window's, with all but two of the server's
     # CPUs quiet; the first, with every connection busy, and what went quiet
     if [ "$endpoint" = "uneven" ]; then
-        echo "=== Uneven: even ${BEST_M[even_rps]:-n/a} req/s at ${BEST_M[even_cpu_pct]:-n/a}% CPU, skewed ${best_rps} req/s at ${BEST_M[cpu_pct_window]:-n/a}% CPU, ratio ${BEST_M[skew_ratio]:-n/a} | ${BEST_M[skew_cpus_quiet]:-?} of ${BEST_M[skew_cpus]:-?} server CPUs quiet, ${BEST_M[skew_connections_quiet]:-?} of $CONNS connections | readings agree ${BEST_M[skew_agreement]:-?} ==="
+        echo "=== Uneven: even ${BEST_M[even_rps]:-n/a} req/s at ${BEST_M[even_cpu_pct]:-n/a}% CPU, skewed ${best_rps} req/s at ${BEST_M[cpu_pct_window]:-n/a}% CPU, ratio ${BEST_M[skew_ratio]:-n/a} | ${BEST_M[skew_cpus_quiet]:-?} of ${BEST_M[skew_cpus]:-?} server CPUs quiet, ${BEST_M[skew_connections_quiet]:-?} of $CONNS connections | readings agree ${BEST_M[skew_agreement]:-?} | busy connections the server closed ${BEST_M[skew_busy_closed]:-0} ==="
     fi
 
     # The fixed-rate profiles' headline number, and the check that it counts.
@@ -771,7 +771,8 @@ save_result() {
   \"skew_connections_quiet\": ${BEST_M[skew_connections_quiet]:-0},
   \"skew_connections_unplaced\": ${BEST_M[skew_connections_unplaced]:-0},
   \"skew_agreement\": ${BEST_M[skew_agreement]:-0},
-  \"skew_quiet_closed\": ${BEST_M[skew_quiet_closed]:-0}"
+  \"skew_quiet_closed\": ${BEST_M[skew_quiet_closed]:-0},
+  \"skew_busy_closed\": ${BEST_M[skew_busy_closed]:-0}"
     fi
 
     local cpu_extra=""
