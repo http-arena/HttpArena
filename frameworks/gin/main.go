@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -120,47 +119,17 @@ func jsonItems(c *gin.Context) {
 
 // jsonPost is POST /json (the json profile): the body is a JSON document of
 // any structure, bound with encoding/json into its own dynamic types
-// (map[string]any, []any, float64, string, bool, nil); every integer in it is
-// multiplied by m and the same document goes back.
+// (map[string]any, []any, float64, string, bool, nil) and written back.
+// Every number is a float64 here: the profile keeps integers within 2^53,
+// where a float64 is exact, and never sends a whole number with a fraction,
+// so each one is written back as the kind it came as.
 func jsonPost(c *gin.Context) {
-	m, err := strconv.ParseInt(c.Query("m"), 10, 64)
-	if err != nil {
-		c.String(http.StatusBadRequest, "m must be an integer")
-		return
-	}
 	var doc any
 	if err := c.ShouldBindJSON(&doc); err != nil {
 		c.String(http.StatusBadRequest, "the body is not a JSON document")
 		return
 	}
-	c.JSON(http.StatusOK, multiplyIntegers(doc, float64(m)))
-}
-
-// multiplyIntegers multiplies every integer in v by m, at any depth, in place
-// where it can. encoding/json reads every number as a float64: the profile
-// keeps integers and their products within 2^53, where a float64 is exact,
-// and never sends a whole number with a fraction or an exponent, so a whole
-// float64 here was an integer in the request.
-func multiplyIntegers(v any, m float64) any {
-	switch t := v.(type) {
-	case float64:
-		if t == math.Trunc(t) {
-			return t * m
-		}
-		return t
-	case []any:
-		for i, x := range t {
-			t[i] = multiplyIntegers(x, m)
-		}
-		return t
-	case map[string]any:
-		for k, x := range t {
-			t[k] = multiplyIntegers(x, m)
-		}
-		return t
-	default:
-		return v
-	}
+	c.JSON(http.StatusOK, doc)
 }
 
 func echoBody(c *gin.Context) {

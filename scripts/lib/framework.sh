@@ -259,7 +259,7 @@ framework_wait_ready() {
         json)
             # POST with a body: a GET /json may well 404 or 405 on an entry that
             # serves it as POST only, which would read as "never came up".
-            probe_url="http://localhost:$PORT/json?m=1"
+            probe_url="http://localhost:$PORT/json"
             probe_extra+=(-X POST -H "Content-Type: application/json" --data-binary '{}')
             ;;
         8gbit)

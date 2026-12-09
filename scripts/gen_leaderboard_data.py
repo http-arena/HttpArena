@@ -106,8 +106,8 @@ CATALOG = [
     ]),
     ("Workload", [
         # A JSON document of any structure posted, parsed into a dynamic
-        # tree, its integers multiplied and sent back: deserialization as well
-        # as serialization. Reference-only while entries take it up.
+        # tree and sent back: deserialization as well as serialization.
+        # Reference-only while entries take it up.
         ("json",      "JSON",       "POST a JSON document, parsed, changed and sent back (reference).",
                                                     [4096],              [4096],          False,False,False),
         ("json-comp", "JSON Comp", "gzip/brotli content negotiation.",         [4096,16384],        [4096,16384],    True,False,False),

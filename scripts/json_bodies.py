@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """The json profile's documents, and the script that writes its requests.
 
-POST /json?m=N carries a JSON document whose structure is not known in
-advance. The server parses it into its dynamic JSON type (a document model:
-no two bodies share a structure, so no class of its own fits them),
-multiplies every integer in it by m and sends the document back
-(site/content/docs/test-profiles/h1/json/).
+POST /json carries a JSON document whose structure is not known in advance.
+The server parses it into its dynamic JSON type (a document model: no two
+bodies share a structure, so no class of its own fits them) and sends the
+same document back (site/content/docs/test-profiles/h1/json/).
 
 This file is the one place documents are made:
 
@@ -23,10 +22,9 @@ This file is the one place documents are made:
 What every document keeps to, and so all an entry may rely on:
   - the root is an object or an array, nested at most MAX_DEPTH deep
   - an integer is written without a fraction or an exponent, and every other
-    number has a fraction (it is never whole): "integer" means the same to a
-    parser that keeps integers apart and to one that reads every number as a
-    double
-  - an integer times m stays within SAFE_INT, where a double is exact
+    number has a fraction (it is never whole), so a parser that reads every
+    number as a double writes each one back as the kind it came as
+  - integers stay within SAFE_INT, where a double is exact
   - no object repeats a key
 
 Deterministic: the same script writes the same files.
@@ -39,11 +37,9 @@ from pathlib import Path
 
 # Body sizes in KiB, one premade request each: 23 bodies, 2 to 24 KiB.
 SIZES = list(range(2, 25))
-# Each body's m, drawn with its structure.
-M_MIN, M_MAX = 2, 9
 # The deepest nesting a document may have; validation sends exactly this.
 MAX_DEPTH = 32
-# No integer, multiplied by m, goes past this: 2^53 - 1, exact in a double.
+# No integer goes past this: 2^53 - 1, exact in a double.
 SAFE_INT = 2**53 - 1
 
 # gcannon replaces this with a random 9-digit number on every request. The
@@ -90,19 +86,8 @@ def encode(doc, ascii=False) -> bytes:
     return json.dumps(doc, ensure_ascii=ascii, separators=(",", ":")).encode()
 
 
-def expected(doc, m):
-    """The answer to `doc` posted with multiplier m: every integer times m."""
-    if isinstance(doc, bool) or doc is None or isinstance(doc, (str, float)):
-        return doc
-    if isinstance(doc, int):
-        return doc * m
-    if isinstance(doc, list):
-        return [expected(v, m) for v in doc]
-    return {k: expected(v, m) for k, v in doc.items()}
-
-
 def number(r: random.Random, style: str):
-    """A number of one style. Integers stay far below SAFE_INT / m; fractions are never whole."""
+    """A number of one style. Integers stay within SAFE_INT; fractions are never whole."""
     if style == "small":
         return r.randint(0, 100)
     if style == "count":
@@ -311,9 +296,8 @@ def document(r: random.Random, size: int = None, records: int = None, style: str
 
 
 def request(size_kib: int) -> bytes:
-    """One premade request: a document of exactly size_kib KiB, its own structure and m."""
+    """One premade request: a document of exactly size_kib KiB, with a structure of its own."""
     r = random.Random(f"json-{size_kib}k")
-    m = r.randint(M_MIN, M_MAX)
     ascii = size_kib % 3 == 0                       # a third of them \\u-escaped
     style = STYLES[size_kib % len(STYLES)]
     body = encode(document(r, size=size_kib * 1024, style=style, ascii=ascii, sentinel=True), ascii)
@@ -321,7 +305,7 @@ def request(size_kib: int) -> bytes:
     if len(marker.findall(body)) != 1:
         raise ValueError(f"{size_kib} KiB: the id sentinel is not in the body exactly once")
     template = marker.sub(b":" + ID_PLACEHOLDER.encode(), body, count=1)
-    head = (f"POST /json?m={m} HTTP/1.1\r\n"
+    head = ("POST /json HTTP/1.1\r\n"
             "Host: localhost:8080\r\n"
             "Content-Type: application/json\r\n"
             f"Content-Length: {len(body)}\r\n"
@@ -338,8 +322,7 @@ def main() -> int:
         data = request(size)
         path.write_bytes(data)
         written.add(path.name)
-        m = re.search(rb"m=(\d+)", data).group(1).decode()
-        print(f"{path.relative_to(out.parent.parent)}  {size * 1024:>6} bytes  m={m}  {STYLES[size % len(STYLES)]}")
+        print(f"{path.relative_to(out.parent.parent)}  {size * 1024:>6} bytes  {STYLES[size % len(STYLES)]}")
     # A size taken out of SIZES must not keep being sent.
     for stale in sorted(out.glob("*.raw")):
         if stale.name not in written:

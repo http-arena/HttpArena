@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Validation for the json profile: POST /json?m=N over HTTP/1.1.
+"""Validation for the json profile: POST /json over HTTP/1.1.
 
 The body is a JSON document whose structure the server does not know in
-advance. The server parses it into its dynamic JSON type, multiplies every
-integer in it by m and sends the document back. The documents here are drawn
-on every run, each with a structure of its own, from the generator the
-benchmark's bodies come from (scripts/json_bodies.py), and every expected
-answer is worked out from what was sent. One check also sends the benchmark's
-own bodies, as gcannon does.
+advance. The server parses it into its dynamic JSON type and sends the same
+document back. The documents here are drawn on every run, each with a
+structure of its own, from the generator the benchmark's bodies come from
+(scripts/json_bodies.py); one check also sends the benchmark's own bodies, as
+gcannon does.
 
 Every value is compared, with its type: 1.0 is not 1, true is not 1, "1" is
-not 1 and {} is not [].
+not 1 and {} is not []. A response copied from the request instead of
+serialized is caught by the escaped letters of "strings are decoded".
 
 Usage: python3 validate-json.py [host] [port]
   Defaults: localhost 8080. VALIDATE_JSON_SEED=<n> replays a run's documents.
@@ -50,7 +50,9 @@ KEY_CASES = [
     "名前", "clé", "🚀", 'quo"te', "back\\slash", "tab\tkey", "line\nkey", "a.b", "a/b",
     "$id", "$ref", "$type", "@type", "-1", "1.5", "true", "null",
 ]
-# Numbers with a fraction: they must come back as the same double, not multiplied.
+# Integers past 32 bits and up to 2^53 - 1: 16 digits, exact in a double.
+INTEGERS = [0, 1, -1, 7, -42, 2**31, -(2**31) - 5, 2**32 + 1, 10**15 + 7, bodies.SAFE_INT, -bodies.SAFE_INT]
+# Numbers with a fraction: they must come back as the same double.
 FLOATS = [
     0.5, -0.25, 12.01, 1234.5678, 0.1, 0.30000000000000004, 1.0000000000000002,
     123456.78901234567, -98765.4321, 3.25e-07, -2.5e-05, 9007199254740.5,
@@ -70,15 +72,15 @@ def result(label, ok, detail=""):
         print(f"  FAIL [{label}]{': ' + detail if detail else ''}")
 
 
-def post(body: bytes, m, conn=None):
-    """POST /json?m=<m>: (status, content type, body, whether the server closes the connection).
+def post(body: bytes, conn=None):
+    """POST /json: (status, content type, body, whether the server closes the connection).
 
     Over a fresh connection, unless one is given.
     """
     own = conn is None
     conn = conn or http.client.HTTPConnection(HOST, PORT, timeout=30)
     try:
-        conn.request("POST", f"/json?m={m}", body=body, headers={"Content-Type": "application/json"})
+        conn.request("POST", "/json", body=body, headers={"Content-Type": "application/json"})
         response = conn.getresponse()
         return response.status, response.getheader("Content-Type") or "", response.read(), response.will_close
     finally:
@@ -148,23 +150,22 @@ def differs(got, want, path="$"):
     return None
 
 
-def answer(status, raw, doc, m, size):
-    """What is wrong with the answer to `doc` sent with m, or None."""
+def answer(status, raw, doc, size):
+    """What is wrong with the answer to `doc`, or None."""
     if status != 200:
         return f"status {status} for a {size}-byte body: {raw[:120]!r}"
     try:
         got = parse(raw)
     except ValueError as e:
         return f"the response is not JSON ({e}): {raw[:120]!r}"
-    d = differs(got, bodies.expected(doc, m))
-    return f"{d} (m={m})" if d else None
+    return differs(got, doc)
 
 
-def round_trip(doc, m, text=None):
+def round_trip(doc, text=None):
     """Send `doc` (or the JSON `text` given for it) and compare the answer. None, or what was wrong."""
     body = text if text is not None else bodies.encode(doc)
-    status, _, raw, _ = post(body, m)
-    return answer(status, raw, doc, m, len(body))
+    status, _, raw, _ = post(body)
+    return answer(status, raw, doc, len(body))
 
 
 def shuffled(v, rng):
@@ -203,7 +204,7 @@ def main():
             doc = bodies.document(rng, style=bodies.STYLES[n % len(bodies.STYLES)], ascii=ascii, **plans[n % len(plans)])
             doc = shuffled(doc, rng)
             text = json.dumps(doc, ensure_ascii=ascii, separators=(",", ":")).encode()
-            problem = round_trip(doc, rng.randint(2, 97), text)
+            problem = round_trip(doc, text)
             if problem:
                 return result("json round trip", False, f"{problem}; document {n + 1} of 10, {len(text)} bytes")
             largest = max(largest, len(text))
@@ -214,28 +215,27 @@ def main():
         if not files:
             return result("json benchmark bodies", False, f"no *.raw files in {REQUESTS}")
         for f in files:
-            head, _, body = f.read_bytes().partition(b"\r\n\r\n")
-            m = int(re.search(rb"[?&]m=(\d+)", head).group(1))
+            _, _, body = f.read_bytes().partition(b"\r\n\r\n")
             body = body.replace(bodies.ID_PLACEHOLDER.encode(), str(rng.randint(100000000, 999999999)).encode())
-            problem = round_trip(json.loads(body), m, body)
+            problem = round_trip(json.loads(body), body)
             if problem:
                 return result("json benchmark bodies", False, f"requests/json/{f.name}: {problem}")
         result("json benchmark bodies", True, f"the {len(files)} bodies in requests/json/, as gcannon sends them")
 
     def content_type():
-        status, ctype, _, _ = post(bodies.encode(bodies.document(rng, records=1)), 3)
+        status, ctype, _, _ = post(bodies.encode(bodies.document(rng, records=1)))
         result("json Content-Type", status == 200 and "application/json" in ctype.lower(),
                f"status {status}, Content-Type '{ctype}'")
 
     def root_array():
         doc = bodies.document(rng, records=2, style="array") + [
             7, -3, "7", None, True, False, 2.5, [], {}, [1, [2, [3, "4"]]], {"n": 5}]
-        problem = round_trip(doc, rng.randint(2, 97))
+        problem = round_trip(doc)
         result("json root array", not problem, problem or "an array at the root, every kind of value in it")
 
     def empty():
         for doc in ({}, []):
-            problem = round_trip(doc, rng.randint(2, 97))
+            problem = round_trip(doc)
             if problem:
                 return result("json empty documents", False, f"{json.dumps(doc)}: {problem}")
         result("json empty documents", True, "{} and [] answered with {} and []")
@@ -251,7 +251,7 @@ def main():
             "empty": {"object": {}, "array": [], "in_array": [{}, [], [[]], [{}]], "deep": {"a": {"b": {}}}},
             "mixed": [None, True, 0, "0", 0.5, [None], {"x": None}, [[], {}]],
         }
-        problem = round_trip(doc, rng.randint(2, 97))
+        problem = round_trip(doc)
         result("json any value anywhere", not problem,
                problem or "one key holding every type in turn, numbers in strings, null, booleans, {} and []")
 
@@ -264,7 +264,7 @@ def main():
                "nested": {"Name": {"name": 1}, "name": [{"NAME": 2}]}}
         for ascii in (False, True):
             text = json.dumps(doc, ensure_ascii=ascii, separators=(",", ":")).encode()
-            problem = round_trip(doc, rng.randint(2, 97), text)
+            problem = round_trip(doc, text)
             if problem:
                 how = "as \\u escapes" if ascii else "as UTF-8"
                 return result("json keys", False, f"{problem}, non-ASCII sent {how}")
@@ -272,15 +272,13 @@ def main():
                                   "escapes, $ref and a 1,000-character key")
 
     def integers():
-        # A product of 16 digits, just under 2^53: past 32 bits, past a 14-digit
+        # 16 digits at the top, just under 2^53: past 32 bits, past a 14-digit
         # %g, and still exact in a double.
-        m = rng.randint(2, 97)
-        bound = bodies.SAFE_INT // m
-        values = [0, 1, -1, 7, -42, 2**31, -(2**31) - 5, 2**32 + 1, bound // 1000, bound, -bound]
-        doc = {"values": values, "named": {f"i{i}": v for i, v in enumerate(values)}, "nested": [[bound], {"x": -bound}]}
-        problem = round_trip(doc, m)
+        doc = {"values": INTEGERS, "named": {f"i{i}": v for i, v in enumerate(INTEGERS)},
+               "nested": [[bodies.SAFE_INT], {"x": -bodies.SAFE_INT}]}
+        problem = round_trip(doc)
         result("json integers", not problem,
-               problem or f"0 to ±{bound:,}, whose product with m={m} is {bound * m:,}, and still integers")
+               problem or f"0 to ±{bodies.SAFE_INT:,} (2^53 - 1), back exactly and still integers")
 
     def floats():
         doc = {"values": FLOATS, "named": {f"f{i}": v for i, v in enumerate(FLOATS)},
@@ -288,16 +286,16 @@ def main():
         # Exponents written the ways JSON allows, none of them a whole number.
         text = (json.dumps(doc, separators=(",", ":"))[:-1] + ',"exponents":[2.5E-3,-1.5e-7,7.5e-1,1.255E+2]}').encode()
         want = dict(doc, exponents=[0.0025, -1.5e-07, 0.75, 125.5])
-        problem = round_trip(want, rng.randint(2, 97), text)
+        problem = round_trip(want, text)
         result("json fractions", not problem,
-               problem or "17-digit doubles, small and negative ones, exponents: the same doubles, not multiplied")
+               problem or "17-digit doubles, small and negative ones, exponents: back as the same doubles")
 
     def strings():
         doc = {"values": HARD_STRINGS, "named": {f"s{i}": s for i, s in enumerate(HARD_STRINGS)},
                "long": "x" * 60_000 + "é" * 20_000 + "🚀" * 20_000}
         for ascii in (False, True):
             text = json.dumps(doc, ensure_ascii=ascii, separators=(",", ":")).encode()
-            problem = round_trip(doc, rng.randint(2, 97), text)
+            problem = round_trip(doc, text)
             if problem:
                 how = "as \\u escapes" if ascii else "as UTF-8"
                 return result("json strings", False, f"{problem}, non-ASCII sent {how}")
@@ -309,8 +307,8 @@ def main():
         # them back as letters; a response copied from the request keeps them.
         text = b'{"\\u0043ity":"\\u0041rena","list":["\\u0041\\u0042\\u0043",{"\\u0041":"\\u0043opy"}],"n":3}'
         want = {"City": "Arena", "list": ["ABC", {"A": "Copy"}], "n": 3}
-        status, _, raw, _ = post(text, 4)
-        problem = answer(status, raw, want, 4, len(text))
+        status, _, raw, _ = post(text)
+        problem = answer(status, raw, want, len(text))
         if not problem and re.search(rb"\\u004[123]", raw):
             problem = "the escapes came back as they were sent: the response was copied, not serialized"
         result("json strings are decoded", not problem, problem or "\\u0041rena was read as Arena and written as such")
@@ -322,21 +320,21 @@ def main():
             if d % 2 == 0:
                 return {"depth": d, "f": 0.5, "next": level(d + 1)}
             return [d, 0.25, level(d + 1)]
-        problem = round_trip(level(0), rng.randint(2, 97))
+        problem = round_trip(level(0))
         result("json nesting", not problem,
-               problem or f"{bodies.MAX_DEPTH} levels of objects and arrays, an integer multiplied at every one")
+               problem or f"{bodies.MAX_DEPTH} levels of objects and arrays, an integer and a fraction at every one")
 
     def wide_and_long():
         doc = {"wide": {f"k{i:04d}": i for i in range(2000)},
                "long": [rng.randint(-1000, 1000) for _ in range(20000)]}
-        problem = round_trip(doc, rng.randint(2, 97))
+        problem = round_trip(doc)
         result("json wide and long", not problem, problem or "an object of 2,000 keys and an array of 20,000 integers")
 
     def formatting():
         doc = shuffled(bodies.document(rng, records=5), rng)
         text = json.dumps(doc, ensure_ascii=False, indent="\t", separators=(" ,", " : "))
         text = ("\r\n \t" + text.replace("\n", "\r\n") + " \t\r\n").encode()
-        problem = round_trip(doc, rng.randint(2, 97), text)
+        problem = round_trip(doc, text)
         result("json formatting", not problem, problem or "tabs, CRLF and spaces around every token")
 
     def keep_alive():
@@ -344,9 +342,9 @@ def main():
         try:
             for n in range(3):
                 doc = bodies.document(rng, size=rng.randint(2_000, 24_000))
-                body, m = bodies.encode(doc), rng.randint(2, 97)
-                status, _, raw, closes = post(body, m, conn)
-                problem = answer(status, raw, doc, m, len(body))
+                body = bodies.encode(doc)
+                status, _, raw, closes = post(body, conn)
+                problem = answer(status, raw, doc, len(body))
                 if not problem and closes and n < 2:
                     problem = "the server closed the connection after answering"
                 if problem:
@@ -356,14 +354,13 @@ def main():
         result("json keep-alive", True, "3 documents on one connection, each answered in full")
 
     def ceiling():
-        doc = bodies.document(rng, size=CEILING)
-        problem = round_trip(doc, rng.randint(2, 97))
+        problem = round_trip(bodies.document(rng, size=CEILING))
         result("json 1 MiB body", not problem, problem or f"{CEILING:,} bytes, every value compared")
 
     def malformed():
         text = bodies.encode(bodies.document(rng, records=4))
         for what, body in (("a body cut in half", text[: len(text) // 2]), ("a ] closing a {", b'{"a":[1,2}')):
-            status = post(body, 3)[0]
+            status = post(body)[0]
             if not 400 <= status < 500:
                 return result("json malformed body", False, f"{what} answered with {status}, expected 4xx")
         result("json malformed body", True, "a body cut in half and a mismatched bracket answered with 4xx")

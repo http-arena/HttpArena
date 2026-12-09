@@ -187,28 +187,13 @@ if (cluster.isPrimary) {
     // parser would try to parse it as JSON.
     const jsonBody = express.json();
 
-    // Every integer in a parsed JSON value times m, at any depth, in place.
-    // JavaScript has one number type; the profile never sends a whole number
-    // written with a fraction or an exponent, so Number.isInteger tells them
-    // apart, and integers and their products stay within 2^53.
-    const multiplyIntegers = (v, m) => {
-        if (typeof v === 'number') return Number.isInteger(v) ? v * m : v;
-        if (Array.isArray(v)) {
-            for (let i = 0; i < v.length; i++) v[i] = multiplyIntegers(v[i], m);
-        } else if (v !== null && typeof v === 'object') {
-            for (const k of Object.keys(v)) v[k] = multiplyIntegers(v[k], m);
-        }
-        return v;
-    };
-
     // POST /json (the json profile): express.json() parses a JSON document of
-    // any structure into plain objects and arrays, every integer in it is
-    // multiplied by m, and the same document goes back. The parser's limit is
-    // raised from its 100 KB default to the 1 MiB the profile asks an entry to
-    // take; a body that is not JSON is its 400.
+    // any structure into plain objects and arrays, and res.json() writes the
+    // same document back. The parser's limit is raised from its 100 KB default
+    // to the 1 MiB the profile asks an entry to take; a body that is not JSON
+    // is its 400.
     app.post('/json', express.json({ limit: '1mb' }), (req, res) => {
-        const m = parseInt(req.query.m, 10);
-        res.set(SERVER_HDR).json(multiplyIntegers(req.body, m));
+        res.set(SERVER_HDR).json(req.body);
     });
 
     app.get('/crud/items', async (req, res) => {

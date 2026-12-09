@@ -1777,11 +1777,11 @@ print(f'{count} {valid} {faithful}')
     fi
 fi
 
-# ───── JSON (POST /json?m=X over HTTP/1.1) ─────
+# ───── JSON (POST /json over HTTP/1.1) ─────
 #
 # The checks are in scripts/validate-json.py. It draws its own documents on
 # every run, each with a structure of its own, from the generator that writes
-# the benchmark's bodies (scripts/json_bodies.py), works out every answer from
+# the benchmark's bodies (scripts/json_bodies.py), compares every answer with
 # what it sent, and sends the benchmark's bodies as well.
 
 if has_test "json"; then

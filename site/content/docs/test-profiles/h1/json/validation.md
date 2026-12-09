@@ -6,7 +6,7 @@ description: "The correctness checks validate.sh runs against the dynamic JSON r
 
 The validation script (`scripts/validate.sh`) runs these checks for the `json` test profile, through `scripts/validate-json.py`. All must pass for a framework to be considered valid for this benchmark.
 
-The documents are drawn at random on every run, each with a structure of its own, from the generator that writes the benchmark's bodies: no answer can be prepared in advance, and no class can be written for them. The expected answer is always the document that was sent, with every integer multiplied by `m`. Every value is compared, with its type: `1.0` is not `1`, `true` is not `1`, `"1"` is not `1` and `{}` is not `[]`. A response must be strict JSON: no `NaN`, and no key twice in one object. The output prints the seed the documents came from; `VALIDATE_JSON_SEED=<seed>` sends the same ones again.
+The documents are drawn at random on every run, each with a structure of its own, from the generator that writes the benchmark's bodies: no answer can be prepared in advance, and no class can be written for them. The expected answer is always the document that was sent. Every value is compared, with its type: `1.0` is not `1`, `true` is not `1`, `"1"` is not `1` and `{}` is not `[]`. A response must be strict JSON: no `NaN`, and no key twice in one object. The output prints the seed the documents came from; `VALIDATE_JSON_SEED=<seed>` sends the same ones again.
 
 The checks go past the benchmark's bodies on purpose, so an entry that depends on them fails here rather than when they change. See [what a document may hold](../implementation/#what-a-document-may-hold).
 
@@ -14,11 +14,11 @@ The checks go past the benchmark's bodies on purpose, so an entry that depends o
 
 ### Round trip
 
-Ten documents with structures drawn on the spot, in all four wrappings, from a single record to a quarter MiB, with the keys of every object in a random order. Non-ASCII text is sent as UTF-8 in half of them and as `\u` escapes in the other half; `m` is from 2 to 97.
+Ten documents with structures drawn on the spot, in all four wrappings, from a single record to a quarter MiB, with the keys of every object in a random order. Non-ASCII text is sent as UTF-8 in half of them and as `\u` escapes in the other half.
 
 ### Benchmark bodies
 
-Every body in `requests/json/`, as gcannon sends it: a random 9-digit id in place of the placeholder, and the body's own `m`.
+Every body in `requests/json/`, as gcannon sends it: a random 9-digit id in place of the placeholder.
 
 ### Content-Type is application/json
 
@@ -42,11 +42,11 @@ An empty key, a space, keys that differ only in case (`Name`, `name`, `NAME`), `
 
 ### Integers
 
-0, ±1, past 2^31 and 2^32, and ±⌊(2^53 − 1) / m⌋, whose product with `m` is a 16-digit integer just under 2^53. They must come back multiplied, and still integers. An entry with 32-bit integers, or one that writes numbers with 14 significant digits, fails.
+0, ±1, past 2^31 and 2^32, and ±(2^53 − 1), an integer of 16 digits. They must come back exactly, and still integers. An entry with 32-bit integers, or one that writes numbers with 14 significant digits, fails.
 
 ### Fractions
 
-17-digit doubles such as `0.30000000000000004`, small, large and negative ones, and exponents written the ways JSON allows (`2.5E-3`, `-1.5e-7`, `1.255E+2`). They must come back as the same doubles, not multiplied.
+17-digit doubles such as `0.30000000000000004`, small, large and negative ones, and exponents written the ways JSON allows (`2.5E-3`, `-1.5e-7`, `1.255E+2`). They must come back as the same doubles.
 
 ### Strings
 
@@ -54,11 +54,11 @@ Quotes, backslashes, slashes, tabs, line breaks, control characters, `\u0000`, D
 
 ### Strings are decoded
 
-Keys and values written with escaped letters, such as `Arena` for `Arena`. A serializer writes them back as letters. A response that still has the escapes was copied from the request, not serialized, and fails.
+Keys and values written with escaped letters, such as `\u0041rena` for `Arena`. A serializer writes them back as letters. A response that still has the escapes was copied from the request, not serialized, and fails: this is the check that tells a round trip from an echo.
 
 ### Nesting
 
-32 levels of objects and arrays, alternating, with an integer to multiply and a fraction to keep at every level.
+32 levels of objects and arrays, alternating, with an integer and a fraction at every level.
 
 ### Wide and long
 
