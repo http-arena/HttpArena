@@ -5,19 +5,10 @@
     "h1": {
       "tool": "http11probe",
       "version": "d50d818",
-      "passed": 158,
+      "passed": 159,
       "total": 159,
       "warnings": 12,
-      "failed": [
-        {
-          "id": "SMUG-CHUNK-LF-TRAILER",
-          "test": "Bare LF in chunked trailer termination \u2014 server MAY accept bare LF per RFC 9112 \u00a72.2",
-          "expected": "400 or 2xx",
-          "got": "no response, timed out",
-          "rfc": "RFC 9112 \u00a77.1",
-          "level": "May"
-        }
-      ]
+      "failed": []
     }
   }
 }
