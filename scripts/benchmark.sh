@@ -793,7 +793,7 @@ save_result() {
   "memory": "$best_mem",
   "connections": $CONNS,
   "threads": $THREADS,
-  "duration": "${BEST_M[duration]:-$DURATION}",
+  "duration": "${BEST_M[duration]:-${PROFILE_DURATION[$profile]:-$DURATION}}",
   "pipeline": $PROF_PIPELINE,
   "bandwidth": "${BEST_M[bandwidth]:-0}",$([ -n "${BEST_M[input_bw]:-}" ] && printf '\n  "input_bw": "%s",' "${BEST_M[input_bw]}")
   "reconnects": ${BEST_M[reconnects]:-0},

@@ -1,3 +1,4 @@
+import json
 import os
 import pathlib
 import re
@@ -131,6 +132,33 @@ declare -A BEST_M
                 self.assertLess(len(log.encode()), 256)
                 self.assertIn("keeping the last 128", log)
                 self.assertIn("database unavailable", log)
+
+    def test_saved_duration_is_the_profiles_own_run_length(self):
+        # gcannon reports no duration of its own, so the saved row falls back on
+        # the run length: the profile's own where it has one (PROFILE_DURATION),
+        # else DURATION. json's 15 s runs were saved as "5s".
+        driver = (ROOT / "scripts" / "benchmark.sh").read_text()
+        save = re.search(r"^save_result\(\) \{\n.*?^\}(?=\n\n)", driver, re.MULTILINE | re.DOTALL)[0]
+        harness = r'''
+set -euo pipefail
+source "$1/scripts/lib/common.sh"
+source "$1/scripts/lib/profiles.sh"
+ROOT_DIR="$2"
+RESULTS_DIR="$2/results"
+FRAMEWORK=sample CONTAINER_NAME=single DISPLAY_NAME=sample LANGUAGE=Rust THREADS=64 PROF_PIPELINE=1
+DURATION=5s best_breakdown=""
+declare -A BEST_M=([status_2xx]=100)
+'''
+        for profile, want in (("baseline", "5s"), ("json", "15s")):
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory() as tmp:
+                result = subprocess.run(
+                    ["bash", "-c", harness + save + f"\nsave_result {profile} 4096 1000 1% 1MiB\n",
+                     "test", str(ROOT), tmp],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                row = json.loads((pathlib.Path(tmp) / "results" / profile / "4096" / "sample.json").read_text())
+                self.assertEqual(row["duration"], want)
 
 
 if __name__ == "__main__":

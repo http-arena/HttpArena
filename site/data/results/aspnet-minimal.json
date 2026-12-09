@@ -421,7 +421,7 @@
       "memory": "678MiB",
       "connections": 4096,
       "threads": 64,
-      "duration": "5s",
+      "duration": "15s",
       "pipeline": 1,
       "bandwidth": "2.04GB/s",
       "input_bw": "1.96GB/s",
