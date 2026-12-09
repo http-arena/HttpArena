@@ -25,6 +25,8 @@ https://bootgly.com
 | `/echo` | POST | Returns the request body verbatim (`application/octet-stream`) |
 | `/static/{file}` | GET, HEAD | Files from the mounted `/data/static`, read from disk per request by the Web platform's `Statics` handler (404 when missing) |
 | `/ws` | GET (upgrade) | WebSocket echo on :8080: each text or binary message comes back as it arrived |
+| `/spec` | GET, HEAD, POST, OPTIONS | Compliance route on :8080, :8443 and :8082: `spec ok` (plain text), the POST body verbatim, `Allow` on OPTIONS |
+| `/spec/headers` | GET, POST | Every request header as the server stored it, one `Name: Value` line per value |
 
 The project lives in `projects/HttpArena/`: `HttpArena.Project.php` boots the servers,
 `router/HttpArena.SAPI.php` holds the routes and `configs/database/` maps `DATABASE_URL` and

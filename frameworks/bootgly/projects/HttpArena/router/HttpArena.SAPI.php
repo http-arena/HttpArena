@@ -7,9 +7,11 @@ use const GET;
 use const HEAD;
 use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
+use const OPTIONS;
 use const POST;
 use function count;
 use function file_get_contents;
+use function implode;
 use function is_array;
 use function is_numeric;
 use function json_decode;
@@ -49,7 +51,12 @@ $Statics = new Statics(path: 'static');
 // ! The WebSocket endpoint `/ws` upgrades to, built before the workers fork: every message comes back
 //   as it arrived (text or binary). `anonymous`: the benchmark clients carry no identity
 $Echo = new Upgrade(anonymous: true);
-$Echo->on(Events::MessageReceived, static fn (Session $Session, Message $Message): string => $Message->payload);
+// ! Echo through send(): a returned '' would send nothing, and an empty message must come back too
+$Echo->on(Events::MessageReceived, static function (Session $Session, Message $Message): null {
+   $Session->send($Message->payload, $Message->binary);
+
+   return null;
+});
 
 return static function (Request $Request, Response $Response, Router $Router) use ($Dataset, $Integer, $Compression, $Statics, $Echo): Generator
 {
@@ -88,6 +95,33 @@ return static function (Request $Request, Response $Response, Router $Router) us
    yield $Router->route('/echo', function (Request $Request, Response $Response) {
       return $Response(headers: ['Content-Type' => 'application/octet-stream'], body: $Request->input);
    }, POST);
+
+   // # Compliance suites (h1 on :8080, h2 on :8443 and :8082): the same listeners, parser and router
+   yield $Router->route('/spec', function (Request $Request, Response $Response) {
+      // ? POST: the body comes back verbatim, Content-Length or chunked
+      if ($Request->method === 'POST') {
+         return $Response(headers: ['Content-Type' => 'application/octet-stream'], body: $Request->input);
+      }
+      // ? OPTIONS: the methods the route accepts
+      if ($Request->method === 'OPTIONS') {
+         return $Response(headers: ['Allow' => 'GET, HEAD, POST, OPTIONS'], body: '');
+      }
+
+      // : GET and HEAD (the server drops the body of a HEAD response)
+      return $Response->Plaintext->send('spec ok');
+   }, [GET, HEAD, POST, OPTIONS]);
+
+   // # Every request header as the server stored it, one `Name: Value` line per value
+   yield $Router->route('/spec/headers', function (Request $Request, Response $Response) {
+      $lines = [];
+      foreach ($Request->headers as $name => $values) {
+         foreach ((array) $values as $value) {
+            $lines[] = "{$name}: {$value}";
+         }
+      }
+
+      return $Response->Plaintext->send(implode("\n", $lines));
+   }, [GET, POST]);
 
    yield $Router->route('/json/:count<int>', function (Request $Request, Response $Response) use ($Dataset, $Integer) {
       $count = max(0, min(50, (int) $this->Params->count));
