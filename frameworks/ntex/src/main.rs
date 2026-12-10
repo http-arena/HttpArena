@@ -226,15 +226,21 @@ fn load_tls_config(
     key: impl std::io::Read,
     alpn: &[&[u8]],
 ) -> std::io::Result<rustls::ServerConfig> {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let mut provider = rustls::crypto::ring::default_provider();
+    provider
+        .cipher_suites
+        .sort_by_key(|s| s.suite() != rustls::CipherSuite::TLS13_AES_128_GCM_SHA256);
     let certs =
         rustls_pemfile::certs(&mut std::io::BufReader::new(cert)).collect::<Result<_, _>>()?;
     let private = rustls_pemfile::private_key(&mut std::io::BufReader::new(key))?
         .expect("no private key in server.key");
-    let mut tls = rustls::ServerConfig::builder()
+    let mut tls = rustls::ServerConfig::builder_with_provider(provider.into())
+        .with_safe_default_protocol_versions()
+        .map_err(std::io::Error::other)?
         .with_no_client_auth()
         .with_single_cert(certs, private)
         .expect("bad certificate/key pair");
+    tls.ignore_client_order = true;
     // Load clients never resume sessions, so skip issuing TLS 1.3 tickets.
     tls.send_tls13_tickets = 0;
     tls.alpn_protocols = alpn.iter().map(|p| p.to_vec()).collect();
@@ -380,7 +386,7 @@ mod tests {
     /// - Start a TLS server with `server_cfg()` and open a plain TCP connection.
     /// - Wait 6 s (past ntex's 5 s default deadline), then handshake with
     ///   rustls and send `GET /baseline11?a=1&b=2`.
-    /// - Confirm `200 OK` with body `3`.
+    /// - Confirm the server negotiates AES-128-GCM and returns `200 OK` with body `3`.
     #[ntex::test]
     async fn tls_handshake_after_six_idle_seconds() {
         let rcgen::CertifiedKey { cert, signing_key } =
@@ -417,6 +423,10 @@ mod tests {
         let mut buf = [0; 256];
         let n = stream.read(&mut buf).unwrap();
         let response = String::from_utf8_lossy(&buf[..n]);
+        assert_eq!(
+            stream.conn.negotiated_cipher_suite().unwrap().suite(),
+            rustls::CipherSuite::TLS13_AES_128_GCM_SHA256
+        );
         assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
         assert!(response.ends_with("\r\n\r\n3"), "{response}");
     }

@@ -35,15 +35,21 @@ impl ServiceFactory<(), server::ServerRequest> for BenchmarkServer {
 }
 
 fn load_tls_config(cert: &Path, key: &Path) -> io::Result<rustls::ServerConfig> {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let mut provider = rustls::crypto::ring::default_provider();
+    provider
+        .cipher_suites
+        .sort_by_key(|s| s.suite() != rustls::CipherSuite::TLS13_AES_128_GCM_SHA256);
     let certs = CertificateDer::pem_file_iter(cert)
         .and_then(|certs| certs.collect::<Result<Vec<_>, _>>())
         .map_err(io::Error::other)?;
     let key = PrivateKeyDer::from_pem_file(key).map_err(io::Error::other)?;
-    let mut tls = rustls::ServerConfig::builder()
+    let mut tls = rustls::ServerConfig::builder_with_provider(provider.into())
+        .with_safe_default_protocol_versions()
+        .map_err(io::Error::other)?
         .with_no_client_auth()
         .with_single_cert(certs, key)
         .map_err(io::Error::other)?;
+    tls.ignore_client_order = true;
     // gRPC requires HTTP/2, so `h2` is the only protocol offered.
     tls.alpn_protocols = vec![b"h2".to_vec()];
     Ok(tls)
