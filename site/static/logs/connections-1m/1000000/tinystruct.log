@@ -1,0 +1,18 @@
+
+  _/  '         _ _/  _     _ _/   
+  /  /  /) (/ _)  /  /  (/ (  /  [32m1.8.1[0m  
+           /                       
+
+
+  _/  '         _ _/  _     _ _/   
+  /  /  /) (/ _)  /  /  (/ (  /  [32m1.8.1[0m  
+           /                       
+
+[32m2026-12-09 17:14:09.621 [main] INFO   [system.util.ServerExecutorFactory.createServerExecutor(ServerExecutorFactory.java:124)] - Virtual threads enabled (server.virtual_threads=true)[0m
+[32m2026-12-09 17:14:09.625 [main] INFO   [system.NettyHttpServer.start(NettyHttpServer.java:199)] - Netty channel logging is disabled. Set logging.enabled=true to enable.[0m
+[32m2026-12-09 17:14:09.622 [main] INFO   [system.util.ServerExecutorFactory.createServerExecutor(ServerExecutorFactory.java:124)] - Virtual threads enabled (server.virtual_threads=true)[0m
+[32m2026-12-09 17:14:09.627 [main] INFO   [system.NettyHttpServer.start(NettyHttpServer.java:199)] - Netty channel logging is disabled. Set logging.enabled=true to enable.[0m
+[32m2026-12-09 17:14:09.690 [main] INFO   [system.NettyHttpServer.start(NettyHttpServer.java:254)] - Netty server (8080) startup in 62 ms[0m
+[32m2026-12-09 17:14:09.691 [main] INFO   [system.NettyHttpServer.start(NettyHttpServer.java:263)] - Server is running. Press Ctrl+C to stop.[0m
+[32m2026-12-09 17:14:09.872 [main] INFO   [system.NettyHttpServer.start(NettyHttpServer.java:254)] - Netty server (8081) startup in 246 ms[0m
+[32m2026-12-09 17:14:09.872 [main] INFO   [system.NettyHttpServer.start(NettyHttpServer.java:263)] - Server is running. Press Ctrl+C to stop.[0m
