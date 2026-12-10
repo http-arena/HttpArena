@@ -1828,6 +1828,13 @@
     "type": "engine",
     "engine": "iodine"
   },
+  "rack-kino": {
+    "dir": "rack-kino",
+    "description": "Kino is a high-performance Ractor HTTP server for Ruby",
+    "repo": "https://github.com/yaroslav/kino",
+    "type": "engine",
+    "engine": "kino"
+  },
   "rage": {
     "dir": "rage",
     "description": "Rage is a modern Ruby framework designed for non-blocking I/O and simpler infrastructure",
