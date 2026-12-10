@@ -2809,6 +2809,11 @@ def _lat_unit(us):
     return "us" if _median([u for u in us if u is not None]) < 1000 else "ms"
 
 
+def _unit_name(unit):
+    """A unit as a header prints it: the board writes microseconds as µs."""
+    return "\u00b5s" if unit == "us" else unit
+
+
 def _lat_cell(u, unit):
     """One latency in microseconds, printed in its column's unit; '-' for none."""
     if u is None:
@@ -2914,7 +2919,7 @@ def _fw_body(fw, m, lang, ranks, runs, round_name, lang_url="", achievements=(),
             for (p, c, r), avg, p99, mem in zip(runs, avgs, p99s, mems))
         out.append(_scroll("<table><thead><tr><th>Category</th><th>Profile</th><th>Conns</th>"
                            "<th>Req/sec</th><th>Avg (%s)</th><th>p99 (%s)</th><th>CPU</th>"
-                           "<th>Memory (%s)</th></tr>" % (avg_u, p99_u, mem_u)
+                           "<th>Memory (%s)</th></tr>" % (_unit_name(avg_u), _unit_name(p99_u), mem_u)
                            + "</thead><tbody>" + body + "</tbody></table>"))
 
     if lang and lang_scopes:
@@ -3453,7 +3458,7 @@ def _cmp_table(data, views, a, b):
     return ('<table class="cmp-table"><thead><tr><th>Profile</th><th>Conns</th>'
             '<th class="n">%s</th><th class="n">%s</th><th class="n">Delta</th>'
             '<th class="n">%s p99 (%s)</th><th class="n">%s p99 (%s)</th></tr></thead><tbody>'
-            % (e(a), e(b), e(a), unit, e(b), unit) + body + "</tbody></table>")
+            % (e(a), e(b), e(a), _unit_name(unit), e(b), _unit_name(unit)) + body + "</tbody></table>")
 
 
 def _cmp_composites(scores, a, b):
@@ -3590,7 +3595,7 @@ _CMP_JS = """<script>
     out.innerHTML = body
       ? '<table class="cmp-table"><thead><tr><th>Profile</th><th>Conns</th><th class="n">'
         +esc(x)+'</th><th class="n">'+esc(y)+'</th><th class="n">Delta</th>'
-        +'<th class="n">'+esc(x)+' p99 ('+unit+')</th><th class="n">'+esc(y)+' p99 ('+unit+')</th></tr></thead><tbody>'
+        +'<th class="n">'+esc(x)+' p99 ('+(unit==='us'?'\\u00b5s':unit)+')</th><th class="n">'+esc(y)+' p99 ('+(unit==='us'?'\\u00b5s':unit)+')</th></tr></thead><tbody>'
         +body+'</tbody></table>'
       : '<p>These two entries share no test profile.</p>';
     if(head){
@@ -4246,10 +4251,14 @@ def build_view_pages(profiles, results, meta, families, fw_lang, round_name, upd
         scope, name = _scope_of(p), _view_name(p)
         title = name + " benchmark"
         rows, paced = _profile_rows(p, results, meta)
-        p99_u, p99s = _lat_col([r.get("p99_latency") for _k, r, _v in rows])
+        # the unit from every result in the view, as colUnits() on the board takes
+        # it, so a filter never flips it and the first paint matches the script's
+        p99_u = _lat_unit([_lat.to_us(r.get("p99_latency"))
+                           for r in results.get("%s-%d" % (p["id"], p["conns"][0]), [])])
+        p99s = [_lat_cell(_lat.to_us(r.get("p99_latency")), p99_u) for _k, r, _v in rows]
         doc = '<a href="/docs/%s/">Implementation guidelines →</a>' % p["doc"] if p.get("doc") else ""
         table = _static_table(
-            ("Score" if paced else "Requests/s", "p99 (%s)" % p99_u),
+            ("Score" if paced else "Requests/s", "p99 (%s)" % _unit_name(p99_u)),
             [(rank, r["fw"], [("%.1f" % v if paced else "{:,}".format(round(v)), ""), (p99, "")])
              for (rank, r, v), p99 in zip(rows, p99s)], fw_lang,
             "%s, %d entries at %s connections, best first." % (e(round_name), len(rows), "{:,}".format(p["conns"][0])))
