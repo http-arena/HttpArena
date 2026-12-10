@@ -2809,28 +2809,25 @@ def _lat_unit(us):
     return "us" if _median([u for u in us if u is not None]) < 1000 else "ms"
 
 
-def _unit_name(unit):
-    """A unit as a header prints it: the board writes microseconds as µs."""
-    return "\u00b5s" if unit == "us" else unit
-
-
 def _lat_cell(u, unit):
-    """One latency in microseconds, printed in its column's unit; '-' for none."""
+    """One latency in microseconds, printed in its column's unit, which every
+    cell carries (the board writes microseconds as µs); '-' for none."""
     if u is None:
         return "-"
     v = u if unit == "us" else u / 1e3
-    return _fixed(v, 0 if v >= 1000 else 1 if unit == "us" or v >= 100 else 2 if v >= 1 else 3)
+    return (_fixed(v, 0 if v >= 1000 else 1 if unit == "us" or v >= 100 else 2 if v >= 1 else 3)
+            + (" \u00b5s" if unit == "us" else " " + unit))
 
 
 def _lat_col(values):
-    """Latencies as one column: (unit, cells)."""
+    """Latencies as one column: every cell in the same unit."""
     us = [_lat.to_us(v) for v in values]
     unit = _lat_unit(us)
-    return unit, [_lat_cell(u, unit) for u in us]
+    return [_lat_cell(u, unit) for u in us]
 
 
 def _mem_col(values):
-    """Memory as one column: (unit, cells), GiB when the typical value is a
+    """Memory as one column, every cell in GiB when the typical value is a
     gibibyte or more, MiB otherwise."""
     mib = [_lat.to_mib(v) for v in values]
     gib = _median([m for m in mib if m is not None]) >= 1024
@@ -2838,8 +2835,8 @@ def _mem_col(values):
     def cell(m):
         if m is None:
             return "-"
-        return _fixed(m / 1024, 1) if gib else _fixed(m, 0)
-    return ("GiB" if gib else "MiB"), [cell(m) for m in mib]
+        return _fixed(m / 1024, 1) + " GiB" if gib else _fixed(m, 0) + " MiB"
+    return [cell(m) for m in mib]
 
 
 def _fw_body(fw, m, lang, ranks, runs, round_name, lang_url="", achievements=(),
@@ -2905,22 +2902,22 @@ def _fw_body(fw, m, lang, ranks, runs, round_name, lang_url="", achievements=(),
         out.append('<h2 id="results">Every result</h2>')
         out.append("<p>%s, %d runs. Requests per second is the best of three; latency, CPU and "
                    "memory come from that run.</p>" % (e(round_name), len(runs)))
-        # one unit per column, named in the header: the raw strings mix us, ms
-        # and s, MiB and GiB from row to row, which makes the column unreadable
-        avg_u, avgs = _lat_col([r.get("avg_latency") for _p, _c, r in runs])
-        p99_u, p99s = _lat_col([r.get("p99_latency") for _p, _c, r in runs])
-        mem_u, mems = _mem_col([r.get("memory") for _p, _c, r in runs])
+        # one unit per column: the raw strings mix us, ms and s, MiB and GiB from
+        # row to row. Figures right-aligned, so the digits line up down a column.
+        avgs = _lat_col([r.get("avg_latency") for _p, _c, r in runs])
+        p99s = _lat_col([r.get("p99_latency") for _p, _c, r in runs])
+        mems = _mem_col([r.get("memory") for _p, _c, r in runs])
         body = "".join(
-            "<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td>"
-            "<td>%s</td></tr>"
+            '<tr><td>%s</td><td>%s</td><td class="n">%s</td><td class="n">%s</td><td class="n">%s</td>'
+            '<td class="n">%s</td><td class="n">%s</td><td class="n">%s</td></tr>'
             % (e(p["category"]), e(p["label"]), f"{c:,}",
                f"{round(r.get('rps') or 0):,}" if r.get("rps") else "-",
                e(avg), e(p99), e(r.get("cpu") or "-"), e(mem))
             for (p, c, r), avg, p99, mem in zip(runs, avgs, p99s, mems))
-        out.append(_scroll("<table><thead><tr><th>Category</th><th>Profile</th><th>Conns</th>"
-                           "<th>Req/sec</th><th>Avg (%s)</th><th>p99 (%s)</th><th>CPU</th>"
-                           "<th>Memory (%s)</th></tr>" % (_unit_name(avg_u), _unit_name(p99_u), mem_u)
-                           + "</thead><tbody>" + body + "</tbody></table>"))
+        out.append(_scroll('<table><thead><tr><th>Category</th><th>Profile</th><th class="n">Conns</th>'
+                           '<th class="n">Req/sec</th><th class="n">Avg</th><th class="n">p99</th>'
+                           '<th class="n">CPU</th><th class="n">Memory</th></tr>'
+                           "</thead><tbody>" + body + "</tbody></table>"))
 
     if lang and lang_scopes:
         out.append(_fw_compare(fw, lang, lang_scopes, lang_url, has_compare))
@@ -3457,8 +3454,8 @@ def _cmp_table(data, views, a, b):
                    for n, rows in enumerate(groups) if rows)
     return ('<table class="cmp-table"><thead><tr><th>Profile</th><th>Conns</th>'
             '<th class="n">%s</th><th class="n">%s</th><th class="n">Delta</th>'
-            '<th class="n">%s p99 (%s)</th><th class="n">%s p99 (%s)</th></tr></thead><tbody>'
-            % (e(a), e(b), e(a), _unit_name(unit), e(b), _unit_name(unit)) + body + "</tbody></table>")
+            '<th class="n">%s p99</th><th class="n">%s p99</th></tr></thead><tbody>'
+            % (e(a), e(b), e(a), e(b)) + body + "</tbody></table>")
 
 
 def _cmp_composites(scores, a, b):
@@ -3564,7 +3561,7 @@ _CMP_JS = """<script>
   function unitOf(us){ var xs=us.filter(function(u){return u!=null;}).sort(function(p,q){return p-q;});
     return (xs.length?xs[Math.floor(xs.length/2)]:0)<1000?'us':'ms'; }
   function lat(u,unit){ if(u==null) return '-'; var v=unit==='us'?u:u/1e3;
-    return fixed(v, v>=1000?0:(unit==='us'||v>=100)?1:v>=1?2:3); }
+    return fixed(v, v>=1000?0:(unit==='us'||v>=100)?1:v>=1?2:3)+(unit==='us'?' \\u00b5s':' '+unit); }
   function delta(x,y){ var d=y?(x-y)/y*100:0; d=Math.floor(Math.abs(d)+0.5)*(d<0?-1:1); return (d>0?'+':'')+d+'%'; }
   function composites(x,y){
     var sx=S[x], sy=S[y];
@@ -3595,7 +3592,7 @@ _CMP_JS = """<script>
     out.innerHTML = body
       ? '<table class="cmp-table"><thead><tr><th>Profile</th><th>Conns</th><th class="n">'
         +esc(x)+'</th><th class="n">'+esc(y)+'</th><th class="n">Delta</th>'
-        +'<th class="n">'+esc(x)+' p99 ('+(unit==='us'?'\\u00b5s':unit)+')</th><th class="n">'+esc(y)+' p99 ('+(unit==='us'?'\\u00b5s':unit)+')</th></tr></thead><tbody>'
+        +'<th class="n">'+esc(x)+' p99</th><th class="n">'+esc(y)+' p99</th></tr></thead><tbody>'
         +body+'</tbody></table>'
       : '<p>These two entries share no test profile.</p>';
     if(head){
@@ -4258,7 +4255,7 @@ def build_view_pages(profiles, results, meta, families, fw_lang, round_name, upd
         p99s = [_lat_cell(_lat.to_us(r.get("p99_latency")), p99_u) for _k, r, _v in rows]
         doc = '<a href="/docs/%s/">Implementation guidelines →</a>' % p["doc"] if p.get("doc") else ""
         table = _static_table(
-            ("Score" if paced else "Requests/s", "p99 (%s)" % _unit_name(p99_u)),
+            ("Score" if paced else "Requests/s", "p99"),
             [(rank, r["fw"], [("%.1f" % v if paced else "{:,}".format(round(v)), ""), (p99, "")])
              for (rank, r, v), p99 in zip(rows, p99s)], fw_lang,
             "%s, %d entries at %s connections, best first." % (e(round_name), len(rows), "{:,}".format(p["conns"][0])))
