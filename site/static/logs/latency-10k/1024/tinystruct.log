@@ -3,18 +3,3 @@
   /  /  /) (/ _)  /  /  (/ (  /  [32m1.8.1[0m  
            /                       
 
-
-  _/  '         _ _/  _     _ _/   
-  /  /  /) (/ _)  /  /  (/ (  /  [32m1.8.1[0m  
-           /                       
-
-[32m2026-12-09 17:03:39.172 [main] INFO   [system.util.ServerExecutorFactory.createServerExecutor(ServerExecutorFactory.java:124)] - Virtual threads enabled (server.virtual_threads=true)[0m
-[32m2026-12-09 17:03:39.172 [main] INFO   [system.util.ServerExecutorFactory.createServerExecutor(ServerExecutorFactory.java:124)] - Virtual threads enabled (server.virtual_threads=true)[0m
-[32m2026-12-09 17:03:39.176 [main] INFO   [system.NettyHttpServer.start(NettyHttpServer.java:199)] - Netty channel logging is disabled. Set logging.enabled=true to enable.[0m
-[32m2026-12-09 17:03:39.176 [main] INFO   [system.NettyHttpServer.start(NettyHttpServer.java:199)] - Netty channel logging is disabled. Set logging.enabled=true to enable.[0m
-[32m2026-12-09 17:03:39.240 [main] INFO   [system.NettyHttpServer.start(NettyHttpServer.java:254)] - Netty server (8080) startup in 62 ms[0m
-[32m2026-12-09 17:03:39.241 [main] INFO   [system.NettyHttpServer.start(NettyHttpServer.java:263)] - Server is running. Press Ctrl+C to stop.[0m
-[32m2026-12-09 17:03:39.416 [main] INFO   [system.NettyHttpServer.start(NettyHttpServer.java:254)] - Netty server (8081) startup in 237 ms[0m
-[32m2026-12-09 17:03:39.416 [main] INFO   [system.NettyHttpServer.start(NettyHttpServer.java:263)] - Server is running. Press Ctrl+C to stop.[0m
-[31m2026-12-09 17:04:36.795 [epollEventLoopGroup-3-81] SEVERE [handler.HttpStaticFileHandler.exceptionCaught(HttpStaticFileHandler.java:458)] - Exception caught![0m
-io.netty.channel.unix.Errors$NativeIoException: recvAddress(..) failed with error(-104): Connection reset by peer
