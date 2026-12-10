@@ -1,35 +1,36 @@
-#!/bin/sh
-set -eu
+#!/usr/bin/env bash
+set -euo pipefail
 
-JVM_OPTS="-XX:+UseZGC --enable-native-access=ALL-UNNAMED"
-CP="target/classes:lib/*"
-MAIN="org.tinystruct.system.Dispatcher"
+JAVA_OPTS=(
+  -server
+  -Xms4g
+  -Xmx6g
+  -XX:+UseZGC
+  -XX:+AlwaysPreTouch
+  --enable-native-access=ALL-UNNAMED
+  -Dio.netty.leakDetection.level=disabled
+  -Dio.netty.buffer.checkBounds=false
+  -Dio.netty.buffer.checkAccessible=false
+)
 
-PIDS=""
+APP_ARGS=(
+  start
+  --import org.tinystruct.system.NettyHttpServer
+  --import httparena.Benchmark
+  --server-port 8080
+  --server-virtual-threads true
+  --logging.enabled false
+)
 
-cleanup() {
-    for pid in $PIDS; do
-        kill -TERM "$pid" 2>/dev/null || true
-    done
-    wait 2>/dev/null || true
-}
-trap cleanup TERM INT
-
-java $JVM_OPTS -cp "$CP" "$MAIN" \
-    start --import org.tinystruct.system.NettyHttpServer --import httparena.Benchmark \
-    --server-port 8080 &
-HTTP_PID=$!
-PIDS="$HTTP_PID"
-
-if [ -f /certs/server.crt ] && [ -f /certs/server.key ]; then
-    java $JVM_OPTS -Dssl=true -cp "$CP" "$MAIN" \
-        start --import org.tinystruct.system.NettyHttpServer --import httparena.Benchmark \
-        --server-port 8081 &
-    HTTPS_PID=$!
-    PIDS="$PIDS $HTTPS_PID"
+if [[ -f /certs/server.crt && -f /certs/server.key ]]; then
+  APP_ARGS+=(
+    --ssl-port 8081
+    --ssl-cert /certs/server.crt
+    --ssl-key /certs/server.key
+  )
 fi
 
-wait "$HTTP_PID"
-STATUS=$?
-cleanup
-exit "$STATUS"
+exec java "${JAVA_OPTS[@]}" \
+  -cp "target/classes:lib/*" \
+  org.tinystruct.system.Dispatcher \
+  "${APP_ARGS[@]}"
