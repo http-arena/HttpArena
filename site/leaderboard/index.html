@@ -262,7 +262,8 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
   // One unit per column. A column's latencies arrive in whatever unit each run
   // recorded (121.0us next to 44.20ms next to 1.20s), memory as MiB or GiB, which
   // makes a column hard to read down. colUnits() picks one unit from the column's
-  // median over the whole view, and inUnit() prints a value in it: the same rules
+  // median over the whole view, and inUnit() prints a value in it, unit and all,
+  // so a right-aligned column lines its digits up: the same rules
   // as _lat_unit/_lat_cell/_mem_col in scripts/gen_leaderboard_data.py.
   function fixedHalfUp(v,d){ var p=Math.pow(10,d), n=Math.floor(v*p+0.5), f=String(n%p);
     while(f.length<d) f='0'+f; return Math.floor(n/p).toLocaleString('en-US')+(d?'.'+f:''); }
@@ -279,10 +280,10 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
     return u;
   }
   function inUnit(k, r, unit){
-    if(k==='mem'){ var m=mem(r.memory); return m>0 ? (unit==='GiB'?fixedHalfUp(m/1024,1):fixedHalfUp(m,0)) : '-'; }
+    if(k==='mem'){ var m=mem(r.memory); return m>0 ? (unit==='GiB'?fixedHalfUp(m/1024,1)+' GiB':fixedHalfUp(m,0)+' MiB') : '-'; }
     var u=lat(r[LAT_KEY[k]]); if(!isFinite(u)) return '-';
     var v=unit==='us'?u:u/1e3;
-    return fixedHalfUp(v, v>=1000?0:(unit==='us'||v>=100)?1:v>=1?2:3);
+    return fixedHalfUp(v, v>=1000?0:(unit==='us'||v>=100)?1:v>=1?2:3)+(unit==='us'?' \u00b5s':' '+unit);
   }
   function bw(s){ if(!s) return 0; var m=String(s).match(/([\d.]+)\s*([KMG]?B)\/s/i); if(!m) return 0; var v=parseFloat(m[1]),u=m[2].toUpperCase(); return u[0]==='G'?v*1e9:u[0]==='M'?v*1e6:u[0]==='K'?v*1e3:v; }
   function typeOf(fw){ return (D.meta[fw] && D.meta[fw].type) || 'emerging'; }
@@ -2289,7 +2290,6 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
   }
   // The units of the profile view on screen, set by profileModel() for every view that draws it.
   var UNITS={};
-  function unitLabel(c){ var u=UNITS[c.k]; return u ? c.label+' ('+(u==='us'?'\u00b5s':u)+')' : c.label; }
   function renderProfile(){
     var M=profileModel(), all=M.all, rows=M.rows, rankMap=M.rankMap, maxRps=M.maxRps;
     renderTypes();
@@ -2319,7 +2319,7 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
       var d=document.createElement('div'); d.className='th'+(col.num?' num':'')+(state.sortKey===col.k?' sorted':'');
       if(col.k==='rank'){ d.textContent='#'; thEl.appendChild(d); return; }
       var ar=state.sortKey===col.k?(state.sortDir<0?'▼':'▲'):'';
-      d.innerHTML=esc(unitLabel(col))+' <span class="ar">'+ar+'</span>';
+      d.innerHTML=esc(col.label)+' <span class="ar">'+ar+'</span>';
       if(col.tip) d.setAttribute('data-tip', col.tip);
       d.onclick=function(){ sortBy(col.k); }; thEl.appendChild(d);
     });
@@ -2452,11 +2452,11 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
     if(k==='l1mscore'){ var v=latScore(state.profile,r.fw); return v?v.toFixed(1):'-'; }
     if(k==='cpureq') return r.cpu_per_req_us!=null?(+r.cpu_per_req_us).toFixed(2)+' µs':'-';
     if(k==='cputot'){ var t=cpuTotPct(r,state.profile); return t==null?'-':t.toFixed(1)+'%'; }
-    if(k==='avg'){ var t=inUnit(k, r, UNITS[k]); return t==='-'?t:t+(UNITS[k]==='us'?'\u00b5s':UNITS[k]); }
-    if(k==='p99'){ var t=inUnit(k, r, UNITS[k]); return t==='-'?t:t+(UNITS[k]==='us'?'\u00b5s':UNITS[k]); }
-    if(k==='p50'){ var t=inUnit(k, r, UNITS[k]); return t==='-'?t:t+(UNITS[k]==='us'?'\u00b5s':UNITS[k]); }
+    if(k==='avg') return inUnit(k, r, UNITS[k]);
+    if(k==='p99') return inUnit(k, r, UNITS[k]);
+    if(k==='p50') return inUnit(k, r, UNITS[k]);
     if(k==='cpu') return r.cpu||'-';
-    if(k==='mem'){ var t=inUnit(k, r, UNITS[k]); return t==='-'?t:t+(UNITS[k]==='us'?'\u00b5s':UNITS[k]); }
+    if(k==='mem') return inUnit(k, r, UNITS[k]);
     return '';
   }
   // The columns that read as a level rather than a figure get a gauge.
