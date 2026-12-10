@@ -97,6 +97,10 @@ return static function (Request $Request, Response $Response, Router $Router) us
    }, POST);
 
    // # Compliance suites (h1 on :8080, h2 on :8443 and :8082): the same listeners, parser and router
+   yield $Router->route('/', function (Request $Request, Response $Response) {
+      return $Response->Plaintext->send('ok');
+   }, [GET, HEAD]);
+
    yield $Router->route('/spec', function (Request $Request, Response $Response) {
       // ? POST: the body comes back verbatim, Content-Length or chunked
       if ($Request->method === 'POST') {
