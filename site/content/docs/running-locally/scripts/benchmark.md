@@ -109,7 +109,7 @@ LOADGEN_DOCKER=true ./scripts/benchmark.sh aspnet-minimal
 
 | Variable | Default | Used for |
 |---|---|---|
-| `GCANNON` | `gcannon` | Native binary - baseline, pipelined, limited-conn, uneven-con, json-comp, async-db, async, fortunes, and the three WebSocket profiles. |
+| `GCANNON` | `gcannon` | Native binary - baseline, pipelined, limited-conn, uneven-con, json, json-comp, async-db, async, fortunes, and the three WebSocket profiles. |
 | `GCANNON_IMAGE` | `gcannon:latest` | Docker image when `LOADGEN_DOCKER=true`. |
 | `H2LOAD` | `h2load` | Native binary - baseline-h2, static-h2, baseline-h2c, json-h2c, unary-grpc, unary-grpc-tls, gateway-64, production-stack. |
 | `H2LOAD_IMAGE` | `h2load:latest` | Docker image (Ubuntu 24.04 + glibc build; do **not** use the alpine/musl image - it's 20–40% slower). |

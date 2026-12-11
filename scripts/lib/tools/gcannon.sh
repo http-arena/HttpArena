@@ -140,7 +140,7 @@ gcannon_build_args() {
                   -c "$conns" -t "$THREADS" -d "$duration" -p "$pipeline")
             ;;
         json)
-            # POST /json?m=N with every premade body in requests/json/
+            # POST /json with every premade body in requests/json/
             # (scripts/json_bodies.py writes them). gcannon moves a connection
             # to the next body each time it reconnects, so with -r (the
             # profile's 25) every connection walks all of them. Each run is
