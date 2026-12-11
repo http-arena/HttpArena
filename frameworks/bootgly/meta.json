@@ -25,6 +25,7 @@
     "json-comp",
     "json-tls",
     "async-db",
+    "fortunes",
     "8gbit",
     "baseline-h2",
     "static-h2",

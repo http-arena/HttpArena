@@ -18,6 +18,8 @@ use function json_decode;
 use function json_encode;
 use function max;
 use function min;
+use function strcmp;
+use function usort;
 use Generator;
 use Throwable;
 
@@ -178,6 +180,33 @@ return static function (Request $Request, Response $Response, Router $Router) us
             $Response->JSON->send(
                json_encode(['items' => $Items, 'count' => count($Items)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
             );
+         }
+         catch (Throwable $Throwable) {
+            $Response(code: 500, body: $Throwable->getMessage());
+         }
+      });
+   }, GET);
+
+   yield $Router->route('/fortunes', function (Request $Request, Response $Response) {
+      return $Response->defer(function (Response $Response): void {
+         try {
+            $Result = $Response->Database->fetch('SELECT id, message FROM fortune');
+
+            $Fortunes = [];
+            foreach ($Result->rows as $row) {
+               $Fortunes[] = [
+                  'id' => (int) $row['id'],
+                  'message' => (string) $row['message'],
+               ];
+            }
+            $Fortunes[] = [
+               'id' => 0,
+               'message' => 'Additional fortune added at request time.',
+            ];
+
+            usort($Fortunes, static fn (array $a, array $b): int => strcmp($a['message'], $b['message']));
+
+            $Response->View->send('fortunes', ['fortunes' => $Fortunes]);
          }
          catch (Throwable $Throwable) {
             $Response(code: 500, body: $Throwable->getMessage());
