@@ -51,11 +51,16 @@ $Statics = new Statics(path: 'static');
 // ! The WebSocket endpoint `/ws` upgrades to, built before the workers fork: every message comes back
 //   as it arrived (text or binary). `anonymous`: the benchmark clients carry no identity
 $Echo = new Upgrade(anonymous: true);
-// ! Echo through send(): a returned '' would send nothing, and an empty message must come back too
-$Echo->on(Events::MessageReceived, static function (Session $Session, Message $Message): null {
-   $Session->send($Message->payload, $Message->binary);
+// ! Return non-empty payloads so Packages::reading() gathers pipelined echoes into one write;
+//   only empty messages go through send() (a returned '' sends nothing in WS Encoder_)
+$Echo->on(Events::MessageReceived, static function (Session $Session, Message $Message): null|string {
+   if ($Message->payload === '') {
+      $Session->send('', $Message->binary);
 
-   return null;
+      return null;
+   }
+
+   return $Message->payload;
 });
 
 return static function (Request $Request, Response $Response, Router $Router) use ($Dataset, $Integer, $Compression, $Statics, $Echo): Generator
