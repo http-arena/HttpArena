@@ -4,3 +4,5 @@ okena: listening on 0.0.0.0:8081 (http, 4 routes)
 okena: listening on :8082 (http, 4 routes)
 okena: listening on :8443 (http, 6 routes)
 okena: started with 64 workers
+okena: worker 2: seccomp refused system call 46, exiting
+okena: worker 2 (pid 9) exited with status 1, restarting

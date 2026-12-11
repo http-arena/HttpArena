@@ -1,6 +1,256 @@
-okena: listener on line 65 not opened: /certs-tls/server.crt is not there (missing=skip)
-okena: listening on 0.0.0.0:8080 (http, 7 routes)
+okena: listener on line 67 not opened: /certs-tls/server.crt is not there (missing=skip)
+okena: listening on 0.0.0.0:8080 (http, 9 routes)
 okena: listening on 0.0.0.0:8081 (http, 4 routes)
 okena: listening on :8082 (http, 4 routes)
 okena: listening on :8443 (http, 6 routes)
 okena: started with 64 workers
+okena: worker 0: seccomp refused system call 46, exiting
+okena: worker 1: seccomp refused system call 46, exiting
+okena: worker 3: seccomp refused system call 46, exiting
+okena: worker 4: seccomp refused system call 46, exiting
+okena: worker 5: seccomp refused system call 46, exiting
+okena: worker 8: seccomp refused system call 46, exiting
+okena: worker 6: seccomp refused system call 46, exiting
+okena: worker 2: seccomp refused system call 46, exiting
+okena: worker 9: seccomp refused system call 46, exiting
+okena: worker 12: seccomp refused system call 46, exiting
+okena: worker 10: seccomp refused system call 46, exiting
+okena: worker 7: seccomp refused system call 46, exiting
+okena: worker 11: seccomp refused system call 46, exiting
+okena: worker 13: seccomp refused system call 46, exiting
+okena: worker 16: seccomp refused system call 46, exiting
+okena: worker 14: seccomp refused system call 46, exiting
+okena: worker 18: seccomp refused system call 46, exiting
+okena: worker 17: seccomp refused system call 46, exiting
+okena: worker 15: seccomp refused system call 46, exiting
+okena: worker 20: seccomp refused system call 46, exiting
+okena: worker 21: seccomp refused system call 46, exiting
+okena: worker 22: seccomp refused system call 46, exiting
+okena: worker 24: seccomp refused system call 46, exiting
+okena: worker 25: seccomp refused system call 46, exiting
+okena: worker 23: seccomp refused system call 46, exiting
+okena: worker 19: seccomp refused system call 46, exiting
+okena: worker 26: seccomp refused system call 46, exiting
+okena: worker 28: seccomp refused system call 46, exiting
+okena: worker 29: seccomp refused system call 46, exiting
+okena: worker 31: seccomp refused system call 46, exiting
+okena: worker 0 (pid 7) exited with status 1, restarting
+okena: worker 1 (pid 8) exited with status 1, restarting
+okena: worker 3 (pid 10) exited with status 1, restarting
+okena: worker 2 (pid 9) exited with status 1, restarting
+okena: worker 4 (pid 11) exited with status 1, restarting
+okena: worker 5 (pid 12) exited with status 1, restarting
+okena: worker 6 (pid 13) exited with status 1, restarting
+okena: worker 7 (pid 14) exited with status 1, restarting
+okena: worker 8 (pid 15) exited with status 1, restarting
+okena: worker 9 (pid 16) exited with status 1, restarting
+okena: worker 10 (pid 17) exited with status 1, restarting
+okena: worker 11 (pid 18) exited with status 1, restarting
+okena: worker 12 (pid 19) exited with status 1, restarting
+okena: worker 13 (pid 20) exited with status 1, restarting
+okena: worker 14 (pid 21) exited with status 1, restarting
+okena: worker 15 (pid 22) exited with status 1, restarting
+okena: worker 16 (pid 23) exited with status 1, restarting
+okena: worker 17 (pid 24) exited with status 1, restarting
+okena: worker 18 (pid 25) exited with status 1, restarting
+okena: worker 19 (pid 26) exited with status 1, restarting
+okena: worker 20 (pid 27) exited with status 1, restarting
+okena: worker 21 (pid 28) exited with status 1, restarting
+okena: worker 22 (pid 29) exited with status 1, restarting
+okena: worker 23 (pid 30) exited with status 1, restarting
+okena: worker 24 (pid 31) exited with status 1, restarting
+okena: worker 25 (pid 32) exited with status 1, restarting
+okena: worker 26 (pid 33) exited with status 1, restarting
+okena: worker 28 (pid 35) exited with status 1, restarting
+okena: worker 29 (pid 36) exited with status 1, restarting
+okena: worker 31 (pid 38) exited with status 1, restarting
+okena: worker 27: seccomp refused system call 46, exiting
+okena: worker 30: seccomp refused system call 46, exiting
+okena: worker 33: seccomp refused system call 46, exiting
+okena: worker 35: seccomp refused system call 46, exiting
+okena: worker 34: seccomp refused system call 46, exiting
+okena: worker 37: seccomp refused system call 46, exiting
+okena: worker 39: seccomp refused system call 46, exiting
+okena: worker 36: seccomp refused system call 46, exiting
+okena: worker 40: seccomp refused system call 46, exiting
+okena: worker 38: seccomp refused system call 46, exiting
+okena: worker 32: seccomp refused system call 46, exiting
+okena: worker 42: seccomp refused system call 46, exiting
+okena: worker 43: seccomp refused system call 46, exiting
+okena: worker 41: seccomp refused system call 46, exiting
+okena: worker 63: seccomp refused system call 46, exiting
+okena: worker 47: seccomp refused system call 46, exiting
+okena: worker 44: seccomp refused system call 46, exiting
+okena: worker 60: seccomp refused system call 46, exiting
+okena: worker 45: seccomp refused system call 46, exiting
+okena: worker 46: seccomp refused system call 46, exiting
+okena: worker 61: seccomp refused system call 46, exiting
+okena: worker 48: seccomp refused system call 46, exiting
+okena: worker 1: seccomp refused system call 46, exiting
+okena: worker 49: seccomp refused system call 46, exiting
+okena: worker 50: seccomp refused system call 46, exiting
+okena: worker 52: seccomp refused system call 46, exiting
+okena: worker 54: seccomp refused system call 46, exiting
+okena: worker 58: seccomp refused system call 46, exiting
+okena: worker 27 (pid 34) exited with status 1, restarting
+okena: worker 30 (pid 37) exited with status 1, restarting
+okena: worker 35 (pid 42) exited with status 1, restarting
+okena: worker 33 (pid 40) exited with status 1, restarting
+okena: worker 34 (pid 41) exited with status 1, restarting
+okena: worker 39 (pid 46) exited with status 1, restarting
+okena: worker 37 (pid 44) exited with status 1, restarting
+okena: worker 32 (pid 39) exited with status 1, restarting
+okena: worker 42 (pid 49) exited with status 1, restarting
+okena: worker 40 (pid 47) exited with status 1, restarting
+okena: worker 36 (pid 43) exited with status 1, restarting
+okena: worker 38 (pid 45) exited with status 1, restarting
+okena: worker 43 (pid 50) exited with status 1, restarting
+okena: worker 41 (pid 48) exited with status 1, restarting
+okena: worker 46 (pid 53) exited with status 1, restarting
+okena: worker 50 (pid 57) exited with status 1, restarting
+okena: worker 49 (pid 56) exited with status 1, restarting
+okena: worker 54 (pid 61) exited with status 1, restarting
+okena: worker 48 (pid 55) exited with status 1, restarting
+okena: worker 44 (pid 51) exited with status 1, restarting
+okena: worker 45 (pid 52) exited with status 1, restarting
+okena: worker 47 (pid 54) exited with status 1, restarting
+okena: worker 52 (pid 59) exited with status 1, restarting
+okena: worker 58 (pid 65) exited with status 1, restarting
+okena: worker 60 (pid 67) exited with status 1, restarting
+okena: worker 61 (pid 68) exited with status 1, restarting
+okena: worker 63 (pid 70) exited with status 1, restarting
+okena: worker 1 (pid 72) exited with status 1, restarting
+okena: worker 57: seccomp refused system call 46, exiting
+okena: worker 56: seccomp refused system call 46, exiting
+okena: worker 59: seccomp refused system call 46, exiting
+okena: worker 53: seccomp refused system call 46, exiting
+okena: worker 62: seccomp refused system call 46, exiting
+okena: worker 51: seccomp refused system call 46, exiting
+okena: worker 55: seccomp refused system call 46, exiting
+okena: worker 0: seccomp refused system call 46, exiting
+okena: worker 3: seccomp refused system call 46, exiting
+okena: worker 33: seccomp refused system call 46, exiting
+okena: worker 2: seccomp refused system call 46, exiting
+okena: worker 4: seccomp refused system call 46, exiting
+okena: worker 57 (pid 64) exited with status 1, restarting
+okena: worker 56 (pid 63) exited with status 1, restarting
+okena: worker 53 (pid 60) exited with status 1, restarting
+okena: worker 30: seccomp refused system call 46, exiting
+okena: worker 55 (pid 62) exited with status 1, restarting
+okena: worker 59 (pid 66) exited with status 1, restarting
+okena: worker 62 (pid 69) exited with status 1, restarting
+okena: worker 35: seccomp refused system call 46, exiting
+okena: worker 51 (pid 58) exited with status 1, restarting
+okena: worker 0 (pid 71) exited with status 1, restarting
+okena: worker 7: seccomp refused system call 46, exiting
+okena: worker 6: seccomp refused system call 46, exiting
+okena: worker 14: seccomp refused system call 46, exiting
+okena: worker 39: seccomp refused system call 46, exiting
+okena: worker 34: seccomp refused system call 46, exiting
+okena: worker 12: seccomp refused system call 46, exiting
+okena: worker 8: seccomp refused system call 46, exiting
+okena: worker 18: seccomp refused system call 46, exiting
+okena: worker 9: seccomp refused system call 46, exiting
+okena: worker 27: seccomp refused system call 46, exiting
+okena: worker 5: seccomp refused system call 46, exiting
+okena: worker 15: seccomp refused system call 46, exiting
+okena: worker 37: seccomp refused system call 46, exiting
+okena: worker 19: seccomp refused system call 46, exiting
+okena: worker 3 (pid 73) exited with status 1, restarting
+okena: worker 40: seccomp refused system call 46, exiting
+okena: worker 11: seccomp refused system call 46, exiting
+okena: worker 16: seccomp refused system call 46, exiting
+okena: worker 4 (pid 75) exited with status 1, restarting
+okena: worker 2 (pid 74) exited with status 1, restarting
+okena: worker 32: seccomp refused system call 46, exiting
+okena: worker 33 (pid 104) exited with status 1, restarting
+okena: worker 10: seccomp refused system call 46, exiting
+okena: worker 17: seccomp refused system call 46, exiting
+okena: worker 13: seccomp refused system call 46, exiting
+okena: worker 30 (pid 102) exited with status 1, restarting
+okena: worker 42: seccomp refused system call 46, exiting
+okena: worker 20: seccomp refused system call 46, exiting
+okena: worker 28: seccomp refused system call 46, exiting
+okena: worker 22: seccomp refused system call 46, exiting
+okena: worker 26: seccomp refused system call 46, exiting
+okena: worker 25: seccomp refused system call 46, exiting
+okena: worker 31: seccomp refused system call 46, exiting
+okena: worker 43: seccomp refused system call 46, exiting
+okena: worker 35 (pid 103) exited with status 1, restarting
+okena: worker 23: seccomp refused system call 46, exiting
+okena: worker 34 (pid 105) exited with status 1, restarting
+okena: worker 14 (pid 85) exited with status 1, restarting
+okena: worker 6 (pid 77) exited with status 1, restarting
+okena: worker 7 (pid 78) exited with status 1, restarting
+okena: worker 39 (pid 106) exited with status 1, restarting
+okena: worker 18 (pid 89) exited with status 1, restarting
+okena: worker 12 (pid 83) exited with status 1, restarting
+okena: worker 5 (pid 76) exited with status 1, restarting
+okena: worker 8 (pid 79) exited with status 1, restarting
+okena: worker 9 (pid 80) exited with status 1, restarting
+okena: worker 15 (pid 86) exited with status 1, restarting
+okena: worker 17 (pid 88) exited with status 1, restarting
+okena: worker 19 (pid 90) exited with status 1, restarting
+okena: worker 13 (pid 84) exited with status 1, restarting
+okena: worker 16 (pid 87) exited with status 1, restarting
+okena: worker 22 (pid 93) exited with status 1, restarting
+okena: worker 28 (pid 98) exited with status 1, restarting
+okena: worker 26 (pid 97) exited with status 1, restarting
+okena: worker 11 (pid 82) exited with status 1, restarting
+okena: worker 25 (pid 96) exited with status 1, restarting
+okena: worker 31 (pid 100) exited with status 1, restarting
+okena: worker 10 (pid 81) exited with status 1, restarting
+okena: worker 20 (pid 91) exited with status 1, restarting
+okena: worker 27 (pid 101) exited with status 1, restarting
+okena: worker 37 (pid 107) exited with status 1, restarting
+okena: worker 32 (pid 108) exited with status 1, restarting
+okena: worker 42 (pid 109) exited with status 1, restarting
+okena: worker 23 (pid 94) exited with status 1, restarting
+okena: worker 40 (pid 110) exited with status 1, restarting
+okena: worker 43 (pid 113) exited with status 1, restarting
+okena: worker 56: seccomp refused system call 46, exiting
+okena: worker 57: seccomp refused system call 46, exiting
+okena: worker 55: seccomp refused system call 46, exiting
+okena: worker 53: seccomp refused system call 46, exiting
+okena: worker 59: seccomp refused system call 46, exiting
+okena: worker 51: seccomp refused system call 46, exiting
+okena: worker 62: seccomp refused system call 46, exiting
+okena: worker 0: seccomp refused system call 46, exiting
+okena: worker 3: seccomp refused system call 46, exiting
+okena: worker 33: seccomp refused system call 46, exiting
+okena: worker 56 (pid 130) exited with status 1, restarting
+okena: worker 57 (pid 129) exited with status 1, restarting
+okena: worker 48: seccomp refused system call 46, exiting
+okena: worker 21: seccomp refused system call 46, exiting
+okena: worker 45: seccomp refused system call 46, exiting
+okena: worker 53 (pid 131) exited with status 1, restarting
+okena: worker 55 (pid 132) exited with status 1, restarting
+okena: worker 52: seccomp refused system call 46, exiting
+okena: worker 47: seccomp refused system call 46, exiting
+okena: worker 59 (pid 133) exited with status 1, restarting
+okena: worker 44: seccomp refused system call 46, exiting
+okena: worker 62 (pid 134) exited with status 1, restarting
+okena: worker 51 (pid 135) exited with status 1, restarting
+okena: worker 35: seccomp refused system call 46, exiting
+okena: worker 0 (pid 136) exited with status 1, restarting
+okena: worker 6: seccomp refused system call 46, exiting
+okena: worker 3 (pid 137) exited with status 1, restarting
+okena: worker 33 (pid 140) exited with status 1, restarting
+okena: worker 21 (pid 92) exited with status 1, restarting
+okena: worker 48 (pid 119) exited with status 1, restarting
+okena: worker 45 (pid 121) exited with status 1, restarting
+okena: worker 47 (pid 122) exited with status 1, restarting
+okena: worker 44 (pid 120) exited with status 1, restarting
+okena: worker 12: seccomp refused system call 46, exiting
+okena: worker 52 (pid 123) exited with status 1, restarting
+okena: worker 35 (pid 142) exited with status 1, restarting
+okena: worker 9: seccomp refused system call 46, exiting
+okena: worker 15: seccomp refused system call 46, exiting
+okena: worker 13: seccomp refused system call 46, exiting
+okena: worker 19: seccomp refused system call 46, exiting
+okena: worker 6 (pid 145) exited with status 1, restarting
+okena: worker 12 (pid 149) exited with status 1, restarting
+okena: worker 15 (pid 153) exited with status 1, restarting
+okena: worker 13 (pid 156) exited with status 1, restarting
+okena: worker 9 (pid 152) exited with status 1, restarting
+okena: worker 19 (pid 155) exited with status 1, restarting
