@@ -491,6 +491,21 @@
       "response": true
     }
   },
+  "corten": {
+    "dir": "corten",
+    "description": "Corten is a server-rendered web framework running on Corten's own HTTP/1.1 connection. Uses typed routes for paths and query parameters, Json for JSON, and Corten's own per-request compression, with every App default (security headers, host and origin checks, deadlines) left on. Built with fat LTO, one codegen unit and Corten's opt-in profile-guided optimization. Training uses HttpArena's own request values (baseline POST body 20; 10 ms delays; JSON counts and multipliers; gzip, br; and 10 KiB TLS echoes), with varied baseline query values and generated data and echo bytes. Runs with jemalloc as in the starter image.",
+    "repo": "https://github.com/corten-run/corten",
+    "type": "experimental",
+    "engine": "corten",
+    "mode": "standard",
+    "website": "https://corten.run",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
   "cpeak": {
     "dir": "cpeak",
     "description": "Cpeak for Rust is an HTTP framework on hyper with one single-threaded Tokio event loop per core. Routing, path and query parameters through the Cpeak API, JSON through res.json() (sonic-rs), Cpeak's built-in compression (gzip or brotli, per request; gzip set to level 1), cpeak::sleep() for the waits and Cpeak's https option (rustls) for TLS.",
