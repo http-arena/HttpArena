@@ -329,6 +329,26 @@
       "status_4xx": 0,
       "status_5xx": 0
     },
+    "fortunes-1024": {
+      "framework": "bootgly",
+      "language": "PHP",
+      "rps": 27518,
+      "avg_latency": "37.23ms",
+      "p99_latency": "66.50ms",
+      "max_latency": "",
+      "cpu": "3183.6%",
+      "memory": "552MiB",
+      "connections": 1024,
+      "threads": 32,
+      "duration": "5s",
+      "pipeline": 1,
+      "bandwidth": "658.14MB/s",
+      "reconnects": 0,
+      "status_2xx": 137590,
+      "status_3xx": 0,
+      "status_4xx": 0,
+      "status_5xx": 0
+    },
     "json-comp-16384": {
       "framework": "bootgly",
       "language": "PHP",
