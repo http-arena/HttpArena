@@ -1251,7 +1251,7 @@ wait_h2() {
 # The fixed-rate profiles drive GET /baseline11, so they need the same
 # handler to be correct and gets its coverage from this section rather than
 # one of its own -- there is nothing about it a request-shaped check can see.
-if has_test "baseline" || has_test "limited-conn" || has_test "latency-1m" || has_test "latency-10k" || has_test "connections-5m" || has_test "connections-1m-tls" || has_test "connections-1m"; then
+if has_test "baseline" || has_test "limited-conn" || has_test "uneven-con" || has_test "latency-1m" || has_test "latency-10k" || has_test "connections-5m" || has_test "connections-1m-tls" || has_test "connections-1m"; then
     BASELINE_DOCS="$DOCS_BASE/h1/baseline/validation"
     echo "[test] baseline endpoints"
     check "GET /baseline11?a=13&b=42" "55" "$BASELINE_DOCS" \
@@ -1872,6 +1872,7 @@ if has_test "8gbit"; then
     # An empty body is still a body: the response must be a 200 with nothing in
     # it, not a 411 or a hang.
     _code=$(curl -sk --http1.1 --max-time 30 -o /dev/null -w '%{http_code}' -X POST --data-binary "" \
+            -H "Content-Type: application/octet-stream" \
             "https://localhost:$H1TLS_PORT/echo" 2>/dev/null || echo 000)
     if [ "$_code" = "200" ]; then
         echo "  PASS [POST /echo empty body] (200)"

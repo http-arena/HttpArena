@@ -259,6 +259,32 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
   function lat(s){ if(!s) return Infinity; var m=String(s).match(/([\d.]+)\s*(us|ms|s)/); if(!m) return Infinity; var v=parseFloat(m[1]); return m[2]==='us'?v:m[2]==='ms'?v*1e3:v*1e6; }
   function cpu(s){ var v=parseFloat(s); return isNaN(v)?0:v; }
   function mem(s){ if(!s) return 0; var m=String(s).match(/([\d.]+)\s*([KMG]i?B)/i); if(!m) return 0; var v=parseFloat(m[1]),u=m[2].toUpperCase(); return u[0]==='G'?v*1024:u[0]==='M'?v:u[0]==='K'?v/1024:v; }
+  // One unit per column. A column's latencies arrive in whatever unit each run
+  // recorded (121.0us next to 44.20ms next to 1.20s), memory as MiB or GiB, which
+  // makes a column hard to read down. colUnits() picks one unit from the column's
+  // median over the whole view, and inUnit() prints a value in it, unit and all,
+  // so a right-aligned column lines its digits up: the same rules
+  // as _lat_unit/_lat_cell/_mem_col in scripts/gen_leaderboard_data.py.
+  function fixedHalfUp(v,d){ var p=Math.pow(10,d), n=Math.floor(v*p+0.5), f=String(n%p);
+    while(f.length<d) f='0'+f; return Math.floor(n/p).toLocaleString('en-US')+(d?'.'+f:''); }
+  function median(xs){ xs=xs.slice().sort(function(a,b){return a-b;}); return xs.length?xs[Math.floor(xs.length/2)]:0; }
+  var LAT_KEY={avg:'avg_latency', p99:'p99_latency', p50:'p50_latency', p999:'p99_9_latency'};
+  function colUnits(rows){
+    var u={};
+    Object.keys(LAT_KEY).forEach(function(k){
+      var xs=[]; rows.forEach(function(r){ var v=lat(r[LAT_KEY[k]]); if(isFinite(v)) xs.push(v); });
+      u[k]=median(xs)<1000?'us':'ms';
+    });
+    var ms=[]; rows.forEach(function(r){ var v=mem(r.memory); if(v>0) ms.push(v); });
+    u.mem=median(ms)>=1024?'GiB':'MiB';
+    return u;
+  }
+  function inUnit(k, r, unit){
+    if(k==='mem'){ var m=mem(r.memory); return m>0 ? (unit==='GiB'?fixedHalfUp(m/1024,1)+' GiB':fixedHalfUp(m,0)+' MiB') : '-'; }
+    var u=lat(r[LAT_KEY[k]]); if(!isFinite(u)) return '-';
+    var v=unit==='us'?u:u/1e3;
+    return fixedHalfUp(v, v>=1000?0:(unit==='us'||v>=100)?1:v>=1?2:3)+(unit==='us'?' \u00b5s':' '+unit);
+  }
   function bw(s){ if(!s) return 0; var m=String(s).match(/([\d.]+)\s*([KMG]?B)\/s/i); if(!m) return 0; var v=parseFloat(m[1]),u=m[2].toUpperCase(); return u[0]==='G'?v*1e9:u[0]==='M'?v*1e6:u[0]==='K'?v*1e3:v; }
   function typeOf(fw){ return (D.meta[fw] && D.meta[fw].type) || 'emerging'; }
   function modeOf(fw){ return (D.meta[fw] && D.meta[fw].mode) || 'standard'; }
@@ -520,7 +546,9 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
   // number; this is the rest of it, so a cell can be interrogated rather than
   // only read.
   var DT_ROWS=[
-    ['rps','Requests/sec',1],['cpu','CPU'],['cpu_per_req_us','CPU / req','us'],
+    ['rps','Requests/sec',1],['even_rps','Even req/s',1],['skew_ratio','Skewed / even'],
+    ['even_cpu','Even CPU'],['even_cpu_per_req_us','Even CPU / req','us'],
+    ['cpu','CPU'],['cpu_per_req_us','CPU / req','us'],
     ['memory','Memory'],['avg_latency','Avg latency'],['p99_latency','p99'],
     ['p99_9_latency','p99.9'],['rate_ratio','Rate held'],['target_rate','Target rate',1],
     ['bandwidth','Bandwidth'],['input_bw','Ingress BW'],
@@ -2237,15 +2265,15 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
     if(k==='bwreq'){ var b=bw(r.bandwidth), q=r.rps||0; return '<div class="c num sub">'+(b>0&&q>0?fmtBytes(b/q):'-')+'</div>'; }
     if(k==='inbw') return '<div class="c num sub">'+esc(r.input_bw||'-')+'</div>';
     if(k==='l1mscore'){ var v=latScore(state.profile,r.fw); return '<div class="c num"><b>'+(v?v.toFixed(1):'-')+'</b></div>'; }
-    if(k==='p999') return '<div class="c num sub">'+esc(r.p99_9_latency||'-')+'</div>';
+    if(k==='p999') return '<div class="c num sub">'+esc(inUnit(k, r, UNITS[k]))+'</div>';
     if(k==='cpureq') return '<div class="c num sub">'+(r.cpu_per_req_us!=null?esc((+r.cpu_per_req_us).toFixed(2))+' \u00b5s':'-')+'</div>';
     if(k==='cputot'){ var t=cpuTotPct(r,state.profile); return '<div class="c num sub">'+(t==null?'-':esc(t.toFixed(1))+'%')+'</div>'; }
     if(k==='held') return '<div class="c num sub">'+(heldOf(r)>0?fmt(heldOf(r)):'-')+'</div>';
-    if(k==='avg') return '<div class="c num sub">'+esc(r.avg_latency||'-')+'</div>';
-    if(k==='p99') return '<div class="c num sub">'+esc(r.p99_latency||'-')+'</div>';
-    if(k==='p50') return '<div class="c num sub">'+esc(r.p50_latency||'-')+'</div>';
+    if(k==='avg') return '<div class="c num sub">'+esc(inUnit(k, r, UNITS[k]))+'</div>';
+    if(k==='p99') return '<div class="c num sub">'+esc(inUnit(k, r, UNITS[k]))+'</div>';
+    if(k==='p50') return '<div class="c num sub">'+esc(inUnit(k, r, UNITS[k]))+'</div>';
     if(k==='cpu') return '<div class="c num sub">'+esc(r.cpu||'-')+'</div>';
-    if(k==='mem') return '<div class="c num sub">'+esc(r.memory||'-')+'</div>';
+    if(k==='mem') return '<div class="c num sub">'+esc(inUnit(k, r, UNITS[k]))+'</div>';
     return '<div class="c"></div>';
   }
   // A profile's detail view as data, for the table and the rack alike.
@@ -2265,8 +2293,11 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
       return true;
     });
     rows.sort(function(a,b){var x=val(a,state.sortKey),y=val(b,state.sortKey); if(x<y)return -1*state.sortDir; if(x>y)return 1*state.sortDir; return (b.rps||0)-(a.rps||0);});
+    UNITS=colUnits(all);
     return {all:all, rows:rows, rankMap:rankMap, maxRps:maxRps};
   }
+  // The units of the profile view on screen, set by profileModel() for every view that draws it.
+  var UNITS={};
   function renderProfile(){
     var M=profileModel(), all=M.all, rows=M.rows, rankMap=M.rankMap, maxRps=M.maxRps;
     renderTypes();
@@ -2429,11 +2460,11 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
     if(k==='l1mscore'){ var v=latScore(state.profile,r.fw); return v?v.toFixed(1):'-'; }
     if(k==='cpureq') return r.cpu_per_req_us!=null?(+r.cpu_per_req_us).toFixed(2)+' µs':'-';
     if(k==='cputot'){ var t=cpuTotPct(r,state.profile); return t==null?'-':t.toFixed(1)+'%'; }
-    if(k==='avg') return r.avg_latency||'-';
-    if(k==='p99') return r.p99_latency||'-';
-    if(k==='p50') return r.p50_latency||'-';
+    if(k==='avg') return inUnit(k, r, UNITS[k]);
+    if(k==='p99') return inUnit(k, r, UNITS[k]);
+    if(k==='p50') return inUnit(k, r, UNITS[k]);
     if(k==='cpu') return r.cpu||'-';
-    if(k==='mem') return r.memory||'-';
+    if(k==='mem') return inUnit(k, r, UNITS[k]);
     return '';
   }
   // The columns that read as a level rather than a figure get a gauge.

@@ -593,10 +593,10 @@
   },
   "dox": {
     "dir": "dox",
-    "description": "Dox, a Dart web framework, on its native Rust HTTP server with one isolate per CPU core. Queries use Dox ORM models; fortunes render with dox_view.",
+    "description": "Dox, a Dart web framework, on dox_http_server, its pure Dart HTTP server (epoll through dart:ffi), with one isolate per CPU core. gRPC uses dox_grpc. Queries use Dox ORM models; fortunes render with dox_view.",
     "repo": "https://github.com/dartondox/dox",
     "type": "experimental",
-    "engine": "dox-http-native",
+    "engine": "dox_http_server",
     "mode": "standard",
     "website": "https://dartondox.dev",
     "completeness": {
@@ -1263,6 +1263,20 @@
     "type": "engine",
     "engine": "helidon-nima"
   },
+  "honig": {
+    "dir": "honig",
+    "description": "A Honig server generated from an OpenAPI description, served by hyper with one tokio runtime and one listener per core. async-db and fortunes run SQL that cornucopia generates into typed Rust, through a deadpool-postgres pool per core; fortunes renders an Askama template.",
+    "repo": "https://github.com/AlphaJack/honig",
+    "type": "emerging",
+    "engine": "hyper",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
   "hono-bun": {
     "dir": "hono-bun",
     "description": "Ultrafast Web Standards framework running natively on Bun \u2014 no adapter overhead.",
@@ -1854,9 +1868,20 @@
       }
     ]
   },
+  "muro-http": {
+    "dir": "muro-http",
+    "description": "HTTP/1.1 and HTTP/2 library written in muro: checked books decide request framing, admission, keep-alive, HPACK and HTTP/2 flow control, and a C host owns the sockets and calls one handler per request. The endpoint handlers are in src/ in this folder, copied from the library's arena, JSON and static examples: the handler registers every route on the library's router (path parameters, a catch-all for /static) and reads path and query values through the request accessors. Static files come from the static handler in src/ (a cache that follows the directory, with .br and .gz siblings), JSON responses are gzip-compressed with libdeflate, and TLS goes through OpenSSL: HTTP/1.1 on :8081, h2 on :8443, plus cleartext HTTP/1.1 and h2c on :8080 and h2c-only on :8082. One worker process per CPU on every listener (the library's default is one).",
+    "repo": "https://github.com/murolang/muro-http",
+    "type": "experimental",
+    "engine": "muro-http",
+    "mode": "tuned",
+    "completeness": {
+      "request": false
+    }
+  },
   "naati": {
     "dir": "naati",
-    "description": "naati v0.1.4 (Clang PGO + ThinLTO), a drop-in replacement for NGINX written in Goose with native Linux io_uring, pure-Goose TLS 1.3 record framing over libcrypto AEAD, pure-Goose QUIC v1 / HTTP/3 with packed UDP GSO and RFC 8899 DPLPMTUD, and built-in brotli_static and gzip_static. Compiled with a Goose HttpArena handler module (harena.goose) using Goose's stdlib json module (stdlib/json.goose) for /json/{count}, plus /baseline11, /baseline2, /echo, /delay/{ms} (native non-blocking timer), /ws (RFC 6455 WebSocket echo), /spec & /spec/headers, and /benchmark.BenchmarkService/GetSum (unary gRPC with HTTP/2 trailers); /pipeline and /static/* run on naati's native return and static-file fast paths. HTTP/1.1 + h2c + WS on :8080, h1 TLS on :8081, h2c on :8082, h2 + h3 on :8443, and live-reloading TLS on :9000 via ssl_certificate variables and ssl_certificate_cache.",
+    "description": "naati v0.1.8: a faster, more secure drop-in replacement for NGINX running existing nginx.conf configurations directly, with a memory-safe core, HTTP/1.1, HTTP/2, HTTP/3 (QUIC), TLS 1.3 (OpenSSL + kTLS), gRPC, WebSocket, and built-in brotli_static and gzip_static. Built with Clang two-stage PGO and ThinLTO alongside a compiled-in HttpArena handler module for /baseline11, /baseline2, /pipeline, /json/{count}, /echo, /delay/{ms}, /ws, /spec, and unary gRPC (/benchmark.BenchmarkService/GetSum); /static/* is served by naati's native static-file handler. Listeners: HTTP/1.1 + h2c + WS on :8080, HTTP/1.1 TLS on :8081, h2c on :8082, HTTP/2 + HTTP/3 on :8443, and live-reloading TLS on :9000.",
     "repo": "https://github.com/malotho/naati",
     "type": "infrastructure",
     "engine": "naati",
@@ -2493,7 +2518,7 @@
     "description": "A laravel alternative framework for rust developers",
     "repo": "https://github.com/Stephan-MC/ruvel-ui",
     "type": "experimental",
-    "engine": "ruvel",
+    "engine": "tokio",
     "mode": "standard",
     "completeness": {
       "routing": true,
@@ -2879,6 +2904,35 @@
       }
     ]
   },
+  "thesis-http-server": {
+    "dir": "thesis-http-server",
+    "description": "A fiber-based HTTP/1 server running on the Thesis event loop in PHP 8.6.",
+    "repo": "https://github.com/thesis-php/thesis",
+    "type": "experimental",
+    "engine": "thesis/http",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
+  "tinystruct": {
+    "dir": "tinystruct",
+    "description": "tinystruct on its Netty module (tinystruct-netty-http-server). Routes are @Action methods with path segments bound to arguments and Request/Response injected; the same actions also run from the CLI.",
+    "repo": "https://github.com/tinystruct/tinystruct",
+    "type": "emerging",
+    "engine": "netty",
+    "mode": "standard",
+    "website": "https://tinystruct.org",
+    "completeness": {
+      "routing": true,
+      "middleware": false,
+      "request": true,
+      "response": true
+    }
+  },
   "tokio-uring-ws": {
     "dir": "tokio-uring-ws",
     "description": "Hand-rolled WebSocket echo on tokio-uring \u2014 the io_uring-backed Rust runtime with a completion/owned-buffer API. One tokio-uring runtime per core with SO_REUSEPORT, and a from-scratch RFC 6455 handshake (hand-written SHA-1 + base64) and frame parser/masking on tokio-uring's TcpStream. No WebSocket library.",
@@ -3194,7 +3248,7 @@
   },
   "viltrum": {
     "dir": "viltrum",
-    "description": "HTTP framework for V with its own engine: one SO_REUSEPORT epoll worker per CPU, pipelined responses batched into one write, and no allocation per request inside the framework (CI-enforced). Router with :params, middleware chain (c.next()), compile-time JSON encoder, gzip middleware on its own DEFLATE encoder, static files with ETag, ranges and precompressed .br/.gz copies. TLS 1.3 on the same workers: the common handshake (X25519, RSA-PSS) and the AES-GCM records on its own code, the rest on mbedtls, the TLS library V ships; certificates reloaded when the files change. HTTP/2 on the same workers and through the same router and Ctx: over TLS by ALPN and cleartext with prior knowledge, its own HPACK, flow control and RFC 9113 limits. HTTP/3 on its own QUIC (RFC 9000/9001/9002) and QPACK, over UDP on the same workers, port and router, with recvmmsg/sendmmsg and UDP GSO. WebSocket (RFC 6455) on the same workers, messages handed over as views into the read buffer. A quiet connection holds no buffers (they are lent per event). Request framing is smuggling-hardened (Content-Length and chunked) and fuzzed in CI. async-db and fortunes park the request (Ctx.suspend) while V's Postgres driver (db.pg, libpq) runs the query on its own thread; fortunes renders with viltrum's own template engine (Mustache syntax, escaped by default, no allocation per page). gRPC unary through the same router over HTTP/2: messages are V structs, encoded and decoded at compile time by viltrum's protobuf codec (Ctx.grpc_read, Ctx.grpc_reply), and grpc-status goes out as a trailer field. Default configuration.",
+    "description": "HTTP framework for V with its own engine: one SO_REUSEPORT epoll worker per CPU, pipelined responses batched into one write, and no allocation per request inside the framework (CI-enforced). Router with :params, middleware chain (c.next()), compile-time JSON encoder, gzip middleware on its own DEFLATE encoder, static files with ETag, ranges and precompressed .br/.gz copies. TLS 1.3 on the same workers: the common handshake (X25519, RSA-PSS) and the AES-GCM records on its own code, the rest on mbedtls, the TLS library V ships; certificates reloaded when the files change. HTTP/2 on the same workers and through the same router and Ctx: over TLS by ALPN and cleartext with prior knowledge, its own HPACK, flow control and RFC 9113 limits. HTTP/3 on its own QUIC (RFC 9000/9001/9002) and QPACK, over UDP on the same workers, port and router, with recvmmsg/sendmmsg and UDP GSO. WebSocket (RFC 6455) on the same workers, messages handed over as views into the read buffer. A quiet connection holds no buffers (they are lent per event). Request framing is smuggling-hardened (Content-Length and chunked) and fuzzed in CI. async-db and fortunes go through viltrum's own Postgres client (wire protocol v3, SCRAM-SHA-256): each worker keeps a few server connections and pipelines prepared statements on them, and the request waits deferred until its result resumes it on the same worker; fortunes renders with viltrum's own template engine (Mustache syntax, escaped by default, no allocation per page). gRPC unary through the same router over HTTP/2: messages are V structs, encoded and decoded at compile time by viltrum's protobuf codec (Ctx.grpc_read, Ctx.grpc_reply), and grpc-status goes out as a trailer field. Default configuration.",
     "repo": "https://github.com/Tuntii/viltrum",
     "type": "experimental",
     "engine": "viltrum",
