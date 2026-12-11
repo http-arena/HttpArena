@@ -195,7 +195,7 @@ done
 # not from frameworks/<fw>/. Covers gateway-64, gateway-h3, production-stack,
 # and any combination thereof.
 _has_isolated_test=false
-for t in baseline limited-conn uneven-con json json-comp json-tls upload \
+for t in baseline limited-conn uneven-con uneven-cost json json-comp json-tls upload \
          static-tls async-db async latency-1m latency-10k connections-1m \
          baseline-h2 static-h2 baseline-h2c json-h2c \
          baseline-h3 static-h3 \
@@ -445,7 +445,7 @@ run_one() {
         if [ -n "${m[server_mem_mib]:-}" ]; then
             STATS_PEAK_MEM="${m[server_mem_mib]}MiB"
         fi
-        # uneven-con: the server's CPU over the second window, the one the rps is
+        # uneven-con, uneven-cost: the server's CPU over the second window, the one the rps is
         # from (scripts/window_cpu.py), rather than the whole run's average,
         # which is mostly the first window at full load
         if [ -n "${m[cpu_pct_window]:-}" ]; then
@@ -575,7 +575,9 @@ run_one() {
 
     # uneven-con: the rps above is the second window's, with all but two of the server's
     # CPUs quiet; the first, with every connection busy, and what went quiet
-    if [ "$endpoint" = "uneven-con" ]; then
+    if [ "$endpoint" = "uneven-cost" ]; then
+        echo "=== Uneven-cost: /spin even ${BEST_M[even_spin_ratio]:-n/a} of its rate (p99 ${BEST_M[even_spin_p99_lat]:-n/a}), skewed ${BEST_M[spin_ratio]:-n/a} (p99 ${BEST_M[spin_p99_lat]:-n/a}) | GET skewed ${BEST_M[get_ratio]:-n/a} (p99 ${BEST_M[get_p99_lat]:-n/a}) | ${best_rps} of ${BEST_M[target_rate]:-?} req/s offered | CPU even ${BEST_M[even_cpu_pct]:-n/a}%, skewed ${BEST_M[cpu_pct_window]:-n/a}% | ${BEST_M[skew_connections_switched]:-?} connections on ${BEST_M[skew_cpus_switched]:-?} of ${BEST_M[skew_cpus]:-?} server CPUs took /spin | readings agree ${BEST_M[skew_agreement]:-?} | connections the server closed ${BEST_M[skew_busy_closed]:-0} ==="
+    elif [ "$endpoint" = "uneven-con" ]; then
         echo "=== Uneven-con: even ${BEST_M[even_rps]:-n/a} req/s at ${BEST_M[even_cpu_pct]:-n/a}% CPU, skewed ${best_rps} req/s at ${BEST_M[cpu_pct_window]:-n/a}% CPU, ratio ${BEST_M[skew_ratio]:-n/a} | ${BEST_M[skew_cpus_quiet]:-?} of ${BEST_M[skew_cpus]:-?} server CPUs quiet, ${BEST_M[skew_connections_quiet]:-?} of $CONNS connections | readings agree ${BEST_M[skew_agreement]:-?} | busy connections the server closed ${BEST_M[skew_busy_closed]:-0} ==="
     fi
 
@@ -762,8 +764,9 @@ save_result() {
     fi
 
     # uneven-con: the first window (every connection busy) next to the second, which
-    # is the row's rps, and how the server's CPUs were split
-    if [ "$profile" = "uneven-con" ]; then
+    # is the row's rps, and how the server's CPUs were split. uneven-cost adds the
+    # rate offered and each request's share of its rate and p99 in both windows.
+    if [ "$profile" = "uneven-con" ] || [ "$profile" = "uneven-cost" ]; then
         local _cpr="null"
         if [ -n "$best_cpu_usec" ] && [ "${BEST_M[status_2xx]:-0}" -gt 0 ] 2>/dev/null; then
             _cpr=$(awk -v c="$best_cpu_usec" -v r="${BEST_M[status_2xx]}" 'BEGIN{printf "%.4f", c/r}')
@@ -785,6 +788,20 @@ save_result() {
   \"skew_agreement\": ${BEST_M[skew_agreement]:-0},
   \"skew_quiet_closed\": ${BEST_M[skew_quiet_closed]:-0},
   \"skew_busy_closed\": ${BEST_M[skew_busy_closed]:-0}"
+        if [ "$profile" = "uneven-cost" ]; then
+            eff_extra="$eff_extra,
+  \"target_rate\": ${BEST_M[target_rate]:-0},
+  \"rate_ratio\": ${BEST_M[rate_ratio]:-0},
+  \"skew_cpus_switched\": ${BEST_M[skew_cpus_switched]:-0},
+  \"skew_connections_switched\": ${BEST_M[skew_connections_switched]:-0},
+  \"spin_ratio\": ${BEST_M[spin_ratio]:-0},
+  \"spin_p99_latency\": \"${BEST_M[spin_p99_lat]:-}\",
+  \"even_spin_ratio\": ${BEST_M[even_spin_ratio]:-0},
+  \"even_spin_p99_latency\": \"${BEST_M[even_spin_p99_lat]:-}\",
+  \"get_ratio\": ${BEST_M[get_ratio]:-0},
+  \"get_p99_latency\": \"${BEST_M[get_p99_lat]:-}\",
+  \"even_get_p99_latency\": \"${BEST_M[even_get_p99_lat]:-}\""
+        fi
     fi
 
     local cpu_extra=""

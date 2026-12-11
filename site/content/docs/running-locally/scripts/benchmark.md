@@ -109,7 +109,7 @@ LOADGEN_DOCKER=true ./scripts/benchmark.sh aspnet-minimal
 
 | Variable | Default | Used for |
 |---|---|---|
-| `GCANNON` | `gcannon` | Native binary - baseline, limited-conn, uneven-con, json, json-comp, async-db, async, fortunes, connections-1m, and the three WebSocket profiles. |
+| `GCANNON` | `gcannon` | Native binary - baseline, limited-conn, uneven-con, uneven-cost, json, json-comp, async-db, async, fortunes, connections-1m, and the three WebSocket profiles. |
 | `GCANNON_IMAGE` | `gcannon:latest` | Docker image when `LOADGEN_DOCKER=true`. |
 | `H2LOAD` | `h2load` | Native binary - baseline-h2, static-h2, baseline-h2c, json-h2c, unary-grpc, unary-grpc-tls, gateway-64, production-stack. |
 | `H2LOAD_IMAGE` | `h2load:latest` | Docker image (Ubuntu 24.04 + glibc build; do **not** use the alpine/musl image - it's 20–40% slower). |
@@ -140,6 +140,7 @@ pipeline | req_per_conn | cpu_limit | connections | endpoint
 | `baseline` | 1 | ∞ | `0-31,64-95` | 4096 | gcannon | `/baseline11` |
 | `limited-conn` | 1 | 10 | `0-31,64-95` | 4096 | gcannon | `/baseline11` (reconnect every 10 req) |
 | `uneven-con` | 1 | ∞ | `0-31,64-95` | 64000 | gcannon `--skew` (≥ 0.13.2) | `GET /baseline11?a=1&b=2`: a 10 s window with every connection busy, then another 10 s after the connections of all but two of the server's CPUs go quiet |
+| `uneven-cost` | 1 | ∞ | `0-31,64-95` | 64000 | gcannon `--skew-cost` (≥ 0.14.0) | The baseline GET at 4 req/s a connection, `GET /spin/1000` on 1,024 of them: a 10 s window with those spread over the server's CPUs, then another 10 s after 1,024 on two of its CPUs take it |
 | `async` | 1 | ∞ | `0-31,64-95` | 32000 | gcannon | `GET /delay/10`, 10s runs |
 | `latency-1m` | 1 | ∞ | `0-31,64-95` | 1024 | zrk | `/baseline11` paced at 1M req/s, 20s runs |
 | `latency-10k` | 1 | ∞ | `0-31,64-95` | 1024 | zrk | `/baseline11` paced at 10K req/s, 20s runs |
