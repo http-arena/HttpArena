@@ -174,7 +174,7 @@ async fn spec_headers(headers: HeaderMap, _: Bytes) -> Media {
 }
 
 fn app() -> App {
-    App::new(Routes::new()).api(url::api)
+    App::new(Routes::new()).api(url::api).per_core()
 }
 
 /// The certificate HttpArena mounts for the profiles over TLS, when it is there.
