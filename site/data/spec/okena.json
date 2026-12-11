@@ -35,6 +35,14 @@
       "passed": 85,
       "total": 85,
       "failed": []
+    },
+    "ws": {
+      "tool": "autobahn-testsuite",
+      "version": "25.10.1",
+      "passed": 244,
+      "total": 244,
+      "non_strict": 4,
+      "failed": []
     }
   }
 }
