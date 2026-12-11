@@ -1177,8 +1177,8 @@ def _doc_source_path(did):
 
 
 def write_sitemap(content, fw_entries=(), lang_pages=(), compare_pages=(), views=()):
-    """Root, every view of the board, /frameworks/, /compare/, every language summary and comparison, every
-    framework and every /docs/<id>/."""
+    """Root, every view of the board, /frameworks/, /compare/, /sponsors/, every language summary and
+    comparison, every framework and every /docs/<id>/."""
     # frameworks.json is in here because it supplies the type, mode, language,
     # repo and description on every framework page - dating those pages from the
     # results alone missed metadata edits entirely.
@@ -1189,6 +1189,9 @@ def write_sitemap(content, fw_entries=(), lang_pages=(), compare_pages=(), views
     urls.append((SITE + "/frameworks/", newest))
     if compare_pages:
         urls.append((SITE + "/compare/", newest))
+    # dated from its own source, not the benchmark data's
+    sp_src = str(SPONSORS.relative_to(ROOT))
+    urls.append((SITE + "/sponsors/", _last_commit_dates(sp_src).get(sp_src)))
     for lang in compare_pages:
         urls.append((SITE + _compare_url(lang), newest))
     # A framework page is dated from the whole corpus, not from its own results
@@ -3912,6 +3915,94 @@ def _compare_index_page(langs, updated, og_url=""):
     return head + header + body + _THEME_TOGGLE + "</body></html>"
 
 
+# ── /sponsors/ ───────────────────────────────────────────────────────────────
+# The organizations and people who sponsor HttpArena. The page is built from
+# site/data/sponsors.json: a sponsor is added or removed there, nowhere else.
+SPONSORS = ROOT / "site" / "data" / "sponsors.json"
+SPONSORS_OUT = GEN / "sponsors"
+
+# The organizations' icons, drawn like the nav's: 24x24, stroked in currentColor
+_SP_ICONS = {
+    "spark": '<path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/>'
+             '<path d="m12 8.2 1.3 2.5 2.5 1.3-2.5 1.3L12 15.8l-1.3-2.5L8.2 12l2.5-1.3z"/>',
+    "server": '<rect x="4" y="4" width="16" height="6.5" rx="1.2"/>'
+              '<rect x="4" y="13.5" width="16" height="6.5" rx="1.2"/><path d="M8 7.25h.01M8 16.75h.01"/>',
+}
+_SP_HEART = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.4'
+             'A4.1 4.1 0 0 1 12 7.6a4.1 4.1 0 0 1 7.5 2.5c0 5.8-7.5 10.4-7.5 10.4z"/></svg>')
+
+
+def _sponsors_page(sp):
+    """/sponsors/: the organizations, what each gives, and the people who sponsor
+    the maintainer, linked to their GitHub profiles. Sponsor links carry
+    rel="sponsored", as search engines ask of links that were paid for."""
+    e = _html.escape
+    url = SITE + "/sponsors/"
+    title = "Our sponsors"
+    desc = ("The organizations and people who sponsor HttpArena, the open benchmark of web "
+            "frameworks and servers.")
+    orgs = "".join(
+        '<li class="sp-card"><a href="%s" rel="sponsored noopener">'
+        '<svg class="sp-ico" viewBox="0 0 24 24" aria-hidden="true">%s</svg>'
+        '<span class="sp-name">%s</span><span class="sp-gives">%s</span></a></li>'
+        % (e(o["url"]), _SP_ICONS.get(o.get("icon", ""), ""), e(o["name"]), e(o["gives"]))
+        for o in sp.get("organizations", []))
+    people = "".join(
+        '<li class="sp-card"><a href="https://github.com/%s" rel="sponsored noopener">'
+        '<img class="sp-avatar" src="https://avatars.githubusercontent.com/%s?s=128" '
+        'width="48" height="48" alt="" loading="lazy">'
+        '<span class="sp-name">@%s</span></a></li>'
+        % (e(p["github"]), e(p["github"]), e(p["github"]))
+        for p in sp.get("people", []))
+    graph = [
+        {"@type": "WebPage", "@id": url + "#page", "name": title, "description": desc,
+         "url": url, "inLanguage": "en", "isPartOf": {"@id": SITE + "/#website"},
+         "publisher": {"@id": SITE + "/#org"}},
+        {"@type": "BreadcrumbList", "@id": url + "#crumbs", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Sponsors", "item": url}]},
+    ] + _org_nodes()
+    head = ('<!doctype html><html lang="en" data-theme=""><head>'
+            '<meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            + _THEME_INIT
+            + "<title>" + e(title) + " – HttpArena</title>"
+            + '<meta name="description" content="' + e(desc) + '">'
+            + '<link rel="canonical" href="' + url + '">'
+            + '<link rel="icon" href="/favicon.ico" sizes="any">'
+            + '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
+            + '<meta property="og:type" content="website">'
+            + '<meta property="og:site_name" content="HttpArena">'
+            + '<meta property="og:title" content="' + e(title) + '">'
+            + '<meta property="og:description" content="' + e(desc) + '">'
+            + '<meta property="og:url" content="' + url + '">'
+            + _og_meta("")
+            + _jsonld({"@context": "https://schema.org", "@graph": graph})
+            + _CSS_LINK
+            + "</head>")
+    body = ('<div class="docs-layout one-col"><main class="doc-main">'
+            '<article class="doc-wrap sheet-page"><h1 class="doc-title">' + e(title) + "</h1>"
+            '<div class="doc-body sp-page">'
+            "<p>HttpArena is free and open source. These sponsors help keep it running: thank you.</p>"
+            + ("<h2>Organizations</h2>"
+               '<ul class="sp-grid">' + orgs + "</ul>" if orgs else "")
+            + ("<h2>People</h2>"
+               "<p>They sponsor HttpArena's maintainer directly.</p>"
+               '<ul class="sp-grid sp-people">' + people + "</ul>" if people else "")
+            + ('<p class="sp-cta"><a class="sp-btn" href="%s" rel="noopener">%s'
+               "Sponsor HttpArena</a></p>" % (e(sp["sponsor_url"]), _SP_HEART)
+               if sp.get("sponsor_url") else "")
+            + "</div></article></main></div>")
+    return head + _header("sponsors") + body + _THEME_TOGGLE + "</body></html>"
+
+
+def build_sponsors_page():
+    """Write /sponsors/ from site/data/sponsors.json; return how many sponsors it lists."""
+    sp = json.loads(SPONSORS.read_text(encoding="utf-8"))
+    SPONSORS_OUT.mkdir(parents=True, exist_ok=True)
+    (SPONSORS_OUT / "index.html").write_text(_sponsors_page(sp), encoding="utf-8")
+    return len(sp.get("organizations", [])) + len(sp.get("people", []))
+
+
 def build_compare_pages(profiles, results, lang_rows, members_by_lang, compare_langs,
                         round_name, updated, with_og=False, fw_lang=None, lang_lit=None):
     """A head-to-head page per language, the cross-language one, and the index.
@@ -4658,6 +4749,7 @@ def main():
     compare_pages, n_cmp_cards = build_compare_pages(
         profiles, results, {l: s.get(DEFAULT_SCOPE, []) for l, s in lang_scopes.items()},
         members_by_lang, compare_langs, round_name, updated, has_og, fw_lang, lang_scopes)
+    n_sponsors = build_sponsors_page()
     n_urls, n_dated = write_sitemap(docs_content, fw_entries, lang_pages,
                                     [l for l, _n in compare_pages],
                                     board_views(profiles).values())
@@ -4683,6 +4775,7 @@ def main():
           f"{len(results)} views, {n_rows} rows, {OUT.stat().st_size // 1024} KB")
     print(f"wrote {DOCS_OUT.relative_to(ROOT)}/ - {n_pages} static doc pages")
     print(f"wrote {(OUT.parent / 'search.js').relative_to(ROOT)} - {n_search} indexed pages, {search_bytes // 1024} KB")
+    print(f"wrote {SPONSORS_OUT.relative_to(ROOT)}/ - {n_sponsors} sponsors")
     print(f"wrote {(GEN / 'sitemap.xml').relative_to(ROOT)} - {n_urls} URLs, "
           f"{n_dated} with lastmod")
     print(f"wrote {BADGE_OUT.relative_to(ROOT)}/ - {n_badges} badges over {len(badge_index)} frameworks")
