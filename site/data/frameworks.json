@@ -2999,9 +2999,23 @@
     "type": "engine",
     "engine": "io_uring"
   },
+  "uio-http1": {
+    "dir": "uio-http1",
+    "description": "uhttp on uio v1.11.0, pure-async HTTP/1.1 server with SO_REUSEPORT across uio's event loops, 1 MiB MaxBodyBytes, 256 KiB per-connection MaxOutboundBuffered, and 10s read/write stall timeouts. Routing and path/query binding go through uhttp.ServeMux and uhttp.Request; each connection's turn parses requests with zero-copy head views (batching consecutive bodyless keep-alive pipelined requests) and dispatches handlers onto uio's elastic work-borrowing shardpool executor without a goroutine per connection. /delay suspends requests via uhttp.Defer and Go runtime timers; /echo streams bodies via Request.SpliceTo; /json serializes with encoding/json behind uhttp/middleware.CompressWith (gzip); /static streams from disk per request via ResponseWriter.SendFile, selecting pre-compressed .br/.gz siblings from Accept-Encoding. TLS on :8081 and live-rotatable TLS on :9000 run through utls (ALPN http/1.1, TLS 1.2/1.3 AEAD suites). /async-db and /fortunes share a pgxpool sized from DATABASE_MAX_CONN, with /fortunes rendered per request through Go's html/template.",
+    "repo": "https://github.com/urpc/uio",
+    "type": "experimental",
+    "engine": "uio",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
   "uio-ws": {
     "dir": "uio-ws",
-    "description": "uws WebSocket echo on uio: the RFC 6455 handshake and frame parser run in the connection's own I/O task on uio's edge-triggered event loops, one per CPU, so each message is parsed from the buffer its task read into and echoed from that task with no goroutine per connection; a read round's replies leave coalesced in one sendmsg, and a send the socket refuses is finished by the next write turn without pausing the read. A SO_REUSEPORT listener group puts each upgrade on the loop that runs its connection. uio defaults otherwise.",
+    "description": "uws WebSocket echo on uio v1.11.0: the RFC 6455 handshake and frame parser run in the connection's own I/O task on uio's edge-triggered event loops (default one per four Ps, up to eight), so each message is parsed from the buffer its task read into and echoed from that task with no goroutine per connection; a read round's replies leave coalesced in one write, and a send the socket refuses is finished by the next write turn without pausing the read. A SO_REUSEPORT listener group puts each upgrade on the loop that runs its connection. uio defaults otherwise.",
     "repo": "https://github.com/urpc/uio",
     "type": "experimental",
     "engine": "uio",
