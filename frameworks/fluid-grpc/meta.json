@@ -1,0 +1,13 @@
+{
+  "display_name": "Fluid gRPC",
+  "language": "Fluid",
+  "engine": "Fluid gRPC",
+  "type": "experimental",
+  "mode": "tuned",
+  "description": "Fluid gRPC over cleartext HTTP/2, built from the included generated LLVM IR.",
+  "repo": "https://github.com/http-arena/HttpArena/tree/main/frameworks/fluid-grpc",
+  "enabled": true,
+  "tests": [
+    "unary-grpc"
+  ]
+}
