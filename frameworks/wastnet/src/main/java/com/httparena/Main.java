@@ -44,7 +44,7 @@ public final class Main {
                 .scanPackages("com.httparena");
 
         // Static files go through the framework's own resource handler.
-        router.resource(new HttpResourceRoute("/static", STATIC_DIR).detectPreCompressed(true));
+        router.resource(new HttpResourceRoute("/static", STATIC_DIR).watchEnabled(true));
 
         NioConfig h1 = config().option(HttpOptions.GZIP, true); // "json-comp" needs HttpOptions.GZIP to be enabled
         HTTPServer.of(8080, h1)
