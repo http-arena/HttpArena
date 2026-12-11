@@ -2,7 +2,8 @@
 # Lays out the site that gets served, from what scripts/gen_leaderboard_data.py generated:
 # without the run logs for the genhttp.dev lambda (publish_genhttp.py), which sends the site's
 # log links on to the logs in this repository instead, and with them in site/public/ to look
-# at the whole site locally (python3 -m http.server -d site/public).
+# at the whole site locally (python3 -m http.server -d site/public). Every text file gets a Brotli
+# copy beside it, {name}.br (precompress_site.mjs), which the lambda sends to clients that take br.
 #
 #   scripts/assemble_site.sh [--no-logs] [out-dir]     out-dir defaults to site/public
 set -euo pipefail
@@ -10,7 +11,8 @@ set -euo pipefail
 logs=1
 if [ "${1:-}" = "--no-logs" ]; then logs=0; shift; fi
 
-site="$(cd "$(dirname "$0")/../site" && pwd)"
+scripts="$(cd "$(dirname "$0")" && pwd)"
+site="$(cd "$scripts/../site" && pwd)"
 out="${1:-$site/public}"
 case "$out" in ""|/) echo "assemble_site.sh: refusing to lay the site out in '$out'" >&2; exit 1 ;; esac
 
@@ -35,3 +37,5 @@ cp generated/llms.txt generated/llms-full.txt "$out/"                       # th
 cp -r generated/board "$out/board"                                          # the board again at /board/<view>/, with that view's ranking pre-rendered and its social card
 cp generated/board.js "$out/board.js"                                       # the board's script, which all of those pages share
 if [ -f generated/og.png ]; then cp generated/og.png "$out/og.png"; fi      # social card for the board; the other pages' ride along in their folders
+
+node "$scripts/precompress_site.mjs" "$out"                                 # a {name}.br beside every text file, which the lambda sends to clients that take br
