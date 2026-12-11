@@ -112,6 +112,12 @@ CATALOG = [
                                                     [1024],              [1024],          True,True,False),
     ]),
     ("Workload", [
+        # A JSON document of any structure posted, parsed into a dynamic
+        # tree and sent back: deserialization as well as serialization.
+        # Scored for frameworks and engines (a proxy has no JSON to parse), at
+        # weight 0 while it is new: see NEW_TESTS.
+        ("json",      "JSON",       "Any JSON document posted, parsed into a dynamic tree and sent back.",
+                                                    [4096],              [4096],          True,True,False),
         ("json-comp", "JSON Comp", "gzip/brotli content negotiation.",         [4096,16384],        [4096,16384],    True,False,False),
         ("json-tls",  "JSON TLS",        "JSON over HTTP/1.1 + TLS.",                [4096],              [4096],          True,True,True),
         # Paced like the latency profiles, and scored the same way: the rate is
@@ -177,6 +183,18 @@ WEIGHT_GROUP = {
     "json-comp": "json", "json-tls": "json",
 }
 
+# New tests. A profile here is scored - it has its column, its ranking and its
+# medals - but enters the composite with weight 0 while it is new, so a test
+# the field has not taken up yet moves nobody's composite. The text is the mark
+# its header carries. The user: "make the test scored but weight x0 and ...
+# add a mark that says 'new test, weight 0 for first week'". Carried on the
+# profile in data.js as "newTest"; weightForType() in index.html and
+# _weight_for() below give it 0, and keep it out of its group's share. Take a
+# profile out of here to give it its weight.
+NEW_TESTS = {
+    "json": "New test, weight 0 for first week",
+}
+
 # Fields kept per result row. tpl_* only emitted when present (api/gateway/prod).
 BASE_FIELDS = ("rps", "avg_latency", "p99_latency", "cpu", "memory", "bandwidth", "input_bw",
                "status_2xx", "status_3xx", "status_4xx", "status_5xx",
@@ -206,6 +224,7 @@ PROFILE_DOC = {
     "pipelined":        "test-profiles/h1/pipelined/implementation",
     "limited-conn":     "test-profiles/h1/short-lived/implementation",
     "uneven-con":       "test-profiles/h1/uneven-con/implementation",
+    "json":             "test-profiles/h1/json/implementation",
     "json-comp":        "test-profiles/h1/json-compressed/implementation",
     "json-tls":         "test-profiles/h1/json-tls/implementation",
     "8gbit":           "test-profiles/h1/8gbit/implementation",
@@ -754,6 +773,8 @@ def _round_views(bundle):
                         "scored": s, "engineScored": es, "infraScored": isf}
                 if WEIGHT_GROUP.get(pid):
                     prof["group"] = WEIGHT_GROUP[pid]
+                if NEW_TESTS.get(pid):
+                    prof["newTest"] = NEW_TESTS[pid]
                 if PROFILE_DOC.get(pid):
                     prof["doc"] = PROFILE_DOC[pid]
                 profiles.append(prof)
@@ -1356,15 +1377,17 @@ def _scored_for(prof, meta, pid, fw):
 
 def _weight_for(prof, pid, t):
     """weightForType() in index.html: what a profile's 0-1000 is multiplied by in
-    the composite of an entry of type `t`. 0 where it is not scored; 1 split
-    evenly over the scored profiles of its WEIGHT_GROUP; 1 for any other."""
+    the composite of an entry of type `t`. 0 where it is not scored, and for a
+    new test (NEW_TESTS); 1 split evenly over the scored profiles of its
+    WEIGHT_GROUP that are not new; 1 for any other."""
     p = prof[pid]
-    if not _scored_type(p, t):
+    if not _scored_type(p, t) or p.get("newTest"):
         return 0.0
     g = p.get("group")
     if not g:
         return 1.0
-    return 1.0 / sum(1 for q in prof.values() if q.get("group") == g and _scored_type(q, t))
+    return 1.0 / sum(1 for q in prof.values()
+                     if q.get("group") == g and not q.get("newTest") and _scored_type(q, t))
 
 
 # Framework tiers are the only ones graded on completeness. Engine and
@@ -2790,6 +2813,55 @@ def _fw_compare(fw, lang, scopes, lang_url, has_compare=False):
                       + body + "</tbody></table>") + links)
 
 
+def _median(xs):
+    xs = sorted(xs)
+    return xs[len(xs) // 2] if xs else 0.0
+
+
+def _fixed(v, d):
+    """v to d decimals, halves away from zero, thousands grouped. Spelled out
+    rather than left to "%.*f": Python rounds an exact half to even and toFixed()
+    rounds it up, and fixed() in _CMP_JS has to print the same digits."""
+    n = int(v * 10 ** d + 0.5)
+    ip, fp = divmod(n, 10 ** d)
+    return "{:,}".format(ip) + ("." + str(fp).zfill(d) if d else "")
+
+
+def _lat_unit(us):
+    """us when the column's typical value is under a millisecond, ms otherwise."""
+    return "us" if _median([u for u in us if u is not None]) < 1000 else "ms"
+
+
+def _lat_cell(u, unit):
+    """One latency in microseconds, printed in its column's unit, which every
+    cell carries (the board writes microseconds as µs); '-' for none."""
+    if u is None:
+        return "-"
+    v = u if unit == "us" else u / 1e3
+    return (_fixed(v, 0 if v >= 1000 else 1 if unit == "us" or v >= 100 else 2 if v >= 1 else 3)
+            + (" \u00b5s" if unit == "us" else " " + unit))
+
+
+def _lat_col(values):
+    """Latencies as one column: every cell in the same unit."""
+    us = [_lat.to_us(v) for v in values]
+    unit = _lat_unit(us)
+    return [_lat_cell(u, unit) for u in us]
+
+
+def _mem_col(values):
+    """Memory as one column, every cell in GiB when the typical value is a
+    gibibyte or more, MiB otherwise."""
+    mib = [_lat.to_mib(v) for v in values]
+    gib = _median([m for m in mib if m is not None]) >= 1024
+
+    def cell(m):
+        if m is None:
+            return "-"
+        return _fixed(m / 1024, 1) + " GiB" if gib else _fixed(m, 0) + " MiB"
+    return [cell(m) for m in mib]
+
+
 def _fw_body(fw, m, lang, ranks, runs, round_name, lang_url="", achievements=(),
              lang_scopes=None, updated="", has_compare=False, spec=None):
     e = _html.escape
@@ -2853,16 +2925,21 @@ def _fw_body(fw, m, lang, ranks, runs, round_name, lang_url="", achievements=(),
         out.append('<h2 id="results">Every result</h2>')
         out.append("<p>%s, %d runs. Requests per second is the best of three; latency, CPU and "
                    "memory come from that run.</p>" % (e(round_name), len(runs)))
+        # one unit per column: the raw strings mix us, ms and s, MiB and GiB from
+        # row to row. Figures right-aligned, so the digits line up down a column.
+        avgs = _lat_col([r.get("avg_latency") for _p, _c, r in runs])
+        p99s = _lat_col([r.get("p99_latency") for _p, _c, r in runs])
+        mems = _mem_col([r.get("memory") for _p, _c, r in runs])
         body = "".join(
-            "<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td>"
-            "<td>%s</td></tr>"
+            '<tr><td>%s</td><td>%s</td><td class="n">%s</td><td class="n">%s</td><td class="n">%s</td>'
+            '<td class="n">%s</td><td class="n">%s</td><td class="n">%s</td></tr>'
             % (e(p["category"]), e(p["label"]), f"{c:,}",
                f"{round(r.get('rps') or 0):,}" if r.get("rps") else "-",
-               e(r.get("avg_latency") or "-"), e(r.get("p99_latency") or "-"),
-               e(r.get("cpu") or "-"), e(r.get("memory") or "-"))
-            for p, c, r in runs)
-        out.append(_scroll("<table><thead><tr><th>Category</th><th>Profile</th><th>Conns</th>"
-                           "<th>Req/sec</th><th>Avg</th><th>p99</th><th>CPU</th><th>Memory</th></tr>"
+               e(avg), e(p99), e(r.get("cpu") or "-"), e(mem))
+            for (p, c, r), avg, p99, mem in zip(runs, avgs, p99s, mems))
+        out.append(_scroll('<table><thead><tr><th>Category</th><th>Profile</th><th class="n">Conns</th>'
+                           '<th class="n">Req/sec</th><th class="n">Avg</th><th class="n">p99</th>'
+                           '<th class="n">CPU</th><th class="n">Memory</th></tr>'
                            "</thead><tbody>" + body + "</tbody></table>"))
 
     if lang and lang_scopes:
@@ -3309,23 +3386,11 @@ def _cmp_views(profiles, results, entries):
     return out
 
 
-def _lat_human(value):
-    """A latency as the board would print it. The paced profiles are recorded
-    in bare microseconds, so a 9-second tail arrives as "9170944.0us"."""
-    us = _lat.to_us(value)
-    if us is None:
-        return value or ""
-    if us < 1000:
-        return "%.0fus" % us
-    if us < 1e6:
-        return "%.2fms" % (us / 1e3)
-    return "%.2fs" % (us / 1e6)
-
-
 def _cmp_data(views, results, entries):
     """fw -> view key -> [rps, avg, p99, cpu, memory] and, on a fixed-rate
     profile, the profile's own score as a sixth value: the numbers the picker
-    draws."""
+    draws. avg and p99 are microseconds (null when missing): the table picks one
+    unit for its whole p99 column from the pair on screen."""
     data = {fw: {} for fw in entries}
     for key, p, _c in views:
         # Field-wide and the same number the board ranks the column on, so it
@@ -3333,8 +3398,8 @@ def _cmp_data(views, results, entries):
         paced = lat_scores(p["id"]) if p["id"] in _lat.FULL_RATE else None
         for r in results.get(key, []):
             if r["fw"] in data and r.get("rps"):
-                row = [round(r["rps"]), _lat_human(r.get("avg_latency")),
-                       _lat_human(r.get("p99_latency")), r.get("cpu") or "",
+                row = [round(r["rps"]), _lat.to_us(r.get("avg_latency")),
+                       _lat.to_us(r.get("p99_latency")), r.get("cpu") or "",
                        r.get("memory") or ""]
                 if paced is not None:
                     row.append(round(paced.get(r["fw"], 0.0), 1))
@@ -3389,6 +3454,10 @@ CMP_GROUPS = ("Requests per second", "Fixed-rate profiles: score out of 100")
 def _cmp_table(data, views, a, b):
     e = _html.escape
     groups = ([], [])
+    # Both p99 columns in one unit, taken from every p99 the table shows: the two
+    # cells of a row are read against each other. lat() in _CMP_JS does the same.
+    pairs = [(data[a].get(k), data[b].get(k)) for k, _p, _c in views]
+    unit = _lat_unit([r[2] for ra, rb in pairs if ra and rb for r in (ra, rb)])
     for key, p, c in views:
         ra, rb = data[a].get(key), data[b].get(key)
         if not ra or not rb:
@@ -3400,7 +3469,7 @@ def _cmp_table(data, views, a, b):
             '<tr><td>%s</td><td>%s</td><td class="n">%s</td><td class="n">%s</td>'
             '<td class="n">%s</td><td class="n">%s</td><td class="n">%s</td></tr>'
             % (e(p["label"]), f"{c:,}", shown(ma), shown(mb), _cmp_delta(ma, mb),
-               e(ra[2] or "-"), e(rb[2] or "-")))
+               _lat_cell(ra[2], unit), _lat_cell(rb[2], unit)))
     if not groups[0] and not groups[1]:
         return "<p>These two entries share no test profile.</p>"
     body = "".join('<tr class="cmp-sub"><th colspan="7">%s</th></tr>%s'
@@ -3510,6 +3579,12 @@ _CMP_JS = """<script>
   function esc(s){ return String(s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
   function num(n){ return n.toLocaleString('en-US'); }
   function metric(r){ return r.length>5 ? r[5] : r[0]; }
+  function fixed(v,d){ var p=Math.pow(10,d), n=Math.floor(v*p+0.5), f=String(n%p);
+    while(f.length<d) f='0'+f; return num(Math.floor(n/p))+(d?'.'+f:''); }
+  function unitOf(us){ var xs=us.filter(function(u){return u!=null;}).sort(function(p,q){return p-q;});
+    return (xs.length?xs[Math.floor(xs.length/2)]:0)<1000?'us':'ms'; }
+  function lat(u,unit){ if(u==null) return '-'; var v=unit==='us'?u:u/1e3;
+    return fixed(v, v>=1000?0:(unit==='us'||v>=100)?1:v>=1?2:3)+(unit==='us'?' \\u00b5s':' '+unit); }
   function delta(x,y){ var d=y?(x-y)/y*100:0; d=Math.floor(Math.abs(d)+0.5)*(d<0?-1:1); return (d>0?'+':'')+d+'%'; }
   function composites(x,y){
     var sx=S[x], sy=S[y];
@@ -3519,8 +3594,13 @@ _CMP_JS = """<script>
       +' and '+esc(y)+' among '+esc(L[sy[1]])+', and each league is measured against its own leader.';
   }
   function draw(){
-    var x=a.value, y=b.value, rows=['',''], wx=0, wy=0, both=0;
-    for(var i=0;i<views.length;i++){
+    var x=a.value, y=b.value, rows=['',''], wx=0, wy=0, both=0, p99=[], i;
+    for(i=0;i<views.length;i++){
+      var px=(data[x]||{})[views[i][0]], py=(data[y]||{})[views[i][0]];
+      if(px&&py) p99.push(px[2],py[2]);
+    }
+    var unit=unitOf(p99);
+    for(i=0;i<views.length;i++){
       var v=views[i], rx=(data[x]||{})[v[0]], ry=(data[y]||{})[v[0]];
       if(!rx||!ry) continue;
       var paced=rx.length>5&&ry.length>5, mx=metric(rx), my=metric(ry);
@@ -3528,7 +3608,7 @@ _CMP_JS = """<script>
       rows[paced?1:0]+='<tr><td>'+esc(v[1])+'</td><td>'+num(v[2])+'</td><td class="n">'
            +(paced?mx.toFixed(1):num(mx))+'</td><td class="n">'+(paced?my.toFixed(1):num(my))
            +'</td><td class="n">'+delta(mx,my)+'</td>'
-           +'<td class="n">'+esc(rx[2]||'-')+'</td><td class="n">'+esc(ry[2]||'-')+'</td></tr>';
+           +'<td class="n">'+lat(rx[2],unit)+'</td><td class="n">'+lat(ry[2],unit)+'</td></tr>';
     }
     var body='';
     for(var g=0;g<2;g++) if(rows[g]) body+='<tr class="cmp-sub"><th colspan="7">'+esc(G[g]||'')+'</th></tr>'+rows[g];
@@ -4191,11 +4271,16 @@ def build_view_pages(profiles, results, meta, families, fw_lang, round_name, upd
         scope, name = _scope_of(p), _view_name(p)
         title = name + " benchmark"
         rows, paced = _profile_rows(p, results, meta)
+        # the unit from every result in the view, as colUnits() on the board takes
+        # it, so a filter never flips it and the first paint matches the script's
+        p99_u = _lat_unit([_lat.to_us(r.get("p99_latency"))
+                           for r in results.get("%s-%d" % (p["id"], p["conns"][0]), [])])
+        p99s = [_lat_cell(_lat.to_us(r.get("p99_latency")), p99_u) for _k, r, _v in rows]
         doc = '<a href="/docs/%s/">Implementation guidelines →</a>' % p["doc"] if p.get("doc") else ""
         table = _static_table(
             ("Score" if paced else "Requests/s", "p99"),
-            [(rank, r["fw"], [("%.1f" % v if paced else "{:,}".format(round(v)), ""),
-                              (_lat_human(r.get("p99_latency")) or "-", "")]) for rank, r, v in rows], fw_lang,
+            [(rank, r["fw"], [("%.1f" % v if paced else "{:,}".format(round(v)), ""), (p99, "")])
+             for (rank, r, v), p99 in zip(rows, p99s)], fw_lang,
             "%s, %d entries at %s connections, best first." % (e(round_name), len(rows), "{:,}".format(p["conns"][0])))
         family = [link(q["id"], _view_name(q) + " benchmark") for q in profiles
                   if _scope_of(q) == scope and q["id"] != p["id"]]
@@ -4465,6 +4550,8 @@ def build_profiles(index, docs_content=None):
                 }
                 if WEIGHT_GROUP.get(pid):
                     prof["group"] = WEIGHT_GROUP[pid]
+                if NEW_TESTS.get(pid):
+                    prof["newTest"] = NEW_TESTS[pid]
                 docid = PROFILE_DOC.get(pid)
                 if docid and docs_content is not None and docid in docs_content:
                     prof["doc"] = docid
