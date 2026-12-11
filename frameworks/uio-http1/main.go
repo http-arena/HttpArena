@@ -9,10 +9,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
-	_ "embed"
 	"encoding/json"
 	"errors"
-	"html/template"
 	"io"
 	"log"
 	"net/http"
@@ -28,7 +26,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/klauspost/compress/gzip"
 	"github.com/redis/go-redis/v9"
 	"github.com/urpc/uio"
 	"github.com/urpc/uio/uhttp"
@@ -82,7 +79,6 @@ func newHandler() *uhttp.ServeMux {
 	mux := uhttp.NewServeMux()
 
 	compressJSON := middleware.CompressWith(middleware.CompressConfig{
-		Level:   gzip.DefaultCompression,
 		MinSize: -1,
 	})
 
@@ -265,9 +261,20 @@ func delay(w uhttp.ResponseWriter, r *uhttp.Request) {
 
 // ---------- json-comp and json-tls ----------
 
-var processedItemsPool = sync.Pool{New: func() any {
-	s := make([]ProcessedItem, 0, 50)
-	return &s
+type jsonScratch struct {
+	seeded bool
+	items  [50]ProcessedItem
+	resp   ProcessResponse
+	buf    bytes.Buffer
+	enc    *json.Encoder
+}
+
+var jsonScratchPool = sync.Pool{New: func() any {
+	s := &jsonScratch{}
+	s.buf.Grow(12 << 10)
+	s.enc = json.NewEncoder(&s.buf)
+	s.enc.SetEscapeHTML(false)
+	return s
 }}
 
 func jsonItems(w uhttp.ResponseWriter, r *uhttp.Request) {
@@ -283,27 +290,50 @@ func jsonItems(w uhttp.ResponseWriter, r *uhttp.Request) {
 		m = 1
 	}
 
-	sp := processedItemsPool.Get().(*[]ProcessedItem)
-	items := (*sp)[:0]
-	if cap(items) < count {
-		items = make([]ProcessedItem, count)
+	s := jsonScratchPool.Get().(*jsonScratch)
+	var items []ProcessedItem
+	if count <= len(s.items) {
+		if !s.seeded && len(dataset) <= len(s.items) {
+			for i := 0; i < len(dataset); i++ {
+				s.items[i].DatasetItem = dataset[i]
+			}
+			s.seeded = true
+		}
+		items = s.items[:count]
+		if s.seeded {
+			for i := 0; i < count; i++ {
+				d := &dataset[i]
+				items[i].Total = d.Price * d.Quantity * m
+			}
+		} else {
+			for i := 0; i < count; i++ {
+				d := dataset[i]
+				items[i] = ProcessedItem{DatasetItem: d, Total: d.Price * d.Quantity * m}
+			}
+		}
 	} else {
-		items = items[:count]
+		items = make([]ProcessedItem, count)
+		for i := 0; i < count; i++ {
+			d := dataset[i]
+			items[i] = ProcessedItem{DatasetItem: d, Total: d.Price * d.Quantity * m}
+		}
 	}
-	for i := 0; i < count; i++ {
-		d := dataset[i]
-		items[i] = ProcessedItem{DatasetItem: d, Total: d.Price * d.Quantity * m}
+
+	s.resp.Items = items
+	s.resp.Count = count
+	s.buf.Reset()
+	_ = s.enc.Encode(&s.resp)
+	body := s.buf.Bytes()
+	if len(body) > 0 && body[len(body)-1] == '\n' {
+		body = body[:len(body)-1]
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	enc := json.NewEncoder(w)
-	enc.SetEscapeHTML(false)
-	_ = enc.Encode(ProcessResponse{Items: items, Count: count})
+	_, _ = w.Write(body)
 
-	clear(items)
-	if cap(items) <= 64 {
-		*sp = items[:0]
-		processedItemsPool.Put(sp)
+	s.resp.Items = nil
+	if s.buf.Cap() <= 64<<10 {
+		jsonScratchPool.Put(s)
 	}
 }
 
@@ -393,6 +423,12 @@ func staticFile(w uhttp.ResponseWriter, r *uhttp.Request) {
 		w.WriteHeader(uhttp.StatusNotFound)
 		return
 	}
+	// RFC 9110 §14.2 / §15.5.17: reject abusive multi-range headers before VFS open.
+	if rng := r.Header.Get("Range"); rng != "" && strings.Count(rng, ",") > 16 {
+		w.Header().Set("Connection", "close")
+		w.WriteHeader(http.StatusRequestedRangeNotSatisfiable)
+		return
+	}
 	basePath := "/data/static/" + name
 
 	gzipQ, brotliQ := parseAcceptEncoding(r)
@@ -454,8 +490,50 @@ func staticFile(w uhttp.ResponseWriter, r *uhttp.Request) {
 		w.WriteHeader(uhttp.StatusOK)
 		return
 	}
-	_, _ = w.SendFile(file, 0, size)
+	if r.TLS() != nil || size <= 64<<10 {
+		_, _ = w.SendFile(file, 0, size)
+		return
+	}
+	var sc uio.SocketConn
+	if c, ok := r.Context().Value(connValueKey{}).(uio.Conn); ok {
+		sc, _ = uio.SocketOf(c)
+	}
+	if sc != nil {
+		_ = sc.SetWriteBuffer(16 << 10)
+		_ = sc.SetLinger(0)
+	}
+	bp := staticCopyPool.Get().(*[]byte)
+	_, copyErr := io.CopyBuffer(struct{ io.Writer }{w}, file, *bp)
+	staticCopyPool.Put(bp)
+	if sc != nil && copyErr == nil {
+		_ = sc.SetLinger(-1)
+	}
 }
+
+type connValueKey struct{}
+
+type rawConnCtx struct {
+	c uio.Conn
+}
+
+func (x rawConnCtx) Deadline() (time.Time, bool) { return time.Time{}, false }
+func (x rawConnCtx) Done() <-chan struct{}       { return nil }
+func (x rawConnCtx) Err() error                  { return nil }
+func (x rawConnCtx) Value(key any) any {
+	if key == (connValueKey{}) {
+		return x.c
+	}
+	return nil
+}
+
+func captureConnContext(_ context.Context, c uio.Conn) context.Context {
+	return rawConnCtx{c: c}
+}
+
+var staticCopyPool = sync.Pool{New: func() any {
+	b := make([]byte, 16<<10)
+	return &b
+}}
 
 // ---------- compliance (/spec and /spec/headers) ----------
 
@@ -557,38 +635,46 @@ type dbItem struct {
 }
 
 type dbQueryScratch struct {
-	items []dbItem
-	tags  []byte
+	items     []dbItem
+	tags      []byte
+	itemsResp itemsResponse
+	listResp  crudListResponse
+	buf       bytes.Buffer
+	enc       *json.Encoder
 }
 
 var (
 	emptyTagsJSON = json.RawMessage("[]")
 	nullJSONBytes = []byte("null")
 	dbItemsPool   = sync.Pool{New: func() any {
-		return &dbQueryScratch{
+		sc := &dbQueryScratch{
 			items: make([]dbItem, 0, 64),
 			tags:  make([]byte, 0, 4096),
 		}
-	}}
-	dbJSONBufPool = sync.Pool{New: func() any {
-		b := &bytes.Buffer{}
-		b.Grow(16 << 10)
-		return b
+		sc.buf.Grow(16 << 10)
+		sc.enc = json.NewEncoder(&sc.buf)
+		sc.enc.SetEscapeHTML(false)
+		return sc
 	}}
 )
 
 func putDBQueryScratch(sc *dbQueryScratch) {
-	clear(sc.items)
-	sc.items = sc.items[:0]
+	sc.itemsResp.Items = nil
+	sc.listResp.Items = nil
 	if cap(sc.items) > 256 {
 		sc.items = make([]dbItem, 0, 64)
+	} else {
+		sc.items = sc.items[:0]
 	}
 	if cap(sc.tags) > 64<<10 {
+		clear(sc.items[:cap(sc.items)])
 		sc.tags = make([]byte, 0, 4096)
 	} else {
 		sc.tags = sc.tags[:0]
 	}
-	dbItemsPool.Put(sc)
+	if sc.buf.Cap() <= 256<<10 {
+		dbItemsPool.Put(sc)
+	}
 }
 
 const (
@@ -729,19 +815,17 @@ func writeJSON(w uhttp.ResponseWriter, status int, v any) {
 	_, _ = w.Write(body)
 }
 
-func writeJSONPooled(w uhttp.ResponseWriter, status int, v any) {
-	buf := dbJSONBufPool.Get().(*bytes.Buffer)
-	buf.Reset()
-	enc := json.NewEncoder(buf)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(v); err != nil {
-		if buf.Cap() <= 256<<10 {
-			dbJSONBufPool.Put(buf)
-		}
+func dbContext() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), dbTimeout)
+}
+
+func writeScratchJSON(w uhttp.ResponseWriter, status int, sc *dbQueryScratch, v any) {
+	sc.buf.Reset()
+	if err := sc.enc.Encode(v); err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	body := buf.Bytes()
+	body := sc.buf.Bytes()
 	if len(body) > 0 && body[len(body)-1] == '\n' {
 		body = body[:len(body)-1]
 	}
@@ -752,9 +836,6 @@ func writeJSONPooled(w uhttp.ResponseWriter, status int, v any) {
 		w.WriteHeader(status)
 	}
 	_, _ = w.Write(body)
-	if buf.Cap() <= 256<<10 {
-		dbJSONBufPool.Put(buf)
-	}
 }
 
 type itemsResponse struct {
@@ -777,7 +858,7 @@ func asyncDb(w uhttp.ResponseWriter, r *uhttp.Request) {
 		writeEmptyItems(w)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	ctx, cancel := dbContext()
 	defer cancel()
 	sc := dbItemsPool.Get().(*dbQueryScratch)
 	items, err := queryItemsInto(ctx, p, sc,
@@ -789,31 +870,26 @@ func asyncDb(w uhttp.ResponseWriter, r *uhttp.Request) {
 		writeEmptyItems(w)
 		return
 	}
-	writeJSONPooled(w, http.StatusOK, itemsResponse{Items: items, Count: len(items)})
+	sc.itemsResp = itemsResponse{Items: items, Count: len(items)}
+	writeScratchJSON(w, http.StatusOK, sc, &sc.itemsResp)
 	putDBQueryScratch(sc)
 }
-
-//go:embed fortunes.html
-var fortunesTemplateSrc string
-
-var fortunesTmpl = template.Must(template.New("fortunes.html").Parse(fortunesTemplateSrc))
 
 type Fortune struct {
 	ID      int
 	Message string
 }
 
-var (
-	fortunesSlicePool = sync.Pool{New: func() any {
-		s := make([]Fortune, 0, 256)
-		return &s
-	}}
-	fortunesBufPool = sync.Pool{New: func() any {
-		b := &bytes.Buffer{}
-		b.Grow(32 << 10)
-		return b
-	}}
-)
+var fortunesSlicePool = sync.Pool{New: func() any {
+	s := make([]Fortune, 0, 256)
+	return &s
+}}
+
+var fortunesBufPool = sync.Pool{New: func() any {
+	b := &bytes.Buffer{}
+	b.Grow(32 << 10)
+	return b
+}}
 
 func fortunes(w uhttp.ResponseWriter, r *uhttp.Request) {
 	p := loadPgPool()
@@ -821,7 +897,7 @@ func fortunes(w uhttp.ResponseWriter, r *uhttp.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	ctx, cancel := dbContext()
 	defer cancel()
 
 	rows, err := p.Query(ctx, "SELECT id, message FROM fortune")
@@ -835,9 +911,10 @@ func fortunes(w uhttp.ResponseWriter, r *uhttp.Request) {
 		var f Fortune
 		if err := rows.Scan(&f.ID, &f.Message); err != nil {
 			rows.Close()
-			clear(list)
-			*sp = list[:0]
-			fortunesSlicePool.Put(sp)
+			if cap(list) <= 512 {
+				*sp = list[:0]
+				fortunesSlicePool.Put(sp)
+			}
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
@@ -845,9 +922,10 @@ func fortunes(w uhttp.ResponseWriter, r *uhttp.Request) {
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		clear(list)
-		*sp = list[:0]
-		fortunesSlicePool.Put(sp)
+		if cap(list) <= 512 {
+			*sp = list[:0]
+			fortunesSlicePool.Put(sp)
+		}
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
@@ -862,14 +940,12 @@ func fortunes(w uhttp.ResponseWriter, r *uhttp.Request) {
 
 	buf := fortunesBufPool.Get().(*bytes.Buffer)
 	buf.Reset()
-	err = fortunesTmpl.Execute(buf, list)
+	err = fortunesPage(list).Render(context.Background(), buf)
 
-	clear(list)
 	if cap(list) <= 512 {
 		*sp = list[:0]
 		fortunesSlicePool.Put(sp)
 	}
-
 	if err != nil {
 		if buf.Cap() <= 256<<10 {
 			fortunesBufPool.Put(buf)
@@ -937,7 +1013,7 @@ func crudList(w uhttp.ResponseWriter, r *uhttp.Request) {
 		page = 1
 	}
 	limit := clamp(queryInt(r, "limit", 10), 1, 50)
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	ctx, cancel := dbContext()
 	defer cancel()
 	sc := dbItemsPool.Get().(*dbQueryScratch)
 	items, err := queryItemsInto(ctx, p, sc,
@@ -948,7 +1024,8 @@ func crudList(w uhttp.ResponseWriter, r *uhttp.Request) {
 		dbQueryFailed(w)
 		return
 	}
-	writeJSONPooled(w, http.StatusOK, crudListResponse{Items: items, Total: len(items), Page: page, Limit: limit})
+	sc.listResp = crudListResponse{Items: items, Total: len(items), Page: page, Limit: limit}
+	writeScratchJSON(w, http.StatusOK, sc, &sc.listResp)
 	putDBQueryScratch(sc)
 }
 
@@ -987,7 +1064,7 @@ func crudCreate(w uhttp.ResponseWriter, r *uhttp.Request) {
 	if b.Category == "" {
 		b.Category = "test"
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	ctx, cancel := dbContext()
 	defer cancel()
 	var id int
 	err = p.QueryRow(ctx,
@@ -1018,7 +1095,7 @@ func crudRead(w uhttp.ResponseWriter, r *uhttp.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	ctx, cancel := dbContext()
 	defer cancel()
 	key := "crud:" + strconv.Itoa(id)
 	if rdb != nil {
@@ -1078,7 +1155,7 @@ func crudUpdate(w uhttp.ResponseWriter, r *uhttp.Request) {
 	if b.Name == "" {
 		b.Name = "Updated"
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	ctx, cancel := dbContext()
 	defer cancel()
 	tag, err := p.Exec(ctx,
 		"UPDATE items SET name = $1, price = $2, quantity = $3 WHERE id = $4",
@@ -1181,20 +1258,20 @@ func (cr *certReloader) getCertificate(*tls.ClientHelloInfo) (*tls.Certificate, 
 	return &pair, nil
 }
 
-func serverOptions(handler uhttp.Handler, readBuf int) uhttp.Options {
+func serverOptions(handler uhttp.Handler, readBuf, maxOutbound int, writeTimeout time.Duration) uhttp.Options {
 	return uhttp.Options{
 		Handler:             handler,
 		ReusePort:           true,
 		ReadBufferSize:      readBuf,
 		MaxBodyBytes:        1 << 20,
-		MaxOutboundBuffered: 256 << 10,
+		MaxOutboundBuffered: maxOutbound,
 		BodyTimeout:         10 * time.Second,
-		WriteTimeout:        10 * time.Second,
+		WriteTimeout:        writeTimeout,
 	}
 }
 
 func startTLSServer(addr string, handler uhttp.Handler, tlsCfg *tls.Config) *uhttp.Server {
-	srv := uhttp.NewServer(serverOptions(handler, 32<<10))
+	srv := uhttp.NewServer(serverOptions(handler, 32<<10, 256<<10, 5*time.Second))
 	go func() {
 		if err := srv.Serve(); err != nil {
 			log.Printf("tls server %s: %v", addr, err)
@@ -1251,7 +1328,9 @@ func main() {
 	if addr == "" {
 		addr = ":8080"
 	}
-	server := uhttp.NewServer(serverOptions(handler, 0))
+	plainOpts := serverOptions(handler, 0, 32<<10, 2*time.Second)
+	plainOpts.ConnContext = captureConnContext
+	server := uhttp.NewServer(plainOpts)
 
 	var tlsServer *uhttp.Server
 	if cfg, ok := loadStaticTLSConfig("/certs/server.crt", "/certs/server.key"); ok {

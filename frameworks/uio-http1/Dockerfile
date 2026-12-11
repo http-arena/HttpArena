@@ -2,7 +2,7 @@ FROM golang:1.27-alpine AS build
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
-COPY main.go fortunes.html ./
+COPY main.go fortunes_templ.go ./
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o server .
 
 FROM scratch
