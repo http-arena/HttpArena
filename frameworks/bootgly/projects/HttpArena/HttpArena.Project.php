@@ -4,6 +4,7 @@ namespace HttpArena;
 
 
 use function fclose;
+use function fread;
 use function fwrite;
 use function getenv;
 use function is_readable;
@@ -18,11 +19,15 @@ use function stream_context_create;
 use function stream_get_contents;
 use function stream_set_timeout;
 use function stream_socket_client;
+use function strlen;
+use function substr;
+use function unpack;
 use function usleep;
 use RuntimeException;
 
 use Bootgly\API\Endpoints\Server\Modes;
 use Bootgly\API\Projects\Project;
+use Bootgly\WPI\Modules\HTTP\Protocols;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Configs as ServerConfigs;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Events;
@@ -76,12 +81,71 @@ return new Project(
                   // ! Every read waits only for what is left of the deadline
                   $wait = min(2.0, max(0.001, $deadline - microtime(true)));
                   stream_set_timeout($Socket, (int) $wait, (int) (($wait - (int) $wait) * 1_000_000));
-                  @fwrite($Socket, "GET /baseline2?a=1&b=2 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
-                  $response = (string) @stream_get_contents($Socket);
-                  fclose($Socket);
 
-                  $answered = str_ends_with($response, "\r\n\r\n3");
-                  $reason = $response === '' ? 'no response' : 'unexpected response';
+                  if ($sibling === 8082) {
+                     // # :8082 runs Protocols::HTTP2 — probe with h2c prior knowledge (preface + empty SETTINGS + HEADERS)
+                     @fwrite(
+                        $Socket,
+                        "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
+                        . "\x00\x00\x00\x04\x00\x00\x00\x00\x00"
+                        . "\x00\x00\x21\x01\x05\x00\x00\x00\x01"
+                        . "\x82\x86\x04\x12/baseline2?a=1&b=2\x01\x09localhost"
+                     );
+                     $buffer = '';
+                     $body = '';
+                     $received = false;
+                     $ended = false;
+                     while ($ended === false) {
+                        $chunk = @fread($Socket, 4096);
+                        if ($chunk === false || $chunk === '') {
+                           break;
+                        }
+                        $received = true;
+                        $buffer .= $chunk;
+
+                        while (strlen($buffer) >= 9) {
+                           /** @var array{len: int, type: int, flags: int, stream: int} $frame */
+                           $frame = unpack('Nlen/Ctype/Cflags/Nstream', "\x00" . substr($buffer, 0, 9));
+                           $length = $frame['len'];
+                           if (strlen($buffer) < 9 + $length) {
+                              break;
+                           }
+
+                           $payload = substr($buffer, 9, $length);
+                           $buffer = substr($buffer, 9 + $length);
+                           $type = $frame['type'];
+                           $stream = $frame['stream'] & 0x7FFFFFFF;
+
+                           if ($type === 0x00 && $stream === 1) {
+                              $body .= $payload;
+                              if (($frame['flags'] & 0x01) !== 0) {
+                                 $ended = true;
+                                 break;
+                              }
+                           }
+                           else if (
+                              $type === 0x03
+                              || $type === 0x07
+                              || ($type === 0x01 && $stream === 1 && ($frame['flags'] & 0x01) !== 0)
+                           ) {
+                              $ended = true;
+                              break;
+                           }
+                        }
+                     }
+                     fclose($Socket);
+
+                     $answered = $body === '3';
+                     $reason = $received === false ? 'no response' : 'unexpected response';
+                  }
+                  else {
+                     @fwrite($Socket, "GET /baseline2?a=1&b=2 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+                     $response = (string) @stream_get_contents($Socket);
+                     fclose($Socket);
+
+                     $answered = str_ends_with($response, "\r\n\r\n3");
+                     $reason = $response === '' ? 'no response' : 'unexpected response';
+                  }
                }
                else {
                   $reason = $error !== '' ? $error : "connection error {$code}";
@@ -108,6 +172,14 @@ return new Project(
                port: $port,
                // # One worker per available core
                workers: max(1, (int) shell_exec('nproc')),
+               protocols: match ($port) {
+                  // # HTTP/1.1 only on :8081
+                  8081 => Protocols::HTTP1,
+                  // # HTTP/2 only on :8082 (h2c): invalid prefaces answer GOAWAY(PROTOCOL_ERROR)
+                  8082 => Protocols::HTTP2,
+                  // # :8080 (cleartext) and :8443 (TLS ALPN h2, http/1.1) keep auto negotiation
+                  default => Protocols::Auto,
+               },
                secure: match ($port) {
                   // # HTTP/1.1 only on :8081
                   8081 => [
@@ -122,7 +194,7 @@ return new Project(
                      'local_pk' => $key,
                      'verify_peer' => false,
                   ],
-                  // # :8080 and :8082 are cleartext: HTTP/1.1 and prior-knowledge HTTP/2 (h2c)
+                  // # :8080 (HTTP/1.1 + prior-knowledge h2c) and :8082 (h2c only) are cleartext
                   default => null,
                },
             ),

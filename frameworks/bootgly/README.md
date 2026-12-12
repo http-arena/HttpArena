@@ -8,9 +8,9 @@ https://bootgly.com
 
 ## Stack
 
-- **Language:** PHP 8.4
+- **Language:** PHP 8.5
 - **Engine:** Bootgly HTTP Server CLI (one worker per core)
-- **Image:** the official `bootgly/bootgly.kit` image, with this entry's project baked into `projects/`
+- **Image:** `php:8.5-cli-bookworm` with the framework, Console/Web platforms, and production `zz-bootgly.ini` copied from the pinned official `bootgly/bootgly.kit` image, plus this entry's project baked into `projects/`
 
 ## Endpoints
 
@@ -24,7 +24,7 @@ https://bootgly.com
 | `/async-db?min=X&max=Y&limit=N` | GET | Price-range query on PostgreSQL through the async `Database` response resource |
 | `/fortunes` | GET | Reads all `fortune` rows from PostgreSQL, appends the runtime row, sorts ordinally by message and renders `views/fortunes.template.php` through `Response->View` |
 | `/echo` | POST | Returns the request body verbatim (`application/octet-stream`) |
-| `/static/{file}` | GET, HEAD | Files from the mounted `/data/static`, read from disk per request by the Web platform's `Statics` handler (404 when missing) |
+| `/static/{file}` | GET, HEAD | Files from the mounted `/data/static`, served by the Web platform's `Statics` handler (`precompressed: true`, bounded per-worker LRU cache with per-request live disk validation, 404 when missing) |
 | `/ws` | GET (upgrade) | WebSocket echo on :8080: each text or binary message comes back as it arrived |
 | `/spec` | GET, HEAD, POST, OPTIONS | Compliance route on :8080, :8443 and :8082: `spec ok` (plain text), the POST body verbatim, `Allow` on OPTIONS |
 | `/spec/headers` | GET, POST | Every request header as the server stored it, one `Name: Value` line per value |
@@ -33,9 +33,11 @@ The project lives in `projects/HttpArena/`: `HttpArena.Project.php` boots the se
 `router/HttpArena.SAPI.php` holds the routes and `configs/database/` maps `DATABASE_URL` and
 `DATABASE_MAX_CONN` (split across the workers' pools). The same router serves four listeners: the
 plain one on :8080 (HTTP/1.1, and HTTP/2 with prior knowledge) launches the others as daemons —
-:8082 (h2c) always, and, when `/certs` is mounted, :8081 (HTTPS, HTTP/1.1 only) and :8443 (HTTPS,
-ALPN `h2`, `http/1.1`) — and starts only once each of them answers a request, exiting with an
-error when one does not. `static` is a link to `/data/static`, the folder the `Statics` handler
-is jailed to. `/ws` upgrades the connection on the HTTP server's own port to a WebSocket session
-of an `Upgrade` endpoint (the framework's own handshake, session engine and frame codec, with its
-default limits); the endpoint is built at the top of the router file, before the workers fork.
+:8082 (HTTP/2-only h2c via `Protocols::HTTP2`) always, and, when `/certs` is mounted, :8081
+(HTTPS, HTTP/1.1 only via `Protocols::HTTP1`) and :8443 (HTTPS, ALPN `h2`, `http/1.1`) — and
+starts only once each of them answers a request, exiting with an error when one does not. `static`
+is a link to `/data/static`, the folder the `Statics` handler is jailed to (`precompressed: true`
+with the handler's bounded per-worker LRU cache and default per-request disk revalidation). `/ws`
+upgrades the connection on the HTTP server's own port to a WebSocket session of an `Upgrade`
+endpoint (the framework's own handshake, session engine and frame codec, with its default limits);
+the endpoint is built at the top of the router file, before the workers fork.

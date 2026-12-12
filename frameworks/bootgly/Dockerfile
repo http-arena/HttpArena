@@ -1,9 +1,35 @@
-# The official Bootgly kit image: PHP 8.4 + the framework + its Console and Web platforms
-ARG BOOTGLY_KIT=bootgly/bootgly.kit:1.4.18
-FROM ${BOOTGLY_KIT}
+# Multi-stage: PHP 8.5 runtime + Bootgly kit (framework, Console & Web platforms, zz-bootgly.ini)
+ARG BOOTGLY_KIT=bootgly/bootgly.kit:1.5.0-alpha.2
+FROM ${BOOTGLY_KIT} AS kit
+
+FROM php:8.5-cli-bookworm
+
+# Native extensions matching bootgly.kit/Dockerfile (opcache is built into PHP 8.5)
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends libonig-dev; \
+    docker-php-ext-install -j"$(nproc)" pcntl sockets shmop sysvshm sysvsem mbstring; \
+    apt-get purge -y libonig-dev; \
+    rm -rf /var/lib/apt/lists/*
+
+# Framework, Console/Web platforms, and production OPcache/JIT tuning from the pinned kit image
+COPY --from=kit /bootgly /bootgly
+COPY --from=kit /usr/local/etc/php/conf.d/zz-bootgly.ini /usr/local/etc/php/conf.d/zz-bootgly.ini
+
+# Runtime identity, global CLI symlink, and storage permissions matching bootgly.kit/Dockerfile
+RUN groupadd --system bootgly && \
+    useradd --system --gid bootgly --home-dir /bootgly --shell /usr/sbin/nologin bootgly && \
+    ln -s /bootgly/bootgly /usr/local/bin/bootgly && \
+    chown bootgly:bootgly /bootgly/storage/logs /bootgly/storage/sessions && \
+    chmod 0700 /bootgly/storage/sessions
+
+WORKDIR /bootgly
+ENV BOOTGLY_DOCKER=1
+STOPSIGNAL SIGTERM
 
 # The project registry and the HttpArena project, baked into the kit's projects/
 COPY projects/ /bootgly/projects/
 
 # The server, in the foreground
+ENTRYPOINT ["/bootgly/Bootgly/@/__docker__/entrypoint.sh"]
 CMD ["project", "HttpArena", "start", "-f"]
