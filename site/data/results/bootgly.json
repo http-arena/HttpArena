@@ -522,26 +522,6 @@
       "status_4xx": 0,
       "status_5xx": 0
     },
-    "pipelined-4096": {
-      "framework": "bootgly",
-      "language": "PHP",
-      "rps": 4304560,
-      "avg_latency": "15.23ms",
-      "p99_latency": "21.30ms",
-      "max_latency": "",
-      "cpu": "6324.8%",
-      "memory": "522MiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "492.49MB/s",
-      "reconnects": 0,
-      "status_2xx": 21522800,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "static-h2-1024": {
       "framework": "bootgly",
       "language": "PHP",

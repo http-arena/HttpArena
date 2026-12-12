@@ -45,13 +45,12 @@ OUT = ROOT / "site" / "leaderboard" / "data.js"
 #
 # The three flags are three leagues, not three strictness levels. engineScored
 # narrows the framework set — an engine is scored on a subset of what a
-# framework is. infraScored does not: proxies are scored on Pipelined, which
-# frameworks stopped scoring in #1058, so `is` is read on its own rather than
+# framework is. infraScored does not: proxies are scored on Static TLS, which
+# frameworks stopped scoring in #1290, so `is` is read on its own rather than
 # behind `s`. scoredForType() in index.html is the one place that decides.
 CATALOG = [
     ("Connection", [
         ("baseline",     "Baseline",    "Mixed GET/POST with query parsing.",       [4096,16384],    [4096],     True,True,True),
-        ("pipelined",    "Pipelined",   "16x batched HTTP/1.1 pipelining (reference).", [4096,16384],    [4096],     False,False,True),
         ("limited-conn", "Short-lived", "Connections close after 10 requests.",     [4096],          [4096],     True,True,True),
     ]),
     ("Concurrency", [
@@ -68,28 +67,21 @@ CATALOG = [
         # the first field is measured.
         ("uneven-con", "UNEVEN-CON", "The baseline GET once the connections of all but two of the server's CPUs have gone quiet, 1,024 busy (reference).",
                                                     [64000],             [64000],         False,False,False),
-        # The held-connection profiles: a fleet of keep-alive connections held
+        # The held-connection profile: a fleet of keep-alive connections held
         # open, with the baseline GET paced across it at one request per
-        # connection every four seconds. They sit here because what they vary is
+        # connection every four seconds. It sits here because what it varies is
         # how many connections are open, which is this group's question. Paced,
-        # so they carry a fixed-rate score (latency_score.HELD): what holding the
+        # so it carries a fixed-rate score (latency_score.HELD): what holding the
         # fleet costs - CPU per request, memory, p50 and p99 - against the best
         # in the field, times the share of the rate delivered.
         #
-        # CON-1M, CON-1M-TLS: a step ramp on gcannon, from 1,024 connections, 100K
+        # CON-1M: a step ramp on gcannon, from 1,024 connections, 100K
         # more a step, up to a million, stopped at the first step whose connections
         # fail or whose p99 goes over 1 s (after up to three windows); the row is the last step that passed (latency_score.RAMPED). Scored
         # for frameworks and engines, not infrastructure, like the other
         # fixed-rate profiles.
         ("connections-1m", "CON-1M", "Score out of 100: connections held on a ramp to one million (100K a step, one request per connection every 4 s), times CPU per request, memory per connection, p50 and p99 at the last step held.",
                                                     [1000000],           [1000000],       True,True,False),
-        ("connections-1m-tls", "CON-1M-TLS", "Score out of 100: TLS 1.3 sessions held on a ramp to one million (100K a step, one request per connection every 4 s), times CPU per request, memory per connection, p50 and p99 at the last step held.",
-                                                    [1000000],           [1000000],       True,True,False),
-        # CON-5M: five million at 1.25M req/s on gcannon. Reference-only, and it
-        # runs only for the entries on scripts/connections-5m-allowlist.json: the
-        # server may grow to 128 GiB, so the field is chosen rather than open.
-        ("connections-5m", "CON-5M", "Score out of 100 (reference): CPU per request, memory, p50 and p99 latency with five million held connections at 1.25M req/s.",
-                                                    [5000000],           [5000000],       False,False,False),
     ]),
     ("Efficiency", [
         # Scored, on the same terms as latency-1m below: the rate is pinned, so
@@ -170,15 +162,14 @@ CATALOG = [
 # Weights. A profile's 0-1000 is multiplied by its weight before the composite
 # adds it up: 0 where the profile is not scored for the entry's league, 1 for any
 # other profile - except the ones in a group here. Each pair measures one thing
-# twice (holding a million connections, with and without TLS; CPU and tails at a
-# pinned rate, saturating and near idle; JSON, compressed and over TLS), so the
-# scored profiles of a group share a weight of 1 between them - 0.5 apiece - and
-# count as one test. A league that scores only one of a pair gives that one the
-# whole 1. The user: "lets group up some tests so their sum weight should be 1".
+# twice (CPU and tails at a pinned rate, saturating and near idle; JSON,
+# compressed and over TLS), so the scored profiles of a group share a weight of
+# 1 between them - 0.5 apiece - and count as one test. A league that scores only
+# one of a pair gives that one the whole 1. The user: "lets group up some tests
+# so their sum weight should be 1".
 # Carried on each profile in data.js as "group"; weightForType() in index.html
 # and _weight_for() below read it.
 WEIGHT_GROUP = {
-    "connections-1m": "connections", "connections-1m-tls": "connections",
     "latency-1m": "latency", "latency-10k": "latency",
     "json-comp": "json", "json-tls": "json",
 }
@@ -221,7 +212,6 @@ EFF_FIELDS = ("cpu_usec", "cpu_per_req_us", "rate_ratio", "target_rate",
 # page (docs ids differ from profile ids; TLS gRPC variants share one page).
 PROFILE_DOC = {
     "baseline":         "test-profiles/h1/baseline/implementation",
-    "pipelined":        "test-profiles/h1/pipelined/implementation",
     "limited-conn":     "test-profiles/h1/short-lived/implementation",
     "uneven-con":       "test-profiles/h1/uneven-con/implementation",
     "json":             "test-profiles/h1/json/implementation",
@@ -232,9 +222,7 @@ PROFILE_DOC = {
     "async":            "test-profiles/h1/async/implementation",
     "latency-1m":      "test-profiles/h1/latency-1m/implementation",
     "latency-10k":     "test-profiles/h1/latency-10k/implementation",
-    "connections-1m":     "test-profiles/h1/connections/implementation",
-    "connections-1m-tls": "test-profiles/h1/connections/implementation",
-    "connections-5m":     "test-profiles/h1/connections/implementation",
+    "connections-1m":   "test-profiles/h1/connections/implementation",
     # The database profiles rank on their own board but keep their docs under
     # h1/: those pages are linked from outside, so their URLs stay.
     "async-db":         "test-profiles/h1/async-database/implementation",
@@ -588,7 +576,7 @@ def _md_to_html(body, curdir, ids):
 
 def _typerules(a, curdir, ids):
     spec = [("standard", "Standard", "#22c55e"), ("tuned", "Tuned", "#eab308"), ("engine", "Engine", "#dc2626")]
-    # Infrastructure is scored on 11 of the profiles, not all of them, so its tab
+    # Infrastructure is scored on some of the profiles, not all of them, so its tab
     # appears only where the page actually states a rule for it. The other three
     # always render — an empty Standard panel is a page to fix, an absent
     # Infrastructure one just means proxies don't run that profile.
@@ -1177,8 +1165,8 @@ def _doc_source_path(did):
 
 
 def write_sitemap(content, fw_entries=(), lang_pages=(), compare_pages=(), views=()):
-    """Root, every view of the board, /frameworks/, /compare/, /sponsors/, every language summary and
-    comparison, every framework and every /docs/<id>/."""
+    """Root, every view of the board, /frameworks/, /compare/, /sponsors/, /tiers/, every language
+    summary and comparison, every framework and every /docs/<id>/."""
     # frameworks.json is in here because it supplies the type, mode, language,
     # repo and description on every framework page - dating those pages from the
     # results alone missed metadata edits entirely.
@@ -1192,6 +1180,7 @@ def write_sitemap(content, fw_entries=(), lang_pages=(), compare_pages=(), views
     # dated from its own source, not the benchmark data's
     sp_src = str(SPONSORS.relative_to(ROOT))
     urls.append((SITE + "/sponsors/", _last_commit_dates(sp_src).get(sp_src)))
+    urls.append((SITE + "/tiers/", newest))
     for lang in compare_pages:
         urls.append((SITE + _compare_url(lang), newest))
     # A framework page is dated from the whole corpus, not from its own results
@@ -1335,9 +1324,8 @@ _LAT_CACHE: dict[str, dict] = {}
 def lat_scores(pid):
     if pid in _LAT_CACHE:
         return _LAT_CACHE[pid]
-    # The exact profile's keys: "connections-1m-" also starts every
-    # "connections-1m-tls-<conns>" key. p50 and mem are read by the
-    # held-connection profiles' score only (latency_score.HELD).
+    # The exact profile's keys, not every key that starts with its id. p50 and
+    # mem are read by the held-connection score only (latency_score.HELD).
     rows = [{"fw": r.get("framework") or r.get("fw"),
              "rps": r.get("rps") or 0,
              "cpu": r.get("cpu_per_req_us"),
@@ -1362,7 +1350,7 @@ def lat_scores(pid):
 def _scored_type(p, t):
     """scoredForType() in index.html, for one profile and one entry type.
     infraScored is read before the `scored` short-circuit, not behind it: the
-    infra set is not a subset of the framework set — it counts Pipelined, which
+    infra set is not a subset of the framework set - it counts Static TLS, which
     frameworks do not."""
     if t == "infrastructure":
         return bool(p["infraScored"])
@@ -1539,10 +1527,10 @@ def badge_composite(agg, profiles, meta, scope, types, show_tuned=True, lang=Non
                 # `any_result` is the board's row test and is deliberately wider
                 # than the score: an entry whose only results in this family sit
                 # on profiles that do not count for its tier still occupies a
-                # row, at 0. pico is one — an engine whose h1 results are json
-                # (not engineScored) and pipelined (reference-only). Dropping
-                # those rows here made the badge's field one short of what the
-                # board renders, which is a number people can count (#1149).
+                # row, at 0. pico was one, an engine whose h1 results all sat on
+                # profiles engines are not scored on. Dropping those rows here
+                # made the badge's field one short of what the board renders,
+                # which is a number people can count (#1149).
                 any_result = True
                 if is_scored(pid, fw):
                     # 0-1000 per profile, times the profile's weight; mirrors
@@ -2062,8 +2050,8 @@ def write_llms_txt(tree, content, families, fw_lang, current, round_name, profil
         "a page of its own, linked below, with its table in the HTML. The composite rankings are "
         "repeated here as text. Scores are the composite: each profile is worth its weight times "
         "1,000 to the best entry in the field - a weight of 1, or 0.5 apiece for two profiles that "
-        "measure one thing (CON-1M and CON-1M-TLS, Latency-1M and Latency-10K, JSON Compressed and "
-        "JSON TLS) - and a framework's score is the sum over the profiles of that family, scaled "
+        "measure one thing (Latency-1M and Latency-10K, JSON Compressed and JSON TLS) - and a "
+        "framework's score is the sum over the profiles of that family, scaled "
         "by its completeness factor - the entry loses 2.5% for each of routing, middleware, the "
         "request it hands you and the response it builds that it does not do, so the factor runs "
         "from 1.00 down to 0.90. Engine and infrastructure entries are not graded on it.",
@@ -2266,7 +2254,7 @@ def _board_seo(rows, fw_lang, current, round_name, n_profiles, n_entries,
     return qa, (
         "<h2>What HttpArena measures</h2>"
         "<p>Every framework, HTTP engine and reverse proxy in the ranking above runs the same "
-        "%d test profiles - plain and pipelined requests, JSON, compression, TLS, uploads, static "
+        "%d test profiles - plain requests, JSON, compression, TLS, uploads, static "
         "files, Postgres, templates and mixed endpoints - on one dedicated machine, in a "
         "container pinned to its own cores. Nothing is self-reported: the implementations are in "
         "the public repository and the raw numbers behind every row are published with them.</p>"
@@ -4003,6 +3991,134 @@ def build_sponsors_page():
     return len(sp.get("organizations", [])) + len(sp.get("people", []))
 
 
+# ── /tiers/ ──────────────────────────────────────────────────────────────────
+# Every framework entry under its tier (meta.json's type), with a vote on the
+# tier each one belongs in. The page is the list, and reads without JavaScript;
+# /assets/sr/tiers.js fetches the votes from the lambda's api/votes when it
+# opens and sends a visitor's back there, anonymous (site/lambda/TierVotes.cs).
+TIERS_OUT = GEN / "tiers"
+
+# What each tier means, in the words of the framework entry rules
+# (site/content/docs/add-framework/implementation-rules/frameworks/_index.md):
+# change both together.
+_TIER_TEXT = {
+    "flagship": "Proven in production. Real applications are built on it and operated on it "
+                "at scale, and it is actively maintained.",
+    "emerging": "A genuine, working server that is not yet production-proven: young, niche, "
+                "or without real deployments to point to.",
+    "experimental": "Very new work that has not proved itself yet. Ranked alongside "
+                    "frameworks, but hidden by default on the leaderboard.",
+}
+
+
+def _tier_row(fw, lang, tier):
+    """One entry: its name and language, a button per tier (the one it is in
+    marked), and the bar the votes fill. The script enables the buttons."""
+    e = _html.escape
+    buttons = "".join(
+        '<button type="button" class="tv-b tv-%s%s" data-t="%s" aria-pressed="false" disabled>'
+        '<span class="tv-l">%s</span>%s<span class="tv-c"></span></button>'
+        % (t, " now" if t == tier else "", t, TYPE_LABEL[t],
+           '<span class="tv-sr"> (its tier now)</span>' if t == tier else "")
+        for t in MODE_TYPES)
+    meter = "".join('<i class="tv-%s"></i>' % t for t in MODE_TYPES)
+    return ('<li class="tv-row" data-fw="%s" data-tier="%s" data-find="%s">'
+            '<span class="tv-name"><a href="%s">%s</a><span class="tv-lang">%s</span>'
+            '<span class="tv-tag"></span></span>'
+            '<span class="tv-vote" role="group" aria-label="Where %s belongs">%s</span>'
+            '<span class="tv-meter" aria-hidden="true">%s</span></li>'
+            % (e(fw), tier, e((fw + " " + (lang or "")).lower()), _fw_url(fw), e(fw),
+               e(lang or ""), e(fw), buttons, meter))
+
+
+def _tiers_page(entries):
+    """/tiers/: [(fw, lang, tier)] of the three framework tiers, one section each."""
+    e = _html.escape
+    url = SITE + "/tiers/"
+    title = "Framework tiers: vote on where each entry belongs"
+    desc = ("Every web framework on HttpArena is flagship, emerging or experimental, by how "
+            "proven it is in production. See each entry's tier, and vote anonymously on where "
+            "it belongs.")
+    by_tier = {t: [] for t in MODE_TYPES}
+    for fw, lang, tier in entries:
+        by_tier[tier].append((fw, lang))
+    jump = "".join('<a class="tv-%s" href="#%s">%s <b>%d</b></a>'
+                   % (t, t, TYPE_LABEL[t], len(by_tier[t])) for t in MODE_TYPES)
+    sections = "".join(
+        '<section class="tv-sec tv-%s" id="%s" data-tier="%s">'
+        '<h2>%s <span class="tv-n">%d</span></h2><p class="tv-what">%s</p>'
+        '<ul class="tv-list">%s</ul></section>'
+        % (t, t, t, TYPE_LABEL[t], len(by_tier[t]), e(_TIER_TEXT[t]),
+           "".join(_tier_row(fw, lang, t)
+                   for fw, lang in sorted(by_tier[t], key=lambda x: x[0].lower())))
+        for t in MODE_TYPES)
+    graph = [
+        {"@type": "WebPage", "@id": url + "#page", "name": title, "description": desc,
+         "url": url, "inLanguage": "en", "isPartOf": {"@id": SITE + "/#website"},
+         "publisher": {"@id": SITE + "/#org"}},
+        {"@type": "BreadcrumbList", "@id": url + "#crumbs", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Tiers", "item": url}]},
+    ] + _org_nodes()
+    head = ('<!doctype html><html lang="en" data-theme=""><head>'
+            '<meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            + _THEME_INIT
+            + "<title>" + e(title) + " – HttpArena</title>"
+            + '<meta name="description" content="' + e(desc) + '">'
+            + '<link rel="canonical" href="' + url + '">'
+            + '<link rel="icon" href="/favicon.ico" sizes="any">'
+            + '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
+            + '<meta property="og:type" content="website">'
+            + '<meta property="og:site_name" content="HttpArena">'
+            + '<meta property="og:title" content="' + e(title) + '">'
+            + '<meta property="og:description" content="' + e(desc) + '">'
+            + '<meta property="og:url" content="' + url + '">'
+            + _og_meta("")
+            + _jsonld({"@context": "https://schema.org", "@graph": graph})
+            + _CSS_LINK
+            + "</head>")
+    body = ('<div class="docs-layout one-col"><main class="doc-main wide">'
+            '<article class="doc-wrap"><h1 class="doc-title">Framework tiers</h1>'
+            '<div class="doc-body tv-page">'
+            '<p class="floor-lead">Every framework entry is in one of three tiers, by how proven '
+            "it is in production. Its maintainers pick the tier, and it can be changed on review. "
+            "Think an entry is in the wrong one? Vote for the tier it belongs in; a vote for "
+            "the tier it is in says that tier is right. Votes are anonymous.</p>"
+            '<nav class="tv-jump" aria-label="Tiers">' + jump + "</nav>"
+            '<div class="tv-tools" hidden>'
+            '<input type="search" id="tvFind" placeholder="Find an entry or a language" '
+            'aria-label="Find an entry or a language" autocomplete="off" spellcheck="false">'
+            '<label class="tv-only"><input type="checkbox" id="tvMoved"> '
+            "Only entries most votes would move</label>"
+            '<p class="tv-total" id="tvTotal" role="status"></p></div>'
+            "<noscript><p class=\"tv-note\">Voting needs JavaScript. Every entry is listed below "
+            "under its tier.</p></noscript>"
+            + sections
+            + "<h2>About the votes</h2>"
+            "<p>No account, and nothing about you is kept. Your browser makes a random key and "
+            "keeps it, so that it has one vote per entry, which it can change or take back; the "
+            "server stores only a one-way hash of that key and the entry's name, so even it "
+            "cannot tell that two votes came from one browser. How many votes come from one "
+            "network is counted in memory for a day at most, so that a single network cannot "
+            "pile votes onto an entry.</p>"
+            "<p>The votes are for the maintainers to read when they review an entry's tier, "
+            "which its <code>meta.json</code> sets; they move nothing by themselves. Pick a "
+            "tier again to take your vote back. What each tier asks of an entry: "
+            '<a href="/docs/add-framework/implementation-rules/frameworks/">framework entry '
+            "rules</a>.</p>"
+            "</div></article></main></div>"
+            '<script src="/assets/sr/tiers.js" defer></script>')
+    return head + _header("tiers") + body + _THEME_TOGGLE + "</body></html>"
+
+
+def build_tiers_page(fw_entries):
+    """Write /tiers/ over the framework entries that have a page; return how many it lists."""
+    entries = [(fw, lang, kind) for fw, lang, kind in fw_entries if kind in MODE_TYPES]
+    TIERS_OUT.mkdir(parents=True, exist_ok=True)
+    (TIERS_OUT / "index.html").write_text(_tiers_page(entries), encoding="utf-8")
+    return len(entries)
+
+
 def build_compare_pages(profiles, results, lang_rows, members_by_lang, compare_langs,
                         round_name, updated, with_og=False, fw_lang=None, lang_lit=None):
     """A head-to-head page per language, the cross-language one, and the index.
@@ -4750,6 +4866,7 @@ def main():
         profiles, results, {l: s.get(DEFAULT_SCOPE, []) for l, s in lang_scopes.items()},
         members_by_lang, compare_langs, round_name, updated, has_og, fw_lang, lang_scopes)
     n_sponsors = build_sponsors_page()
+    n_tiers = build_tiers_page(fw_entries)
     n_urls, n_dated = write_sitemap(docs_content, fw_entries, lang_pages,
                                     [l for l, _n in compare_pages],
                                     board_views(profiles).values())
@@ -4776,6 +4893,7 @@ def main():
     print(f"wrote {DOCS_OUT.relative_to(ROOT)}/ - {n_pages} static doc pages")
     print(f"wrote {(OUT.parent / 'search.js').relative_to(ROOT)} - {n_search} indexed pages, {search_bytes // 1024} KB")
     print(f"wrote {SPONSORS_OUT.relative_to(ROOT)}/ - {n_sponsors} sponsors")
+    print(f"wrote {TIERS_OUT.relative_to(ROOT)}/ - {n_tiers} framework entries by tier")
     print(f"wrote {(GEN / 'sitemap.xml').relative_to(ROOT)} - {n_urls} URLs, "
           f"{n_dated} with lastmod")
     print(f"wrote {BADGE_OUT.relative_to(ROOT)}/ - {n_badges} badges over {len(badge_index)} frameworks")

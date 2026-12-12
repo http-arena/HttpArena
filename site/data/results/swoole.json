@@ -348,25 +348,6 @@
       "status_4xx": 0,
       "status_5xx": 0
     },
-    "pipelined-4096": {
-      "framework": "swoole",
-      "language": "PHP",
-      "rps": 3298449,
-      "avg_latency": "19.84ms",
-      "p99_latency": "44.50ms",
-      "cpu": "6503.7%",
-      "memory": "202MiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "487.43MB/s",
-      "reconnects": 0,
-      "status_2xx": 16492245,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "static-h2-1024": {
       "framework": "swoole",
       "language": "PHP",

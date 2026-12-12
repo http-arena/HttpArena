@@ -12,7 +12,7 @@ Both profiles run over TLS, and gcannon speaks plaintext HTTP/1.1 only. wrk hand
 
 For the static files there is a second reason. The 20 files have response sizes from 3 KB to 67 KB (brotli-compressed). At these sizes, gcannon's io_uring provided buffer ring path introduces per-completion overhead that limits throughput to ~14 GB/s on loopback. wrk's simpler epoll + `read()` approach achieves ~19 GB/s on the same workload, ensuring the load generator is never the bottleneck.
 
-For small-response plaintext tests (baseline, pipelined, JSON compression), gcannon's io_uring batched submission is faster than wrk. The tools complement each other.
+For small-response plaintext tests (baseline, JSON compression), gcannon's io_uring batched submission is faster than wrk. The tools complement each other.
 
 ## Lua rotation scripts
 

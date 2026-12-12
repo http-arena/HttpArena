@@ -478,25 +478,6 @@
       "status_4xx": 0,
       "status_5xx": 0
     },
-    "pipelined-4096": {
-      "framework": "rama",
-      "language": "Rust",
-      "rps": 4763892,
-      "avg_latency": "6.95ms",
-      "p99_latency": "37.90ms",
-      "cpu": "6270.2%",
-      "memory": "138MiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "535.95MB/s",
-      "reconnects": 0,
-      "status_2xx": 23819463,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "static-h2-1024": {
       "framework": "rama",
       "language": "Rust",

@@ -536,25 +536,6 @@
       "status_4xx": 0,
       "status_5xx": 0
     },
-    "pipelined-4096": {
-      "framework": "vanilla-epoll",
-      "language": "V",
-      "rps": 39307084,
-      "avg_latency": "1.67ms",
-      "p99_latency": "1.87ms",
-      "cpu": "6385.3%",
-      "memory": "158MiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "3.92GB/s",
-      "reconnects": 0,
-      "status_2xx": 196535424,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "production-stack-1024": {
       "framework": "vanilla-epoll",
       "language": "V",

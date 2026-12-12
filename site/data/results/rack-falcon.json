@@ -113,26 +113,6 @@
       "status_3xx": 0,
       "status_4xx": 0,
       "status_5xx": 0
-    },
-    "pipelined-4096": {
-      "framework": "rack-falcon",
-      "language": "Ruby",
-      "rps": 789716,
-      "avg_latency": "82.45ms",
-      "p99_latency": "142.20ms",
-      "max_latency": "",
-      "cpu": "6241.9%",
-      "memory": "2.1GiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "67.02MB/s",
-      "reconnects": 0,
-      "status_2xx": 3948580,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
     }
   }
 }
