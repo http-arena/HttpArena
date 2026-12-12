@@ -1,6 +1,6 @@
 # quarkus-tuned
 
-Same application as `quarkus-production`, with the server and the JVM tuned. Tuned mode. gRPC is served by `quarkus-tuned-grpc`, the same display name, with the same tuning.
+Same application as `quarkus-production`, gRPC included, with the server and the JVM tuned. Tuned mode.
 
 ## Differences from `quarkus-production`
 

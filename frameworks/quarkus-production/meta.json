@@ -10,7 +10,7 @@
     "response": true
   },
   "engine": "netty",
-  "description": "Quarkus 4 with Quarkus REST on Vert.x/Netty, JDK 25, default configuration: no JVM flags and no server settings beyond the ports, the certificates, compression and the upload size. Routing and binding are the framework's, JSON goes through Jackson.",
+  "description": "Quarkus 4 with Quarkus REST and quarkus-grpc on Vert.x/Netty, JDK 25, default configuration: no JVM flags and no server settings beyond the ports, the certificates, compression and the upload size. Routing and binding are the framework's, JSON goes through Jackson, gRPC is served by the main HTTP server.",
   "repo": "https://github.com/quarkusio/quarkus",
   "enabled": true,
   "tests": [
@@ -29,7 +29,9 @@
     "baseline-h2",
     "static-h2",
     "baseline-h2c",
-    "json-h2c"
+    "json-h2c",
+    "unary-grpc",
+    "unary-grpc-tls"
   ],
   "maintainers": []
 }

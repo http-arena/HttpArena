@@ -2237,7 +2237,7 @@
   },
   "quarkus-production": {
     "dir": "quarkus-production",
-    "description": "Quarkus 4 with Quarkus REST on Vert.x/Netty, JDK 25, default configuration: no JVM flags and no server settings beyond the ports, the certificates, compression and the upload size. Routing and binding are the framework's, JSON goes through Jackson.",
+    "description": "Quarkus 4 with Quarkus REST and quarkus-grpc on Vert.x/Netty, JDK 25, default configuration: no JVM flags and no server settings beyond the ports, the certificates, compression and the upload size. Routing and binding are the framework's, JSON goes through Jackson, gRPC is served by the main HTTP server.",
     "repo": "https://github.com/quarkusio/quarkus",
     "type": "flagship",
     "engine": "netty",
@@ -2247,21 +2247,11 @@
       "middleware": true,
       "request": true,
       "response": true
-    },
-    "variants": [
-      {
-        "dir": "quarkus-production-grpc",
-        "description": "Quarkus gRPC (quarkus-grpc) served by the main Vert.x HTTP server: h2c on 8080 and TLS on 8443, JDK 25, default configuration.",
-        "repo": "https://github.com/quarkusio/quarkus",
-        "type": "flagship",
-        "engine": "vert.x (grpc)",
-        "mode": "standard"
-      }
-    ]
+    }
   },
   "quarkus-tuned": {
     "dir": "quarkus-tuned",
-    "description": "Quarkus 4 with Quarkus REST on Vert.x/Netty, JDK 25. The same application as quarkus-production, with the server and the JVM tuned: Parallel GC and NUMA, Netty buffer checks and Vert.x URI and header validation off, the native transport, a 30s idle timeout and compression level 1.",
+    "description": "Quarkus 4 with Quarkus REST and quarkus-grpc on Vert.x/Netty, JDK 25. The same application as quarkus-production, with the server and the JVM tuned: Parallel GC and NUMA, Netty buffer checks and Vert.x URI and header validation off, the native transport, a 30s idle timeout and compression level 1.",
     "repo": "https://github.com/quarkusio/quarkus",
     "type": "flagship",
     "engine": "netty",
@@ -2271,17 +2261,7 @@
       "middleware": true,
       "request": true,
       "response": true
-    },
-    "variants": [
-      {
-        "dir": "quarkus-tuned-grpc",
-        "description": "Quarkus gRPC (quarkus-grpc) served by the main Vert.x HTTP server: h2c on 8080 and TLS on 8443, JDK 25, with the same JVM and server tuning as quarkus-tuned.",
-        "repo": "https://github.com/quarkusio/quarkus",
-        "type": "flagship",
-        "engine": "vert.x (grpc)",
-        "mode": "tuned"
-      }
-    ]
+    }
   },
   "quic-go": {
     "dir": "quic-go",

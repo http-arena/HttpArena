@@ -10,7 +10,7 @@
     "response": true
   },
   "engine": "netty",
-  "description": "Quarkus 4 with Quarkus REST on Vert.x/Netty, JDK 25. The same application as quarkus-production, with the server and the JVM tuned: Parallel GC and NUMA, Netty buffer checks and Vert.x URI and header validation off, the native transport, a 30s idle timeout and compression level 1.",
+  "description": "Quarkus 4 with Quarkus REST and quarkus-grpc on Vert.x/Netty, JDK 25. The same application as quarkus-production, with the server and the JVM tuned: Parallel GC and NUMA, Netty buffer checks and Vert.x URI and header validation off, the native transport, a 30s idle timeout and compression level 1.",
   "repo": "https://github.com/quarkusio/quarkus",
   "enabled": true,
   "tests": [
@@ -29,7 +29,9 @@
     "baseline-h2",
     "static-h2",
     "baseline-h2c",
-    "json-h2c"
+    "json-h2c",
+    "unary-grpc",
+    "unary-grpc-tls"
   ],
   "maintainers": []
 }

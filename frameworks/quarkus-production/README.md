@@ -5,18 +5,18 @@ Quarkus 4 with Quarkus REST (RESTEasy Reactive) on Vert.x/Netty, on the JVM, def
 ## Stack
 
 - **Language:** Java 25
-- **Framework:** Quarkus 4.0 (`quarkus-rest`, `quarkus-rest-jackson`)
+- **Framework:** Quarkus 4.0 (`quarkus-rest`, `quarkus-rest-jackson`, `quarkus-grpc`)
 - **Engine:** Vert.x / Netty
 - **Build:** `maven:3.9-eclipse-temurin-25` → `eclipse-temurin:25-jre` runtime, started with `java -jar quarkus-run.jar` and no JVM flags
 
-The application settings are the ports, the certificates, compression and a 25 MB request body limit. Nothing else is changed from Quarkus's defaults. gRPC is served by `quarkus-production-grpc`, the same display name.
+The application settings are the ports, the certificates, compression and a 25 MB request body limit. Nothing else is changed from Quarkus's defaults.
 
 ## Listeners
 
 | Port | Protocol | Served by |
 |------|----------|-----------|
-| 8080 | HTTP/1.1 | Quarkus |
-| 8443 | HTTP/2 and HTTP/1.1 over TLS | Quarkus (`quarkus.http.ssl-port`) |
+| 8080 | HTTP/1.1, and gRPC over h2c | Quarkus |
+| 8443 | HTTP/2 and HTTP/1.1 over TLS, gRPC included | Quarkus (`quarkus.http.ssl-port`) |
 | 8081 | HTTP/1.1 over TLS, no ALPN | `TlsListener`: a Vert.x server handed the application's Router |
 | 8082 | h2c (prior knowledge) | `H2cListener`: a Vert.x server handed the application's Router |
 
@@ -36,3 +36,4 @@ Quarkus binds one plain and one TLS port, so the other two are opened on the Ver
 | `/async-db?min=&max=&limit=` | GET | PostgreSQL range query through HikariCP |
 | `/fortunes` | GET | Fortunes page |
 | `/static/{name}` | GET | Files from `/data/static`, read from disk on every request; a `.br` or `.gz` twin is sent when the client accepts it |
+| `benchmark.BenchmarkService/GetSum` | gRPC | `a + b`, served by `quarkus-grpc` on the main HTTP server (`src/main/proto/benchmark.proto`) |
