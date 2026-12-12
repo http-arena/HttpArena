@@ -64,7 +64,7 @@ mod url {
     #[route("/")]
     pub struct Root;
 
-    #[route("/baseline11", get = baseline, post = baseline)]
+    #[route("/baseline11", get = baseline_get, post = baseline)]
     pub struct Baseline {
         pub a: Option<i64>,
         pub b: Option<i64>,
@@ -94,8 +94,13 @@ mod url {
     pub struct SpecHeaders;
 }
 
-/// baseline, limited-conn and the latency tests: the sum of the query values, plus the number
-/// in the body when there is one.
+/// baseline, limited-conn and the latency tests, GET: the sum of the query values. A GET sends
+/// no body, so this handler takes none and skips reading one.
+async fn baseline_get(Params(at): Params<url::Baseline>) -> String {
+    (at.a.unwrap_or(0) + at.b.unwrap_or(0)).to_string()
+}
+
+/// The same tests, POST: the sum of the query values plus the number in the body.
 async fn baseline(Params(at): Params<url::Baseline>, body: String) -> String {
     let number = body.trim().parse::<i64>().unwrap_or(0);
     (at.a.unwrap_or(0) + at.b.unwrap_or(0) + number).to_string()
