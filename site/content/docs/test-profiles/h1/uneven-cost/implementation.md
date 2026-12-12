@@ -32,7 +32,7 @@ Each thread is offered about as many requests a second in both windows, but in t
 
 ## What it shows
 
-The row's rps is the skewed window's, out of 256,000 offered (`rate_ratio`). It also keeps `/spin`'s share of the rate it was offered in the skewed window (`spin_ratio`), and its p99 in both windows:
+The board ranks entries on `/spin`'s share of the rate it was offered in the skewed window (`spin_ratio`), to two decimals, then on `/spin`'s p99. The row keeps that p99 for both windows. Its rps is the skewed window's, out of 256,000 offered (`rate_ratio`). `/spin` is 1.6% of the offered rate, so rps stays near 256,000 even for a server that answers half of `/spin`. What the share shows:
 
 - **A server that moves no connections**, with one event loop per CPU each keeping its own, answers about half of the `/spin` requests on the two loops, later and later: the p99 grows by seconds over the window, and the GETs that share those loops wait with them.
 - **A server that balances on requests per second** does no better. Its two overloaded threads answer *fewer* requests than the rest, so a rule that unloads the threads with the most requests never picks them.
