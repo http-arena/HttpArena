@@ -71,6 +71,11 @@ JSON_CHECK_MIN="${JSON_CHECK_MIN:-20}"
 # GET. Nothing goes quiet. gcannon reads which CPU answers each connection in a
 # closed loop, so the server's threads stay on their CPUs while it does.
 UNEVEN_COST_PER_CONN="${UNEVEN_COST_PER_CONN:-4}"
+# The wait before uneven-cost's second window, longer than uneven-con's: a server
+# that moves connections by how busy its threads are has about ten CPUs' worth to
+# move off each of two, and each connection it moves arrives behind its schedule,
+# sending what it owes at once.
+UNEVEN_COST_SKEW_SETTLE="${UNEVEN_COST_SKEW_SETTLE:-25}"
 
 # ── Build arguments ─────────────────────────────────────────────────────────
 
@@ -170,17 +175,19 @@ gcannon_build_args() {
             # uneven-cost adds the costly request, at a fixed rate: the 512 on
             # each of the two CPUs ask for 10 s of its CPU a second, at 4 a second
             # and 5 ms each.
+            local skew_settle="$UNEVEN_SKEW_SETTLE"
             if [ "$endpoint" = "uneven-cost" ]; then
                 args=("http://127.0.0.1:$PORT/"
                       --raw "$REQUESTS_DIR/get.raw,$REQUESTS_DIR/uneven-cost-spin.raw"
                       --rate "$(( conns * UNEVEN_COST_PER_CONN ))" --skew-cost)
+                skew_settle="$UNEVEN_COST_SKEW_SETTLE"
             else
                 args=("http://127.0.0.1:$PORT/baseline11?a=1&b=2")
             fi
             args+=(-c "$conns" -t "$THREADS" -d "${UNEVEN_WINDOW}s" -p "$pipeline"
                   --connect-limit "$UNEVEN_CONNECT_LIMIT" --warmup-max "${UNEVEN_WARMUP_MAX}s"
                   --settle "${UNEVEN_SETTLE}s" --skew-keep "$UNEVEN_KEEP" --skew-active "$UNEVEN_ACTIVE"
-                  --skew-settle "${UNEVEN_SKEW_SETTLE}s" --json)
+                  --skew-settle "${skew_settle}s" --json)
             # The server's CPUs, when it was given them: the profile's cpuset,
             # unless this box is too small for it (framework_start then gives
             # the server every CPU, as it does here)
@@ -243,7 +250,11 @@ gcannon_run() {
     local limit=45
     local -a wrap=()
     if [[ " ${args[*]} " == *" --skew "* || " ${args[*]} " == *" --skew-keep "* ]]; then
-        limit=$(( UNEVEN_WARMUP_MAX + UNEVEN_SETTLE + 2 * UNEVEN_WINDOW + UNEVEN_SKEW_SETTLE + 60 ))
+        local skew_settle="$UNEVEN_SKEW_SETTLE"
+        if [[ " ${args[*]} " == *" --skew-cost "* ]]; then
+            skew_settle="$UNEVEN_COST_SKEW_SETTLE"
+        fi
+        limit=$(( UNEVEN_WARMUP_MAX + UNEVEN_SETTLE + 2 * UNEVEN_WINDOW + skew_settle + 60 ))
         local cpu_stat=""
         [ -n "${CONTAINER_NAME:-}" ] && cpu_stat=$(_cgroup_cpu_path "$CONTAINER_NAME" 2>/dev/null)
         [ -n "$cpu_stat" ] && wrap=(python3 "$SCRIPT_DIR/window_cpu.py" --cpu-stat "$cpu_stat" --)

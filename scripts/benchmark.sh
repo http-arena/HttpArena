@@ -356,8 +356,14 @@ run_one() {
     local best_cpu_usec="" best_rate_ratio=""
     # A step ramp is one run (CONN_RAMP_RUNS): its eleven steps are measured
     # windows already, and a failing one is measured twice before the ramp stops.
+    # uneven-cost is one run too (UNEVEN_COST_RUNS): best-of-N keeps the run with
+    # the most rps, and at its fixed rate that says nothing about the share of
+    # /spin held, which is what it ranks on.
     local RUNS="$RUNS"
-    case "$endpoint" in connections-1m) RUNS="${CONN_RAMP_RUNS:-1}" ;; esac
+    case "$endpoint" in
+        connections-1m) RUNS="${CONN_RAMP_RUNS:-1}" ;;
+        uneven-cost)    RUNS="${UNEVEN_COST_RUNS:-1}" ;;
+    esac
 
     # Latency-1M picks its winner after the loop instead of during it: the run
     # score normalises each metric against the best of this framework's own

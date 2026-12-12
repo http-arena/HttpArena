@@ -75,10 +75,18 @@ class UnevenCostTests(unittest.TestCase):
         # the GET on every connection but --skew-active's, which send /spin
         for want in ("--raw /req/get.raw,/req/uneven-cost-spin.raw", "--rate 256000", "--skew-cost",
                      "-c 64000", "-t 64", "-d 10s", "-p 1", "--settle 5s", "--skew-keep 2",
-                     "--skew-active 1024", "--skew-settle 10s", "--json", "--skew-cpus 0-31,64-95",
+                     "--skew-active 1024", "--skew-settle 25s", "--json", "--skew-cpus 0-31,64-95",
                      "--connect-limit 64", "--warmup-max 60s"):
             self.assertIn(want, line)
         self.assertNotIn(" -r ", line)
+
+    def test_its_run_waits_longer(self):
+        # uneven-con's limit with uneven-cost's 25 s wait before the second window, not 10 s
+        script = ('timeout() { echo "LIMIT $1"; }\nGCANNON_MODE=native GCANNON_CPUS=0 GCANNON=gcannon\n'
+                  'gcannon_run http://localhost:8080 -c 8 --skew-keep 2 --skew-cost\n'
+                  'gcannon_run http://localhost:8080 -c 8 --skew-keep 2\n')
+        r = adapter(script)
+        self.assertEqual(r.stdout.split(), ["LIMIT", "170", "LIMIT", "155"], r.stderr)
 
     def test_uneven_con_takes_none_of_it(self):
         r = adapter('nproc() { echo 128; }\nPROF_CPU=0-31,64-95 PORT=8080 THREADS=64 REQUESTS_DIR=/req '
@@ -86,6 +94,7 @@ class UnevenCostTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         for unwanted in ("--raw", "--rate", "--skew-cost"):
             self.assertNotIn(unwanted, r.stdout)
+        self.assertIn("--skew-settle\n10s", r.stdout)
 
     def test_the_spin_request(self):
         self.assertEqual(SPIN_RAW.read_bytes(), b"GET /spin/5000 HTTP/1.1\r\nHost: localhost:8080\r\n\r\n")

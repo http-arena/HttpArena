@@ -102,6 +102,15 @@ class CooldownTests(unittest.TestCase):
     def test_a_single_run_has_nothing_to_cool_down_from(self):
         self.assertEqual(self.pauses(256, runs=1), [("sleep", 2)])
 
+    def test_uneven_cost_is_one_run(self):
+        # best-of-N keeps the run with the most rps, which at its fixed rate says nothing
+        plan = "parse_profile() { PROF_ENDPOINT=uneven-cost; PROF_PIPELINE=1; PROF_CPU=1; PROF_REQ=1; }"
+        result = self.run_test(256, plan=plan)
+        self.assertEqual(result.stderr.count("LOAD"), 1)
+        self.assertIn("[run 1/1]", result.stdout)
+        self.assertEqual(self.pauses(256, plan=plan), [("sleep", 2)])
+        self.assertEqual(self.run_test(256, plan=plan + "\nUNEVEN_COST_RUNS=2").stderr.count("LOAD"), 2)
+
     def test_a_warm_up_round_goes_first_and_cools_down_like_a_run(self):
         plan = "PROFILE_WARMUP[baseline-h2]=1"
         self.assertEqual(self.pauses(256, plan=plan), [("cool", 15), ("cool", 15), ("cool", 15), ("sleep", 2)])
