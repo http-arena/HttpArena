@@ -27,6 +27,7 @@ use Bootgly\WPI\Nodes\HTTP_Server_CLI\Request;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Response;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Router;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Router\Middlewares\Compression;
+use Bootgly\WPI\Nodes\HTTP_Server_CLI\Router\Middlewares\Decompression;
 use Bootgly\WPI\Nodes\WS_Server_CLI\Events;
 use Bootgly\WPI\Nodes\WS_Server_CLI\Message;
 use Bootgly\WPI\Nodes\WS_Server_CLI\Session;
@@ -46,9 +47,11 @@ $Integer = static function (Request $Request, string $name, int $default): int {
 };
 
 $Compression = new Compression;
+$Decompression = new Decompression;
 
-// ! The Web platform's static-file handler, jailed to `static/` (a link to the mounted /data/static)
-$Statics = new Statics(path: 'static');
+// ! The Web platform's static-file handler, jailed to `static/` (a link to the mounted /data/static):
+//   precompressed sidecars (.br/.gz) + bounded per-worker LRU cache with per-request live disk validation (default revalidate: 0.0)
+$Statics = new Statics(path: 'static', precompressed: true);
 
 // ! The WebSocket endpoint `/ws` upgrades to, built before the workers fork: every message comes back
 //   as it arrived (text or binary). `anonymous`: the benchmark clients carry no identity
@@ -65,7 +68,7 @@ $Echo->on(Events::MessageReceived, static function (Session $Session, Message $M
    return $Message->payload;
 });
 
-return static function (Request $Request, Response $Response, Router $Router) use ($Dataset, $Integer, $Compression, $Statics, $Echo): Generator
+return static function (Request $Request, Response $Response, Router $Router) use ($Dataset, $Integer, $Compression, $Decompression, $Statics, $Echo): Generator
 {
    yield $Router->route('/pipeline', function (Request $Request, Response $Response) {
       return $Response->Plaintext->send('ok');
@@ -95,7 +98,7 @@ return static function (Request $Request, Response $Response, Router $Router) us
       return $Response->Plaintext->send((string) $sum);
    }, GET);
 
-   // # static-h2 (:8443) and static-tls (:8081): files read from disk per request
+   // # static-h2 (:8443) and static-tls (:8081): precompressed sidecars + bounded LRU cache validated against disk per request
    yield $Router->route('/static/:file*', $Statics, [GET, HEAD]);
 
    // # 8gbit (:8081): the body comes back verbatim, Content-Length or chunked
@@ -218,6 +221,14 @@ return static function (Request $Request, Response $Response, Router $Router) us
    yield $Router->route('/ws', function (Request $Request, Response $Response) use ($Echo) {
       return $Response->upgrade($Echo);
    }, GET);
+
+   // # Resilience parser-differential target: Decompression (gzip/deflate) + standard Request body parsers (JSON, form, multipart)
+   yield $Router->route('/parse', function (Request $Request, Response $Response) {
+      $count = count($Request->fields) + count($Request->files);
+      $_ = $Request->input;
+
+      return $Response->Plaintext->send((string) $count);
+   }, POST, middlewares: [$Decompression]);
 
    yield $Router->route('/*', function (Request $Request, Response $Response) {
       return $Response(code: 404, body: 'Not Found');
