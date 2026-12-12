@@ -557,12 +557,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/http.git",
-                "reference": "0718c889e2db9029273bd9fab826c95bd651d97b"
+                "reference": "63fac45b8ced0bb3db1f74ec3572c87de2abd105"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/http/zipball/0718c889e2db9029273bd9fab826c95bd651d97b",
-                "reference": "0718c889e2db9029273bd9fab826c95bd651d97b",
+                "url": "https://api.github.com/repos/thesis-php/http/zipball/63fac45b8ced0bb3db1f74ec3572c87de2abd105",
+                "reference": "63fac45b8ced0bb3db1f74ec3572c87de2abd105",
                 "shasum": ""
             },
             "require": {
@@ -647,8 +647,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-11T21:26:47+00:00",
-            "published-time": "2026-12-11T21:46:11+00:00"
+            "time": "2026-12-12T14:50:24+00:00",
+            "published-time": "2026-12-12T15:06:13+00:00"
         },
         {
             "name": "thesis/http-server",
@@ -656,12 +656,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/http-server.git",
-                "reference": "5a64cca826bbd1ca6e55b2fcce62329115926a52"
+                "reference": "bd12a437138a3ff2df3380a55a8e02a68f9d1ae8"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/http-server/zipball/5a64cca826bbd1ca6e55b2fcce62329115926a52",
-                "reference": "5a64cca826bbd1ca6e55b2fcce62329115926a52",
+                "url": "https://api.github.com/repos/thesis-php/http-server/zipball/bd12a437138a3ff2df3380a55a8e02a68f9d1ae8",
+                "reference": "bd12a437138a3ff2df3380a55a8e02a68f9d1ae8",
                 "shasum": ""
             },
             "require": {
@@ -753,8 +753,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-11T21:26:47+00:00",
-            "published-time": "2026-12-11T21:46:11+00:00"
+            "time": "2026-12-12T14:50:24+00:00",
+            "published-time": "2026-12-12T15:06:14+00:00"
         },
         {
             "name": "thesis/io",
