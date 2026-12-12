@@ -4,7 +4,7 @@
    /static files (static_serve.c). It also starts the four listeners and
    their worker processes.
    Copied unchanged from examples/arena/arena.c in murolang/muro-http at
-   commit 68ad3e3bb1e0caa45984c421cd451f1706fd7ced (MIT License,
+   commit f28282a06b0cbd245c11885666e21e71ae942ebb (MIT License,
    Copyright (c) 2026 Murolang; see LICENSE in this folder). It targets
    the C host API of muro-http at that commit. */
 #line 1
@@ -15,7 +15,9 @@
    8081 is TLS with ALPN http/1.1 only and gzip off.
    8443 is TLS with ALPN h2 then http/1.1 and gzip on.
    Every route is registered on the router. No middleware is
-   registered. A request still enters muro_http_router_serve. */
+   registered. A request still enters muro_http_router_serve.
+   GET /delay/{ms} defers its response with MuroHttpResponse.delay_ms,
+   which the host honours on HTTP/1.1 only. */
 
 #include "json_arena.h"
 #include "static_serve.h"
@@ -60,6 +62,7 @@ static const char OCTET[] = "Content-Type: application/octet-stream\r\n";
 
 static const char ALLOW_BASE[] = "Content-Type: text/plain\r\nAllow: GET, HEAD, POST\r\n";
 static const char ALLOW_PIPE[] = "Content-Type: text/plain\r\nAllow: GET\r\n";
+static const char ALLOW_DELAY[] = "Content-Type: text/plain\r\nAllow: GET\r\n";
 static const char ALLOW_ECHO[] = "Content-Type: text/plain\r\nAllow: POST\r\n";
 static const char ALLOW_SPEC[] =
     "Content-Type: text/plain\r\nAllow: GET, HEAD, POST, OPTIONS\r\n";
@@ -141,7 +144,15 @@ static void usage(FILE *out) {
         "/baseline2 (lenient decimal a+b, plus a POST body integer),\n"
         "GET /pipeline, POST /echo, GET /json/{count}?m=, GET and HEAD\n"
         "/static/<name>, /spec, and /spec/headers. This is the binary an\n"
-        "HttpArena entry runs.\n",
+        "HttpArena entry runs.\n"
+        "\n"
+        "GET /delay/{ms} answers 200 with ms as text/plain after ms\n"
+        "milliseconds. ms is decimal digits, at most 600000; /delay/0\n"
+        "answers at once. A missing, non-numeric, negative or larger ms\n"
+        "is 400, and any other method is 405 with Allow: GET. The wait\n"
+        "is the host's per-connection timer, so it blocks nothing else.\n"
+        "HTTP/2 does not defer a response, so only /delay/0 is answered\n"
+        "there; the host refuses the stream for any other value.\n",
         out);
 }
 
@@ -238,73 +249,6 @@ static int64_t body_int(const uint8_t *s, size_t n) {
   return -(int64_t)v;
 }
 
-/* 0 ok, -1 a read or allocation failure. A buffered body is not read
-   again through body_in: that cursor is the same bytes. */
-static int body_bytes(const MuroHttpRequest *req, uint8_t **out, size_t *out_n) {
-  uint8_t *buf = NULL;
-  size_t n = 0;
-  size_t cap = 0;
-  *out = NULL;
-  *out_n = 0;
-  if (req->body.n > 0) {
-    if (!req->body.p) return -1;
-    buf = malloc(req->body.n);
-    if (!buf) return -1;
-    memcpy(buf, req->body.p, req->body.n);
-    *out = buf;
-    *out_n = req->body.n;
-    return 0;
-  }
-  if (!req->body_in) return 0;
-  for (;;) {
-    uint8_t tmp[8192];
-    int r = muro_http_body_read(req->body_in, tmp, sizeof tmp);
-    size_t nc;
-    uint8_t *np;
-    if (r < 0) {
-      free(buf);
-      return -1;
-    }
-    if (r == 0) break;
-    if (n > SIZE_MAX - (size_t)r) {
-      free(buf);
-      return -1;
-    }
-    if (n + (size_t)r > cap) {
-      nc = cap ? cap : 8192;
-      while (nc < n + (size_t)r) {
-        if (nc > SIZE_MAX / 2) {
-          free(buf);
-          return -1;
-        }
-        nc *= 2;
-      }
-      np = realloc(buf, nc);
-      if (!np) {
-        free(buf);
-        return -1;
-      }
-      buf = np;
-      cap = nc;
-    }
-    memcpy(buf + n, tmp, (size_t)r);
-    n += (size_t)r;
-  }
-  *out = buf;
-  *out_n = n;
-  return 0;
-}
-
-static int drain_body(const MuroHttpRequest *req) {
-  if (req->body.n > 0 || !req->body_in) return 0;
-  for (;;) {
-    uint8_t tmp[8192];
-    int r = muro_http_body_read(req->body_in, tmp, sizeof tmp);
-    if (r < 0) return -1;
-    if (r == 0) return 0;
-  }
-}
-
 static int put_sum(MuroHttpResponse *resp, int64_t total) {
   char *slot = g_sum[g_sum_at++ % SUM_SLOTS];
   int n = snprintf(slot, 32, "%" PRId64, total);
@@ -319,6 +263,21 @@ static int put_sum(MuroHttpResponse *resp, int64_t total) {
   return 0;
 }
 
+/* Whole token of 1..9 decimal digits, at most MURO_HTTP_DELAY_MAX_MS.
+   Leading zeros are numeric. A sign, a space, or anything else fails. */
+static int parse_delay(const uint8_t *s, size_t n, uint32_t *out) {
+  uint32_t v = 0;
+  size_t i;
+  if (!s || n == 0 || n > 9) return -1;
+  for (i = 0; i < n; i++) {
+    if (s[i] < '0' || s[i] > '9') return -1;
+    v = v * 10u + (uint32_t)(s[i] - '0');
+  }
+  if (v > MURO_HTTP_DELAY_MAX_MS) return -1;
+  *out = v;
+  return 0;
+}
+
 static int baseline(const MuroHttpRequest *req, MuroHttpResponse *resp) {
   int64_t a;
   int64_t b;
@@ -329,12 +288,28 @@ static int baseline(const MuroHttpRequest *req, MuroHttpResponse *resp) {
   if (__builtin_add_overflow(a, b, &total))
     return reply(resp, 400, "Bad Request", TEXT, "bad\n");
   if (post) {
-    uint8_t *buf = NULL;
+    /* A short integer stays on the stack. A buffered body that does
+       not fit, and every streamed body, is owned storage from
+       muro_http_body_take. body_copy on a stream that does not fit
+       would consume bytes, so that path is take only. */
+    uint8_t stack[4096];
+    uint8_t *heap = NULL;
+    const uint8_t *bytes = stack;
     size_t n = 0;
     int64_t extra;
-    if (body_bytes(req, &buf, &n) < 0) return reply(resp, 400, "Bad Request", TEXT, "bad request\n");
-    extra = body_int(buf, n);
-    free(buf);
+    int rc;
+    if (req->body.n == 0 && req->body_in)
+      rc = muro_http_body_take(req, &heap, SIZE_MAX, &n);
+    else
+      rc = muro_http_body_copy(req, stack, sizeof stack, &n);
+    if (rc == -2) rc = muro_http_body_take(req, &heap, SIZE_MAX, &n);
+    if (rc != 1) {
+      free(heap);
+      return reply(resp, 400, "Bad Request", TEXT, "bad request\n");
+    }
+    if (heap) bytes = heap;
+    extra = body_int(bytes, n);
+    free(heap);
     if (__builtin_add_overflow(total, extra, &total))
       return reply(resp, 400, "Bad Request", TEXT, "bad\n");
   }
@@ -395,8 +370,9 @@ static int echo_load(const MuroHttpRequest *req, EchoSlot **out) {
   uint8_t *buf = NULL;
   size_t n = 0;
   if (!s) return -2;
-  if (body_bytes(req, &buf, &n) < 0) {
+  if (muro_http_body_take(req, &buf, SIZE_MAX, &n) != 1) {
     s->live = 0;
+    free(buf);
     return req->body.n > 0 ? -1 : -3;
   }
   s->buf = buf;
@@ -434,7 +410,8 @@ static int spec_headers(const MuroHttpRequest *req, MuroHttpResponse *resp) {
   size_t need = 1;
   size_t n = 0;
   size_t i;
-  if (drain_body(req) < 0) return reply(resp, 400, "Bad Request", TEXT, "bad request\n");
+  if (muro_http_body_discard(req) != 1)
+    return reply(resp, 400, "Bad Request", TEXT, "bad request\n");
   for (i = 0; i < count; i++) {
     MuroHttpSlice name;
     MuroHttpSlice value;
@@ -533,10 +510,22 @@ static int h_json(const MuroHttpRequest *req, MuroHttpResponse *resp, void *user
   return json_arena_respond(count, m, resp);
 }
 
-static int h_json_bad(const MuroHttpRequest *req, MuroHttpResponse *resp, void *user) {
+static int h_bad(const MuroHttpRequest *req, MuroHttpResponse *resp, void *user) {
   (void)req;
   (void)user;
   return reply(resp, 400, "Bad Request", TEXT, "bad\n");
+}
+
+static int h_delay(const MuroHttpRequest *req, MuroHttpResponse *resp, void *user) {
+  MuroHttpSlice sp;
+  uint32_t ms = 0;
+  int rc;
+  (void)user;
+  if (muro_http_param(req, "ms", &sp) != 1 || parse_delay(sp.p, sp.n, &ms) < 0)
+    return reply(resp, 400, "Bad Request", TEXT, "bad\n");
+  rc = put_sum(resp, (int64_t)ms);
+  if (rc == 0 && resp->status == 200) resp->delay_ms = ms;
+  return rc;
 }
 
 static int add_route(unsigned methods, const char *pattern, MuroHttpHandler fn, int deny,
@@ -564,9 +553,13 @@ static int build_router(void) {
                 "method\n") < 0)
     return -1;
   if (add_route(MURO_HTTP_GET, "/json/:count", h_json, 405, TEXT, "method\n") < 0) return -1;
-  if (add_route(MURO_HTTP_GET, "/json", h_json_bad, 405, TEXT, "method\n") < 0) return -1;
-  if (add_route(MURO_HTTP_GET, "/json/", h_json_bad, 405, TEXT, "method\n") < 0) return -1;
-  if (add_route(MURO_HTTP_GET, "/json/*", h_json_bad, 405, TEXT, "method\n") < 0) return -1;
+  if (add_route(MURO_HTTP_GET, "/json", h_bad, 405, TEXT, "method\n") < 0) return -1;
+  if (add_route(MURO_HTTP_GET, "/json/", h_bad, 405, TEXT, "method\n") < 0) return -1;
+  if (add_route(MURO_HTTP_GET, "/json/*", h_bad, 405, TEXT, "method\n") < 0) return -1;
+  if (add_route(MURO_HTTP_GET, "/delay/:ms", h_delay, 405, ALLOW_DELAY, "method\n") < 0) return -1;
+  if (add_route(MURO_HTTP_GET, "/delay", h_bad, 405, ALLOW_DELAY, "method\n") < 0) return -1;
+  if (add_route(MURO_HTTP_GET, "/delay/", h_bad, 405, ALLOW_DELAY, "method\n") < 0) return -1;
+  if (add_route(MURO_HTTP_GET, "/delay/*", h_bad, 405, ALLOW_DELAY, "method\n") < 0) return -1;
   if (muro_http_route(g_router, MURO_HTTP_ANY_METHOD, 0, "/static/*", static_serve_on_req, NULL, 0,
                       NULL, NULL, NULL) < 0)
     return -1;
