@@ -1014,7 +1014,7 @@
     "dir": "galay",
     "description": "C++23 coroutine HTTP/1.1 & HTTPS server using Galay's io_uring/epoll backend on Linux, built-in routing, and request/response APIs.",
     "repo": "https://github.com/gzj-creator/galay",
-    "type": "emerging",
+    "type": "experimental",
     "engine": "galay-kernel",
     "mode": "standard",
     "completeness": {
@@ -1516,34 +1516,6 @@
     "type": "engine",
     "engine": "io_uring"
   },
-  "ktor-kronos-native": {
-    "dir": "ktor-kronos-native",
-    "description": "ktor-kronos-native, JetBrains Ktor on Kotlin/Native with the kron engine (ktor-server-kron, in the MDA2AV/ktor fork) instead of CIO: one native binary, no JVM; the ktor-kronos entry runs the same routes on the JVM. kron is the Kotlin port of the ioxide io_uring runtime: one reactor per core, each pinned to its CPU and owning its ring and its share of the SO_REUSEPORT listeners; multishot accept and recv into provided buffer rings, driven from Kotlin over the kernel's own io_uring header (no liburing). Requests are parsed by Glyph11, the hardened HTTP/1.1 parser, and run through Ktor's own pipeline - routing, plugins, call.receive and call.respond - on the reactor that accepted the connection, with no thread pool in between. Responses to pipelined requests leave in one send. delay() is an IORING_OP_TIMEOUT on the reactor's ring. The routes are the ktor entry's, answered the same way: JSON through Ktor's ContentNegotiation with kotlinx.serialization, and Ktor's own WebSockets; json-comp is left out, as Ktor's Compression plugin is JVM-only. TLS on :8081 is the engine's own connector on kron's BoringSSL. The engine passes Ktor's own engine suites (HttpServerCommonTestSuite, WebSocketEngineSuite).",
-    "repo": "https://github.com/MDA2AV/ktor",
-    "type": "experimental",
-    "engine": "io_uring",
-    "mode": "standard",
-    "completeness": {
-      "routing": true,
-      "middleware": true,
-      "request": true,
-      "response": true
-    }
-  },
-  "ktor-kronos": {
-    "dir": "ktor-kronos",
-    "description": "ktor-kronos, JetBrains Ktor on the JVM with the kron engine (ktor-server-kron, in the MDA2AV/ktor fork) instead of Netty or CIO. kron is the Kotlin port of the ioxide io_uring runtime: one reactor per core, each pinned to its CPU and owning its ring and its share of the SO_REUSEPORT listeners; multishot accept and recv into provided buffer rings, the kernel and BoringSSL reached through the FFM API on JDK 25. Requests are parsed by Glyph11, the hardened HTTP/1.1 parser, and run through Ktor's own pipeline - routing, plugins, call.receive and call.respond - on the reactor that accepted the connection, with no thread pool in between. Responses to pipelined requests leave in one send. delay() is an IORING_OP_TIMEOUT on the reactor's ring. The routes are the ktor entry's, answered the same way: JSON through Ktor's ContentNegotiation with kotlinx.serialization, gzipped by Ktor's Compression plugin, and Ktor's own WebSockets. TLS on :8081 is the engine's own connector on kron's BoringSSL. The engine passes Ktor's own engine suites (HttpServerCommonTestSuite, WebSocketEngineSuite).",
-    "repo": "https://github.com/MDA2AV/ktor",
-    "type": "experimental",
-    "engine": "io_uring",
-    "mode": "standard",
-    "completeness": {
-      "routing": true,
-      "middleware": true,
-      "request": true,
-      "response": true
-    }
-  },
   "ktor-tuned": {
     "dir": "ktor-tuned",
     "description": "JetBrains Ktor 3.x on Netty with Ghost Serializer, JDK 25.",
@@ -1712,20 +1684,6 @@
     "type": "flagship",
     "engine": "netty",
     "mode": "tuned",
-    "completeness": {
-      "routing": true,
-      "middleware": true,
-      "request": true,
-      "response": true
-    }
-  },
-  "micronaut": {
-    "dir": "micronaut",
-    "description": "Micronaut 5 on the Netty HTTP server, default configuration, running on the JVM and not on native-image. Routing and injection are generated at compile time by the Micronaut annotation processor, JSON through Micronaut Serialization with Jackson Core and no Jackson Databind, gzip through the Netty server compression the framework enables by itself.",
-    "repo": "https://github.com/micronaut-projects/micronaut-core",
-    "type": "flagship",
-    "engine": "netty",
-    "mode": "standard",
     "completeness": {
       "routing": true,
       "middleware": true,
@@ -2021,7 +1979,7 @@
     "dir": "nifra",
     "description": "Nifra's typed router and middleware on the official Node HTTP adapter, with one cluster worker per available core.",
     "repo": "https://github.com/nifrajs/nifra",
-    "type": "emerging",
+    "type": "experimental",
     "engine": "node:http",
     "mode": "standard",
     "website": "https://nifra.dev",
@@ -2277,9 +2235,23 @@
     "type": "engine",
     "engine": "proxygen"
   },
-  "quarkus-jvm": {
-    "dir": "quarkus-jvm",
-    "description": "Quarkus with RESTEasy Reactive on Vert.x/Netty, JDK 21, optimized JVM tuning.",
+  "quarkus-production": {
+    "dir": "quarkus-production",
+    "description": "Quarkus 4 with Quarkus REST and quarkus-grpc on Vert.x/Netty, JDK 25, default configuration: no JVM flags and no server settings beyond the ports, the certificates, compression and the upload size. Routing and binding are the framework's, JSON goes through Jackson, gRPC is served by the main HTTP server.",
+    "repo": "https://github.com/quarkusio/quarkus",
+    "type": "flagship",
+    "engine": "netty",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
+  "quarkus-tuned": {
+    "dir": "quarkus-tuned",
+    "description": "Quarkus 4 with Quarkus REST and quarkus-grpc on Vert.x/Netty, JDK 25. The same application as quarkus-production, with the server and the JVM tuned: Parallel GC and NUMA, Netty buffer checks and Vert.x URI and header validation off, the native transport, a 30s idle timeout and compression level 1.",
     "repo": "https://github.com/quarkusio/quarkus",
     "type": "flagship",
     "engine": "netty",
@@ -2289,31 +2261,7 @@
       "middleware": true,
       "request": true,
       "response": true
-    },
-    "variants": [
-      {
-        "dir": "quarkus-jvm-grpc",
-        "description": "Quarkus gRPC server using quarkus-grpc on Vert.x with h2c, JDK 21, optimized JVM tuning.",
-        "repo": "https://github.com/quarkusio/quarkus",
-        "type": "flagship",
-        "engine": "vert.x (grpc)",
-        "mode": "tuned"
-      },
-      {
-        "dir": "quarkus-jvm-h2c",
-        "description": "Standalone Vert.x 4.5 on JDK 25, shaded fat jar. One Vertx instance per CPU so each HttpServer binds its own listening socket with SO_REUSEPORT (Netty epoll native transport) \u2014 the kernel distributes accepts across cores. Quarkus proper is not used here: its package step filters classifier-carrying jars like netty-transport-native-epoll out of the runtime image, and without native transport SO_REUSEPORT is a no-op. The HTTP stack (Vert.x + Netty epoll) is identical to what quarkus-jvm uses underneath. HTTP/1.1 is rejected by the handler with 400 to keep the port h2c-only.",
-        "repo": "https://github.com/quarkusio/quarkus",
-        "type": "flagship",
-        "engine": "netty",
-        "mode": "tuned",
-        "completeness": {
-          "routing": false,
-          "middleware": false,
-          "request": true,
-          "response": true
-        }
-      }
-    ]
+    }
   },
   "quic-go": {
     "dir": "quic-go",

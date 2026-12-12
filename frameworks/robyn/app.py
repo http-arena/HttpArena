@@ -4,6 +4,8 @@ import multiprocessing
 import json
 import asyncio
 
+import orjson
+
 from robyn import Robyn, Headers, Request, Response, jsonify
 from robyn.argument_parser import Config as RobynConfig
 from robyn.types import PathParams
@@ -91,6 +93,42 @@ def json_endpoint(request: Request):
         return { "items": items, "count": len(items) }
     except Exception:
         return { "items": [ ], "count": 0 }
+
+
+def reorder(doc, k):
+    """Reverse every array in the document, at every depth, then rotate it right
+    by k (k modulo its length). Arrays are changed in place; objects as they are."""
+    stack = [doc]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, list):
+            n = len(node)
+            if n > 1:
+                node.reverse()
+                r = k % n
+                if r:
+                    node[:] = node[-r:] + node[:-r]
+            stack.extend(v for v in node if isinstance(v, (list, dict)))
+        elif isinstance(node, dict):
+            stack.extend(v for v in node.values() if isinstance(v, (list, dict)))
+    return doc
+
+
+@app.post("/json")
+def json_post(request: Request):
+    k = request.query_params.get("k", "")
+    if not (k.isascii() and k.isdigit()):
+        return Response(status_code=400, headers={"Content-Type": "text/plain"}, description="k must be a whole number")
+    # orjson, the JSON library robyn's jsonify() writes with. Robyn's request.json()
+    # is not used: its serde_json build rounds some doubles one bit off and reads
+    # -0 as -0.0. orjson rejects NaN, a BOM, lone surrogates and deep nesting.
+    try:
+        doc = orjson.loads(request.body)
+    except Exception:
+        return Response(status_code=400, headers={"Content-Type": "text/plain"}, description="invalid JSON")
+    return Response(status_code=200,
+                    headers={"Content-Type": "application/json"},
+                    description=jsonify(reorder(doc, int(k))))
 
 
 @app.post("/echo")
