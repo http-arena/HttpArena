@@ -221,26 +221,6 @@
       "status_4xx": 0,
       "status_5xx": 0
     },
-    "pipelined-4096": {
-      "framework": "roda",
-      "language": "Ruby",
-      "rps": 735402,
-      "avg_latency": "69.73ms",
-      "p99_latency": "1.03s",
-      "max_latency": "",
-      "cpu": "6461.1%",
-      "memory": "5.1GiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "62.41MB/s",
-      "reconnects": 2993,
-      "status_2xx": 3677010,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "static-tls-1024": {
       "framework": "roda",
       "language": "Ruby",

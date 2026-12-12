@@ -271,26 +271,6 @@
       "status_4xx": 0,
       "status_5xx": 0
     },
-    "pipelined-4096": {
-      "framework": "muro-http",
-      "language": "muro",
-      "rps": 18084067,
-      "avg_latency": "3.62ms",
-      "p99_latency": "5.01ms",
-      "max_latency": "",
-      "cpu": "6504.6%",
-      "memory": "1.0GiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "2.14GB/s",
-      "reconnects": 0,
-      "status_2xx": 90420336,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "static-h2-1024": {
       "framework": "muro-http",
       "language": "muro",

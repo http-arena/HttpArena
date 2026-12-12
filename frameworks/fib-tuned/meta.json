@@ -16,7 +16,6 @@
   "tls_check": true,
   "tests": [
     "baseline",
-    "pipelined",
     "limited-conn",
     "async",
     "latency-1m",
