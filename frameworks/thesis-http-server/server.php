@@ -3,18 +3,19 @@
 declare(strict_types=1);
 
 use Thesis\Async\Group;
-use Thesis\Http\Headers;
+use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\Method;
-use Thesis\Http\Request;
-use Thesis\Http\Response;
 use Thesis\Http\Server;
 use Thesis\Http\Server\Config;
-use Thesis\Http\Server\Gzip;
-use Thesis\Http\Server\Pipeline;
-use Thesis\Http\Server\Route;
+use Thesis\Http\Server\Config\TcpEndpoint;
+use Thesis\Http\Server\Context;
+use Thesis\Http\Server\Middleware\EncodeResponse;
+use Thesis\Http\Server\Middleware\Pipeline;
+use Thesis\Http\Server\Request;
+use Thesis\Http\Server\Response;
 use Thesis\Http\Server\Router;
+use Thesis\Http\Server\Router\Route;
 use Thesis\Http\Server\StaticFiles;
-use Thesis\Http\Server\TcpEndpoint;
 use Thesis\Http\Status;
 use Thesis\Net\Certificate;
 use Thesis\Net\InetAddress;
@@ -23,8 +24,8 @@ use function Thesis\Async\async;
 use function Thesis\Async\awaitShutdownSignal;
 use function Thesis\Async\delay;
 use function Thesis\exceptionally;
-use function Thesis\Http\Server\routeParam;
 use function Thesis\Time\ms;
+use const Thesis\Http\Server\Router\ROUTE_MATCH;
 
 require __DIR__ . '/vendor/autoload.php';
 
@@ -48,7 +49,7 @@ $router = new Router([
         $sum = $a + $b;
 
         if ($request->method === Method::POST) {
-            $c = filter_var($request->takeBody()->readAll(), FILTER_VALIDATE_INT);
+            $c = filter_var($request->body->readBytes(), FILTER_VALIDATE_INT);
 
             if ($c === false) {
                 return new Response(status: Status::BAD_REQUEST);
@@ -57,13 +58,10 @@ $router = new Router([
             $sum += $c;
         }
 
-        return new Response(
-            headers: new Headers(['Content-Type' => 'text/plain']),
-            body: (string) $sum,
-        );
+        return Response::text((string) $sum);
     }),
-    Route::get('/delay/{ms}', static function (Request $request) {
-        $ms = filter_var(routeParam($request, 'ms'), FILTER_VALIDATE_INT);
+    Route::get('/delay/{ms}', static function (Request $request, Context $context) {
+        $ms = filter_var($context->get(ROUTE_MATCH)?->param('ms'), FILTER_VALIDATE_INT);
 
         if ($ms === false || $ms < 0) {
             return new Response(status: Status::BAD_REQUEST);
@@ -71,18 +69,12 @@ $router = new Router([
 
         delay(ms($ms));
 
-        return new Response(
-            headers: ['Content-Type' => 'text/plain'],
-            body: (string) $ms,
-        );
+        return Response::text((string) $ms);
     }),
-    Route::get('/pipeline', static fn() => new Response(
-        headers: ['Content-Type' => 'text/plain'],
-        body: 'ok',
-    )),
+    Route::get('/pipeline', static fn() => Response::text('ok')),
     Route::get('/json/{count}', Pipeline::wrap(
-        handler: static function (Request $request) use ($dataset) {
-            $count = filter_var(routeParam($request, 'count'), FILTER_VALIDATE_INT);
+        handler: static function (Request $request, Context $context) use ($dataset) {
+            $count = filter_var($context->get(ROUTE_MATCH)?->param('count'), FILTER_VALIDATE_INT);
             $multiplier = filter_var($request->query['m'] ?? null, FILTER_VALIDATE_INT);
 
             if ($count === false || $count < 1 || $count > count($dataset) || $multiplier === false) {
@@ -102,23 +94,18 @@ $router = new Router([
 
             return Response::json(['items' => $items, 'count' => $count]);
         },
-        middleware: [new Gzip()],
+        middleware: [new EncodeResponse([new Gzip()])],
     )),
     Route::post('/echo', static fn(Request $request) => $request
         ->echo()
         ->withHeader('Content-Type', 'application/octet-stream')),
-    Route::get('/spec', static fn() => new Response(headers: ['Content-Type' => 'text/plain'], body: 'spec ok')),
-    Route::options('/spec', static function (Request $request) {
-        $request->takeBody()->discard();
-
-        return new Response(headers: ['Allow' => 'GET, HEAD, POST, OPTIONS']);
-    }),
+    Route::get('/spec', static fn() => Response::text('spec ok')),
     Route::post('/spec', static fn(Request $request) => new Response(
         headers: ['Content-Type' => 'application/octet-stream'],
-        body: $request->takeBody()->readAll(limit: $maxBodyBytes),
+        body: $request->body->readBytes(limit: $maxBodyBytes),
     )),
     new Route([Method::GET, Method::POST], '/spec/headers', static function (Request $request) {
-        $request->takeBody()->discard();
+        $request->body->drain();
 
         $lines = [];
         $host = $request->uri->getRawHost();
@@ -134,12 +121,9 @@ $router = new Router([
             }
         }
 
-        return new Response(
-            headers: ['Content-Type' => 'text/plain'],
-            body: implode("\n", $lines),
-        );
+        return Response::text(implode("\n", $lines));
     }),
-    new StaticFiles('/data/static')->route(prefix: '/static'),
+    new StaticFiles('/data/static')->mount(prefix: '/static'),
 ]);
 
 $server = new Server(
