@@ -5,7 +5,7 @@ description: "How the uneven cost profile runs: the /spin endpoint, two windows 
 ---
 {{< type-rules standard="Bind `/spin/{us}` with the framework's own router and run it where every other handler runs: loop on the monotonic clock until `us` microseconds have passed, with no sleeping, yielding or caching, and no pool or thread of its own for this route. Keep every connection open for the whole test: gcannon opens none after the skew, so a connection the server closes is gone." tuned="Bind `/spin/{us}` with the framework's own router and run it where every other handler runs: loop on the monotonic clock until `us` microseconds have passed, with no sleeping, yielding or caching, and no pool or thread of its own for this route. Keep every connection open for the whole test: gcannon opens none after the skew, so a connection the server closes is gone. How the server spreads connections over its threads, and when it moves them, may be tuned: that is what the profile measures. The spin itself may not." engine="Bind `/spin/{us}` with the framework's own router and run it where every other handler runs: loop on the monotonic clock until `us` microseconds have passed, with no sleeping, yielding or caching, and no pool or thread of its own for this route. Keep every connection open for the whole test: gcannon opens none after the skew, so a connection the server closes is gone." infrastructure="Bind `/spin/{us}` with the framework's own router and run it where every other handler runs: loop on the monotonic clock until `us` microseconds have passed, with no sleeping, yielding or caching, and no pool or thread of its own for this route. Keep every connection open for the whole test: gcannon opens none after the skew, so a connection the server closes is gone." >}}
 
-Every connection sends one of two requests: the [baseline](/docs/test-profiles/h1/baseline/implementation/) GET `GET /baseline11?a=13&b=42`, or the costly one, `GET /spin/1000`.
+Every connection sends one of two requests: the [baseline](/docs/test-profiles/h1/baseline/implementation/) GET `GET /baseline11?a=13&b=42`, or the costly one, `GET /spin/5000`.
 
 ## The /spin endpoint
 
@@ -22,19 +22,19 @@ while Instant::now() < end {}
 
 ## How it works
 
-1. [gcannon](/docs/load-generators/h1/gcannon/) opens 64,000 keep-alive connections, at most 64 first connects in flight per thread, and paces each at 4 requests a second, 256,000 a second in all, latency measured from when each request was due. 1,024 of them, picked so that they fall on the server's CPUs at random, send `/spin/1000`; the rest send the GET.
+1. [gcannon](/docs/load-generators/h1/gcannon/) opens 64,000 keep-alive connections, at most 64 first connects in flight per thread, and paces each at 4 requests a second, 256,000 a second in all, latency measured from when each request was due. 1,024 of them, picked so that they fall on the server's CPUs at random, send `/spin/5000`; the rest send the GET.
 2. After 5 s it measures a 10 s window, the **even** window.
 3. It reads which CPU answers each connection, as for [UNEVEN-CON](/docs/test-profiles/h1/uneven-con/implementation/#which-cpu-answers-a-connection), with every connection sending in a closed loop for those few seconds. At the paced load a server has CPU to spare, and threads it hasn't pinned move from CPU to CPU, so a reading would name no thread; busy, each thread stays on its CPU.
-4. Then 1,024 connections placed on two of the server's CPUs, 512 on each and on two different cores, take `/spin/1000`, and every other connection sends the GET, the ones that sent `/spin` before included. Nothing goes quiet, and every connection goes back to its pace.
+4. Then 1,024 connections placed on two of the server's CPUs, 512 on each and on two different cores, take `/spin/5000`, and every other connection sends the GET, the ones that sent `/spin` before included. Nothing goes quiet, and every connection goes back to its pace.
 5. 10 s later it measures the same window again, the **skewed** window. Its rps is the row's.
 
-Each thread is offered about as many requests a second in both windows, but in the skewed window two of them are also offered 512 × 4 × 1 ms = 2 s of CPU a second, twice what a thread has. A connection that can't be placed on a CPU sends the GET.
+Each thread is offered about as many requests a second in both windows, but in the skewed window two of them are also offered 512 × 4 × 5 ms = 10.24 s of CPU a second, ten times what a thread has. In all, `/spin` asks for about 20 s of CPU a second in both windows, a third of the server's 64 CPUs. A connection that can't be placed on a CPU sends the GET.
 
 ## What it shows
 
-The board ranks entries on `/spin`'s share of the rate it was offered in the skewed window (`spin_ratio`), to two decimals, then on `/spin`'s p99. The row keeps that p99 for both windows. Its rps is the skewed window's, out of 256,000 offered (`rate_ratio`). `/spin` is 1.6% of the offered rate, so rps stays near 256,000 even for a server that answers half of `/spin`. What the share shows:
+The board ranks entries on `/spin`'s share of the rate it was offered in the skewed window (`spin_ratio`), to two decimals, then on `/spin`'s p99. The row keeps that p99 for both windows. Its rps is the skewed window's, out of 256,000 offered (`rate_ratio`). `/spin` is 1.6% of the offered rate, so rps stays near 256,000 even for a server that answers a tenth of `/spin`. What the share shows:
 
-- **A server that moves no connections**, with one event loop per CPU each keeping its own, answers about half of the `/spin` requests on the two loops, later and later: the p99 grows by seconds over the window, and the GETs that share those loops wait with them.
+- **A server that moves no connections**, with one event loop per CPU each keeping its own, answers about a tenth of the `/spin` requests on the two loops, later and later: the p99 grows by seconds over the window, and the GETs that share those loops wait with them.
 - **A server that balances on requests per second** does no better. Its two overloaded threads answer *fewer* requests than the rest, so a rule that unloads the threads with the most requests never picks them.
 - **A server that balances on the time its threads spend working** sees two threads busy all the time next to threads mostly idle, and moves connections off the two. It has the 10 s before the second window to do it.
 - **A server whose threads take requests from any connection**, through work stealing or a shared queue, never piles the costly requests on two threads.
@@ -45,7 +45,7 @@ The server's CPU is read from its cgroup over each window, as for UNEVEN-CON. Bo
 
 | Parameter | Value |
 |-----------|-------|
-| Requests | `GET /baseline11?a=13&b=42`; `GET /spin/1000` on 1,024 connections |
+| Requests | `GET /baseline11?a=13&b=42`; `GET /spin/5000` on 1,024 connections |
 | Connections | 64,000; at most 64 first connects in flight per thread, and up to 60 s for all of them to open |
 | Rate | 4 requests a second on each connection, 256,000 in all |
 | Pipeline | 1 |

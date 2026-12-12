@@ -68,15 +68,15 @@ CATALOG = [
         ("uneven-con", "UNEVEN-CON", "The baseline GET once the connections of all but two of the server's CPUs have gone quiet, 1,024 busy (reference).",
                                                     [64000],             [64000],         False,False,False),
         # Uneven-cost: uneven-con's 64,000 connections at a fixed 4 requests a
-        # second, all but 1,024 sending the baseline GET and those a millisecond
-        # of CPU (GET /spin/1000): spread over the server's CPUs in the first
+        # second, all but 1,024 sending the baseline GET and those 5 ms of CPU
+        # (GET /spin/5000): spread over the server's CPUs in the first
         # window, on two of them in the second. The rps is the second window's;
         # the row keeps /spin's share of its rate (spin_ratio) and its p99 in
         # both windows. The board ranks it on the share (spinRank() in
         # index.html, _spin_rank() here): rps stays near the offered rate for
         # every entry, /spin being 1.6% of it. Reference-only while the first
         # field is measured.
-        ("uneven-cost", "UNEVEN-COST", "How much of a millisecond of CPU on 1,024 of 64,000 paced connections is still served once it moves onto two of the server's CPUs, 1.00 for all of it (reference).",
+        ("uneven-cost", "UNEVEN-COST", "How much of 5 ms of CPU on 1,024 of 64,000 paced connections is still served once it moves onto two of the server's CPUs, 1.00 for all of it (reference).",
                                                     [64000],             [64000],         False,False,False),
         # The held-connection profile: a fleet of keep-alive connections held
         # open, with the baseline GET paced across it at one request per

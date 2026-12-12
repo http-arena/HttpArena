@@ -107,12 +107,12 @@ declare -A PROFILES=(
     [uneven-con]="1|0|0-31,64-95|64000|uneven-con"
     # Uneven-cost: uneven-con's 64,000 connections, at a fixed rate of 4
     # requests a second each. All but 1,024 send the baseline GET, and those
-    # 1,024 GET /spin/1000, which keeps the server's thread busy for a
-    # millisecond. A 10 s window with the 1,024 spread over the server's CPUs;
+    # 1,024 GET /spin/5000, which keeps the server's thread busy for 5 ms.
+    # A 10 s window with the 1,024 spread over the server's CPUs;
     # then 1,024 connections of two of its CPUs send /spin and every other one
     # the GET (gcannon >= 0.14.0, --skew-cost), and after 10 s more the same
     # window. Every thread is offered as many requests a second as before, but
-    # two of them twice the CPU they have: a server that balances on the time
+    # two of them ten times the CPU they have: a server that balances on the time
     # its threads spend working moves connections off them, one that counts
     # requests sees nothing to move. The rps and the CPU are the second
     # window's; the row keeps /spin's share of its rate and p99 in both.

@@ -65,8 +65,8 @@ JSON_CHECK_MIN="${JSON_CHECK_MIN:-20}"
 # uneven-cost: uneven-con's connections, windows and skew, at a fixed rate of
 # UNEVEN_COST_PER_CONN requests a second on each (gcannon >= 0.14.0,
 # --skew-cost). Every connection sends the baseline GET but UNEVEN_ACTIVE of
-# them, which send GET /spin/1000 (requests/uneven-cost-spin.raw), a
-# millisecond of the server's CPU: spread over the server's CPUs in the first
+# them, which send GET /spin/5000 (requests/uneven-cost-spin.raw), 5 ms of
+# the server's CPU: spread over the server's CPUs in the first
 # window, and in the second on two of them, every other connection back on the
 # GET. Nothing goes quiet. gcannon reads which CPU answers each connection in a
 # closed loop, so the server's threads stay on their CPUs while it does.
@@ -168,8 +168,8 @@ gcannon_build_args() {
             # thread, so that no listen backlog overflows.
             #
             # uneven-cost adds the costly request, at a fixed rate: the 512 on
-            # each of the two CPUs ask for 2 s of its CPU a second, at 4 a second
-            # and a millisecond each.
+            # each of the two CPUs ask for 10 s of its CPU a second, at 4 a second
+            # and 5 ms each.
             if [ "$endpoint" = "uneven-cost" ]; then
                 args=("http://127.0.0.1:$PORT/"
                       --raw "$REQUESTS_DIR/get.raw,$REQUESTS_DIR/uneven-cost-spin.raw"

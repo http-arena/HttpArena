@@ -2238,10 +2238,10 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
     // uneven-cost leads with the share of /spin held. Its rps stays near the
     // offered rate for every entry, so it sits further along, without a meter.
     if(state.profile==='uneven-cost'){
-      c.push({k:'spin', label:'/spin held', num:true, w:'minmax(150px,1fr)', min:0, tip:'The share of the /spin requests (a millisecond of CPU each, on 1,024 of the 64,000 connections) answered once they moved onto two of the server\u2019s CPUs. 1.00: the server moved the work to CPUs that had time for it. About 0.5: each connection stayed on the thread that accepted it, and the two loaded threads got through half. Ranked on this to two decimals, then on /spin p99.'});
+      c.push({k:'spin', label:'/spin held', num:true, w:'minmax(150px,1fr)', min:0, tip:'The share of the /spin requests (5 ms of CPU each, on 1,024 of the 64,000 connections) answered once they moved onto two of the server\u2019s CPUs. 1.00: the server moved the work to CPUs that had time for it. About 0.1: each connection stayed on the thread that accepted it, and the two loaded threads, asked for ten times the CPU they have, got through a tenth. Ranked on this to two decimals, then on /spin p99.'});
       c.push({k:'spinp99', label:'/spin p99', num:true, w:'104px', min:0, tip:'99th-percentile latency of the /spin requests after the move. The load generator measures up to 5 s.'});
       c.push({k:'getp99', label:'GET p99', num:true, w:'96px', min:640, tip:'99th-percentile latency of the cheap GETs after the move, those on the two loaded CPUs included.'});
-      c.push({k:'rpsnum', label:'Requests / sec', num:true, w:'120px', min:820, tip:'Every request answered per second, out of 256,000 offered. /spin is 1.6% of them, so this stays near 256,000 even for an entry that served half of /spin.'});
+      c.push({k:'rpsnum', label:'Requests / sec', num:true, w:'120px', min:820, tip:'Every request answered per second, out of 256,000 offered. /spin is 1.6% of them, so this stays near 256,000 even for an entry that served a tenth of /spin.'});
       c.push({k:'cpu', label:'CPU %', num:true, w:'96px', min:1024, tip:TIP.cpu});
       c.push({k:'mem', label:'Mem', num:true, w:'86px', min:820, tip:TIP.mem});
       return c.filter(function(x){ return W>=x.min; });

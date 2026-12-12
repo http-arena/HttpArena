@@ -88,7 +88,7 @@ class UnevenCostTests(unittest.TestCase):
             self.assertNotIn(unwanted, r.stdout)
 
     def test_the_spin_request(self):
-        self.assertEqual(SPIN_RAW.read_bytes(), b"GET /spin/1000 HTTP/1.1\r\nHost: localhost:8080\r\n\r\n")
+        self.assertEqual(SPIN_RAW.read_bytes(), b"GET /spin/5000 HTTP/1.1\r\nHost: localhost:8080\r\n\r\n")
 
     def test_parse(self):
         r = adapter('gcannon_parse uneven-cost "$REPORT"', REPORT=REPORT)
