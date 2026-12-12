@@ -14,17 +14,25 @@ routes the same way as `/?q=baseline11`.
 | `GET /baseline11` | `8081` (TLS) | connections-1m-tls |
 | `GET /pipeline` | `8080` | pipelined |
 | `GET /delay/{ms}` | `8080` | async |
+| `GET /json/{count}?m=N` | `8080` | json-comp |
 | `GET /json/{count}?m=N` | `8081` (TLS) | json-tls |
+| `POST /echo` | `8081` (TLS) | 8gbit |
 
 `entrypoint.sh` starts a single dual-port JVM serving plaintext HTTP/1.1 on port `8080` and, when
 `/certs/server.crt` and `/certs/server.key` are mounted, TLS on port `8081` (`--ssl-port 8081`).
-`delay` uses `@Action(isAsync = true)` with `server.virtual_threads=true` so sleeping handlers are
-offloaded from Netty's event loop onto Java virtual threads.
 
-Profiles not subscribed under `tinystruct-netty-http-server` 1.1.16:
+- `delay` schedules its reply on the channel's Netty event loop (`ResponseBuilder.executor()`) and returns
+  a `CompletableFuture`, so no thread waits while the timer runs.
+- `json` returns the plain JSON string. The Netty module's response compression
+  (`server.compression.enabled=true`, level 6) gzips it when the request's `Accept-Encoding` allows it.
+- `echo` reads the body through `Request.stream()` and returns the bytes unchanged (no UTF-8 decoding).
+
+These need `tinystruct-netty-http-server` 1.1.17 or later (`ResponseBuilder.executor()`,
+`Request.stream()` on Netty, `HttpResponseCompressor`).
+
+Profiles not subscribed:
 - `async-db`, `fortunes`: tinystruct's built-in DB layer is synchronous JDBC and there is no PostgreSQL database service in this benchmark profile for sync-only pooling without R2DBC/async drivers.
-- `json-comp`: `NettyHttpServer` does not wire `HttpContentCompressor` into its pipeline.
-- `8gbit`, `static-tls`, `spec`, and H2/H3/WS/gRPC: not supported by the current Netty module pipeline (`RequestBuilder` decodes bodies as UTF-8 strings, `HttpRequestHandler` short-circuits `OPTIONS` for CORS, and only HTTP/1.1 listeners are provided).
+- `static-tls`, `spec`, and H2/H3/WS/gRPC: not supported by the current Netty module pipeline (`HttpRequestHandler` short-circuits `OPTIONS` for CORS, and only HTTP/1.1 listeners are provided).
 
 The server is started the way tinystruct's `bin/dispatcher` starts it:
 
