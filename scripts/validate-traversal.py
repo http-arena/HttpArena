@@ -146,21 +146,37 @@ def frame(ftype, flags, stream, payload=b""):
     return struct.pack(">I", len(payload))[1:] + bytes([ftype, flags]) + struct.pack(">I", stream) + payload
 
 
+def hpack_int(n, bits, first=0):
+    """An HPACK integer on a prefix of bits, its first byte's high bits set to first."""
+    top = (1 << bits) - 1
+    if n < top:
+        return bytes([first | n])
+    out = bytearray([first | top])
+    n -= top
+    while n >= 128:
+        out.append((n & 127) | 128)
+        n >>= 7
+    out.append(n)
+    return bytes(out)
+
+
 def hpack_literal(name, value):
-    """A header as a literal without indexing, new name, no Huffman coding."""
+    """A header as a literal without indexing, no Huffman coding. name is the header's
+    name, or its index in the static table, which keeps the value as written."""
     def string(b):
-        n, out = len(b), bytearray()
-        if n < 127:
-            out.append(n)
-        else:
-            out.append(127)
-            n -= 127
-            while n >= 128:
-                out.append((n & 127) | 128)
-                n >>= 7
-            out.append(n)
-        return bytes(out) + b
-    return b"\x00" + string(name.encode()) + string(value.encode("latin-1"))
+        return hpack_int(len(b), 7) + b
+    head = hpack_int(name, 4) if isinstance(name, int) else b"\x00" + string(name.encode())
+    return head + string(value.encode("latin-1"))
+
+
+def h2_headers(target):
+    """The request's header block. The pseudo-headers name themselves from the static
+    table, as every client does: Helidon answers :path written out as a new name with a
+    PROTOCOL_ERROR GOAWAY. The path still goes out exactly as written."""
+    return (b"\x82\x87"                                  # :method GET, :scheme https
+            + hpack_literal(1, f"localhost:{PORT}")      # :authority
+            + hpack_literal(4, target)                   # :path
+            + hpack_literal("accept-encoding", "identity"))
 
 
 # HPACK static table entries for :status, the way nearly every server sends it.
@@ -186,9 +202,7 @@ def get_h2(target):
     try:
         if s.selected_alpn_protocol() != "h2":
             raise OSError(f"ALPN chose {s.selected_alpn_protocol()!r}, not h2")
-        block = b"".join(hpack_literal(n, v) for n, v in (
-            (":method", "GET"), (":scheme", "https"), (":authority", f"localhost:{PORT}"),
-            (":path", target), ("accept-encoding", "identity")))
+        block = h2_headers(target)
         s.sendall(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
                   + frame(0x4, 0, 0, struct.pack(">HI", 0x2, 0) + struct.pack(">HI", 0x4, 1 << 24))
                   + frame(0x8, 0, 0, struct.pack(">I", (1 << 24) - 65535))
@@ -236,10 +250,10 @@ def main():
 
     def control():
         try:
-            _, body = get("/static/reset.css")
+            status, body = get("/static/reset.css")
         except OSError as e:
             return str(e)
-        return None if want in body else repr(body[:80])
+        return None if want in body else f"{status}, {body[:80]!r}"
 
     # The client has to fetch a real file first, or every miss below says nothing.
     problem = control()

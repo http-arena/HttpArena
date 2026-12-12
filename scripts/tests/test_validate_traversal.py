@@ -182,9 +182,20 @@ class PartsTest(unittest.TestCase):
         self.assertEqual(trav.h2_status(0x24, b"\x00\x00\x00\x00\x10\x89"), "HTTP/2 204")
 
     def test_hpack_literal(self):
-        self.assertEqual(trav.hpack_literal(":path", "/a"), b"\x00\x05:path\x02/a")
+        self.assertEqual(trav.hpack_literal("accept-encoding", "x"), b"\x00\x0faccept-encoding\x01x")
+        self.assertEqual(trav.hpack_literal(4, "/a"), b"\x04\x02/a")
+        self.assertEqual(trav.hpack_literal(16, "x"), b"\x0f\x01\x01x")
         long = "/" + "a" * 199
-        self.assertEqual(trav.hpack_literal(":path", long)[7:10], b"\x7f\x49/")
+        self.assertEqual(trav.hpack_literal(4, long)[:4], b"\x04\x7f\x49/")
+
+    def test_h2_headers(self):
+        # The pseudo-headers by static-table index, as clients send them: Helidon refuses a
+        # literal :path name with a PROTOCOL_ERROR GOAWAY. The path goes out as written.
+        target = "/static/..%2f..%2fcerts/server.key"
+        block = trav.h2_headers(target)
+        self.assertTrue(block.startswith(b"\x82\x87\x01"))
+        self.assertIn(b"\x04" + bytes([len(target)]) + target.encode(), block)
+        self.assertNotIn(b":path", block)
 
 
 if __name__ == "__main__":
