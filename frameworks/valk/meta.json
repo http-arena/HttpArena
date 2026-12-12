@@ -24,12 +24,10 @@
   ],
   "tests": [
     "baseline",
-    "pipelined",
     "limited-conn",
     "async",
     "uneven-con",
     "connections-1m",
-    "connections-1m-tls",
     "latency-1m",
     "latency-10k",
     "json-comp",

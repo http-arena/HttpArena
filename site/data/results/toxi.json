@@ -144,25 +144,6 @@
       "status_3xx": 0,
       "status_4xx": 0,
       "status_5xx": 0
-    },
-    "pipelined-4096": {
-      "framework": "toxi",
-      "language": "Rust",
-      "rps": 2723159,
-      "avg_latency": "21.23ms",
-      "p99_latency": "91.30ms",
-      "cpu": "6441.0%",
-      "memory": "226MiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "319.33MB/s",
-      "reconnects": 0,
-      "status_2xx": 13615798,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
     }
   }
 }
