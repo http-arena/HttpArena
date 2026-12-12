@@ -20,11 +20,12 @@
 #include <vector>
 
 #include <folly/ScopeGuard.h>
-#include <folly/dynamic.h>
+#include <folly/coro/Baton.h>
 #include <folly/init/Init.h>
 #include <folly/io/IOBuf.h>
+#include <folly/io/IOBufQueue.h>
 #include <folly/io/async/AsyncServerSocket.h>
-#include <folly/json.h>
+#include <folly/io/async/AsyncTimeout.h>
 #include <folly/portability/GFlags.h>
 #include <folly/system/HardwareConcurrency.h>
 #include <proxygen/lib/http/HTTPMessage.h>
@@ -67,10 +68,13 @@ using proxygen::coro::TimedBaton;
 using httparena::checkedAdd;
 using httparena::checkedMultiply;
 using httparena::contentType;
+using httparena::Dataset;
+using httparena::kDelayPrefix;
 using httparena::kJsonPrefix;
 using httparena::kMaxRequestBody;
 using httparena::kStaticPrefix;
 using httparena::loadDataset;
+using httparena::parseDelay;
 using httparena::parseInteger;
 using httparena::queryValue;
 using httparena::ContentEncoding;
@@ -176,6 +180,41 @@ folly::coro::Task<RequestBody> readRequestBody(HTTPSourceHolder &source,
   co_return result;
 }
 
+// Collects the request body as an IOBuf chain, without coalescing it, for
+// echoing back. Returns nullptr if the body could not be read.
+folly::coro::Task<std::unique_ptr<folly::IOBuf>>
+readRequestChain(HTTPSourceHolder &source, bool eom) {
+  folly::IOBufQueue body{folly::IOBufQueue::cacheChainLength()};
+  while (!eom) {
+    auto eventTry = co_await co_awaitTry(readBodyEventNoSuspend(source));
+    if (eventTry.hasException()) {
+      co_return nullptr;
+    }
+    auto event = std::move(*eventTry);
+    eom = event.eom;
+    if (event.eventType == HTTPBodyEvent::PADDING) {
+      continue;
+    }
+    if (event.eventType != HTTPBodyEvent::BODY) {
+      co_return nullptr;
+    }
+    body.append(event.event.body.move());
+  }
+  auto chain = body.move();
+  co_return chain ? std::move(chain) : folly::IOBuf::create(0);
+}
+
+// Resumes after `ms` from an AsyncTimeout on `eventBase` rather than the
+// EventBase's HHWheelTimer, whose 10 ms tick would round a 10 ms delay up
+// toward 20 ms.
+folly::coro::Task<void> sleepOn(folly::EventBase &eventBase, int64_t ms) {
+  folly::coro::Baton baton;
+  auto timeout = folly::AsyncTimeout::schedule(
+      std::chrono::milliseconds(ms), eventBase,
+      [&baton]() noexcept { baton.post(); });
+  co_await baton;
+}
+
 // Long-lived response source for an upgraded WebSocket connection: raw frames
 // arrive as BODY events on the request source, and the echoed frames leave as
 // BODY events on this one. Framing is the shared codec in ArenaWebSocket.h, so
@@ -200,8 +239,21 @@ public:
 
   folly::coro::Task<HTTPBodyEvent>
   readBodyEvent(uint32_t max = std::numeric_limits<uint32_t>::max()) override {
+    // The read loop is inlined rather than going through
+    // readBodyEventNoSuspend: every echoed frame comes through here, and a
+    // nested Task is a coroutine frame allocation per frame.
     while (!websocket_.hasEgress() && !eom_) {
-      auto inputTry = co_await co_awaitTry(readBodyEventNoSuspend(request_));
+      auto inputTry = co_await co_awaitTry(request_.readBodyEvent());
+      if (!inputTry.hasException() &&
+          inputTry->eventType == HTTPBodyEvent::SUSPEND) {
+        const auto status = co_await std::move(inputTry->event.resume);
+        if (status != TimedBaton::Status::cancelled) {
+          continue;
+        }
+        inputTry = folly::Try<HTTPBodyEvent>(folly::make_exception_wrapper<
+                                             HTTPError>(
+            HTTPErrorCode::CORO_CANCELLED, "request read cancelled"));
+      }
       if (inputTry.hasException()) {
         auto error = proxygen::coro::getHTTPError(inputTry);
         auto guard = folly::makeGuard([this] {
@@ -267,11 +319,11 @@ proxygen::CompressionFilterUtils::FactoryOptions compressionOptions() {
 
 class ArenaCoroHandler final : public HTTPHandler {
 public:
-  explicit ArenaCoroHandler(std::shared_ptr<const folly::dynamic> dataset)
+  explicit ArenaCoroHandler(std::shared_ptr<const Dataset> dataset)
       : dataset_(std::move(dataset)), items_(*dataset_) {}
 
   folly::coro::Task<HTTPSourceHolder>
-  handleRequest(folly::EventBase * /*eventBase*/,
+  handleRequest(folly::EventBase *eventBase,
                 HTTPSessionContextPtr /*session*/,
                 HTTPSourceHolder requestSource) override {
     auto headerTry = co_await co_awaitTry(requestSource.readHeaderEvent());
@@ -356,31 +408,40 @@ public:
         co_return makeTextResponse(400, "invalid JSON parameters");
       }
 
-      try {
-        folly::dynamic items = folly::dynamic::array;
-        items.reserve(static_cast<size_t>(count));
-        for (int64_t index = 0; index < count; ++index) {
-          folly::dynamic item = items_[static_cast<size_t>(index)];
-          int64_t subtotal = 0;
-          int64_t total = 0;
-          if (!checkedMultiply(item["price"].asInt(), item["quantity"].asInt(),
-                               subtotal) ||
-              !checkedMultiply(subtotal, multiplier, total)) {
-            co_return makeTextResponse(400, "integer overflow");
-          }
-          item["total"] = total;
-          items.push_back(std::move(item));
-        }
-        folly::dynamic response = folly::dynamic::object;
-        response["items"] = std::move(items);
-        response["count"] = count;
-        co_return maybeCompress(
-            makeResponse(200, "application/json",
-                         folly::IOBuf::fromString(folly::toJson(response))),
-            *request);
-      } catch (const std::exception &) {
-        co_return makeTextResponse(500, "JSON serialization failed");
+      auto json = httparena::renderJson(items_, static_cast<size_t>(count),
+                                        multiplier);
+      if (!json) {
+        co_return makeTextResponse(400, "integer overflow");
       }
+      co_return maybeCompress(
+          makeResponse(200, "application/json",
+                       folly::IOBuf::fromString(std::move(*json))),
+          *request);
+    }
+
+    if (path == "/echo") {
+      if (method != HTTPMethod::POST) {
+        co_return makeTextResponse(405, "method not allowed");
+      }
+      auto body = co_await readRequestChain(requestSource, requestEom);
+      if (!body) {
+        co_return makeTextResponse(400, "echo failed");
+      }
+      co_return makeResponse(200, "application/octet-stream", std::move(body));
+    }
+
+    if (path.starts_with(kDelayPrefix)) {
+      if (method != HTTPMethod::GET) {
+        co_return makeTextResponse(405, "method not allowed");
+      }
+      const auto ms = parseDelay(path);
+      if (!ms) {
+        co_return makeTextResponse(400, "invalid delay");
+      }
+      if (*ms > 0) {
+        co_await sleepOn(*eventBase, *ms);
+      }
+      co_return makeIntResponse(200, *ms);
     }
 
     if (path == "/upload") {
@@ -455,10 +516,10 @@ private:
     return filter;
   }
 
-  std::shared_ptr<const folly::dynamic> dataset_;
+  std::shared_ptr<const Dataset> dataset_;
   // The handler is shared by every session and outlives all of them, so the
   // hot path can dereference the dataset once here instead of per request.
-  const folly::dynamic &items_;
+  const Dataset &items_;
   const proxygen::CompressionFilterUtils::FactoryOptions compression_{
       compressionOptions()};
 };
@@ -561,7 +622,6 @@ HTTPServer::Config quicConfig(size_t threads) {
   transport.maxCwndInMss = quic::kLargeMaxCwndInMss;
   transport.batchingMode = quic::QuicBatchingMode::BATCHING_MODE_GSO;
   transport.maxBatchSize = 48;
-  transport.dataPathType = quic::DataPathType::ContinuousMemory;
   transport.writeConnectionDataPacketsLimit = 48;
   return config;
 }

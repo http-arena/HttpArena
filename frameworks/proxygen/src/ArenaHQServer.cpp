@@ -21,7 +21,6 @@ quic::samples::HQServerParams makeHQParams(size_t ioThreads) {
   params.transportSettings.batchingMode =
       quic::QuicBatchingMode::BATCHING_MODE_GSO;
   params.transportSettings.maxBatchSize = 48;
-  params.transportSettings.dataPathType = quic::DataPathType::ContinuousMemory;
   params.transportSettings.writeConnectionDataPacketsLimit = 48;
   return params;
 }
