@@ -1177,8 +1177,8 @@ def _doc_source_path(did):
 
 
 def write_sitemap(content, fw_entries=(), lang_pages=(), compare_pages=(), views=()):
-    """Root, every view of the board, /frameworks/, /compare/, /sponsors/, every language summary and
-    comparison, every framework and every /docs/<id>/."""
+    """Root, every view of the board, /frameworks/, /compare/, /sponsors/, /tiers/, every language
+    summary and comparison, every framework and every /docs/<id>/."""
     # frameworks.json is in here because it supplies the type, mode, language,
     # repo and description on every framework page - dating those pages from the
     # results alone missed metadata edits entirely.
@@ -1192,6 +1192,7 @@ def write_sitemap(content, fw_entries=(), lang_pages=(), compare_pages=(), views
     # dated from its own source, not the benchmark data's
     sp_src = str(SPONSORS.relative_to(ROOT))
     urls.append((SITE + "/sponsors/", _last_commit_dates(sp_src).get(sp_src)))
+    urls.append((SITE + "/tiers/", newest))
     for lang in compare_pages:
         urls.append((SITE + _compare_url(lang), newest))
     # A framework page is dated from the whole corpus, not from its own results
@@ -4003,6 +4004,134 @@ def build_sponsors_page():
     return len(sp.get("organizations", [])) + len(sp.get("people", []))
 
 
+# ── /tiers/ ──────────────────────────────────────────────────────────────────
+# Every framework entry under its tier (meta.json's type), with a vote on the
+# tier each one belongs in. The page is the list, and reads without JavaScript;
+# /assets/sr/tiers.js fetches the votes from the lambda's api/votes when it
+# opens and sends a visitor's back there, anonymous (site/lambda/TierVotes.cs).
+TIERS_OUT = GEN / "tiers"
+
+# What each tier means, in the words of the framework entry rules
+# (site/content/docs/add-framework/implementation-rules/frameworks/_index.md):
+# change both together.
+_TIER_TEXT = {
+    "flagship": "Proven in production. Real applications are built on it and operated on it "
+                "at scale, and it is actively maintained.",
+    "emerging": "A genuine, working server that is not yet production-proven: young, niche, "
+                "or without real deployments to point to.",
+    "experimental": "Very new work that has not proved itself yet. Ranked alongside "
+                    "frameworks, but hidden by default on the leaderboard.",
+}
+
+
+def _tier_row(fw, lang, tier):
+    """One entry: its name and language, a button per tier (the one it is in
+    marked), and the bar the votes fill. The script enables the buttons."""
+    e = _html.escape
+    buttons = "".join(
+        '<button type="button" class="tv-b tv-%s%s" data-t="%s" aria-pressed="false" disabled>'
+        '<span class="tv-l">%s</span>%s<span class="tv-c"></span></button>'
+        % (t, " now" if t == tier else "", t, TYPE_LABEL[t],
+           '<span class="tv-sr"> (its tier now)</span>' if t == tier else "")
+        for t in MODE_TYPES)
+    meter = "".join('<i class="tv-%s"></i>' % t for t in MODE_TYPES)
+    return ('<li class="tv-row" data-fw="%s" data-tier="%s" data-find="%s">'
+            '<span class="tv-name"><a href="%s">%s</a><span class="tv-lang">%s</span>'
+            '<span class="tv-tag"></span></span>'
+            '<span class="tv-vote" role="group" aria-label="Where %s belongs">%s</span>'
+            '<span class="tv-meter" aria-hidden="true">%s</span></li>'
+            % (e(fw), tier, e((fw + " " + (lang or "")).lower()), _fw_url(fw), e(fw),
+               e(lang or ""), e(fw), buttons, meter))
+
+
+def _tiers_page(entries):
+    """/tiers/: [(fw, lang, tier)] of the three framework tiers, one section each."""
+    e = _html.escape
+    url = SITE + "/tiers/"
+    title = "Framework tiers: vote on where each entry belongs"
+    desc = ("Every web framework on HttpArena is flagship, emerging or experimental, by how "
+            "proven it is in production. See each entry's tier, and vote anonymously on where "
+            "it belongs.")
+    by_tier = {t: [] for t in MODE_TYPES}
+    for fw, lang, tier in entries:
+        by_tier[tier].append((fw, lang))
+    jump = "".join('<a class="tv-%s" href="#%s">%s <b>%d</b></a>'
+                   % (t, t, TYPE_LABEL[t], len(by_tier[t])) for t in MODE_TYPES)
+    sections = "".join(
+        '<section class="tv-sec tv-%s" id="%s" data-tier="%s">'
+        '<h2>%s <span class="tv-n">%d</span></h2><p class="tv-what">%s</p>'
+        '<ul class="tv-list">%s</ul></section>'
+        % (t, t, t, TYPE_LABEL[t], len(by_tier[t]), e(_TIER_TEXT[t]),
+           "".join(_tier_row(fw, lang, t)
+                   for fw, lang in sorted(by_tier[t], key=lambda x: x[0].lower())))
+        for t in MODE_TYPES)
+    graph = [
+        {"@type": "WebPage", "@id": url + "#page", "name": title, "description": desc,
+         "url": url, "inLanguage": "en", "isPartOf": {"@id": SITE + "/#website"},
+         "publisher": {"@id": SITE + "/#org"}},
+        {"@type": "BreadcrumbList", "@id": url + "#crumbs", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Tiers", "item": url}]},
+    ] + _org_nodes()
+    head = ('<!doctype html><html lang="en" data-theme=""><head>'
+            '<meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            + _THEME_INIT
+            + "<title>" + e(title) + " – HttpArena</title>"
+            + '<meta name="description" content="' + e(desc) + '">'
+            + '<link rel="canonical" href="' + url + '">'
+            + '<link rel="icon" href="/favicon.ico" sizes="any">'
+            + '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
+            + '<meta property="og:type" content="website">'
+            + '<meta property="og:site_name" content="HttpArena">'
+            + '<meta property="og:title" content="' + e(title) + '">'
+            + '<meta property="og:description" content="' + e(desc) + '">'
+            + '<meta property="og:url" content="' + url + '">'
+            + _og_meta("")
+            + _jsonld({"@context": "https://schema.org", "@graph": graph})
+            + _CSS_LINK
+            + "</head>")
+    body = ('<div class="docs-layout one-col"><main class="doc-main wide">'
+            '<article class="doc-wrap"><h1 class="doc-title">Framework tiers</h1>'
+            '<div class="doc-body tv-page">'
+            '<p class="floor-lead">Every framework entry is in one of three tiers, by how proven '
+            "it is in production. Its maintainers pick the tier, and it can be changed on review. "
+            "Think an entry is in the wrong one? Vote for the tier it belongs in; a vote for "
+            "the tier it is in says that tier is right. Votes are anonymous.</p>"
+            '<nav class="tv-jump" aria-label="Tiers">' + jump + "</nav>"
+            '<div class="tv-tools" hidden>'
+            '<input type="search" id="tvFind" placeholder="Find an entry or a language" '
+            'aria-label="Find an entry or a language" autocomplete="off" spellcheck="false">'
+            '<label class="tv-only"><input type="checkbox" id="tvMoved"> '
+            "Only entries most votes would move</label>"
+            '<p class="tv-total" id="tvTotal" role="status"></p></div>'
+            "<noscript><p class=\"tv-note\">Voting needs JavaScript. Every entry is listed below "
+            "under its tier.</p></noscript>"
+            + sections
+            + "<h2>About the votes</h2>"
+            "<p>No account, and nothing about you is kept. Your browser makes a random key and "
+            "keeps it, so that it has one vote per entry, which it can change or take back; the "
+            "server stores only a one-way hash of that key and the entry's name, so even it "
+            "cannot tell that two votes came from one browser. How many votes come from one "
+            "network is counted in memory for a day at most, so that a single network cannot "
+            "pile votes onto an entry.</p>"
+            "<p>The votes are for the maintainers to read when they review an entry's tier, "
+            "which its <code>meta.json</code> sets; they move nothing by themselves. Pick a "
+            "tier again to take your vote back. What each tier asks of an entry: "
+            '<a href="/docs/add-framework/implementation-rules/frameworks/">framework entry '
+            "rules</a>.</p>"
+            "</div></article></main></div>"
+            '<script src="/assets/sr/tiers.js" defer></script>')
+    return head + _header("tiers") + body + _THEME_TOGGLE + "</body></html>"
+
+
+def build_tiers_page(fw_entries):
+    """Write /tiers/ over the framework entries that have a page; return how many it lists."""
+    entries = [(fw, lang, kind) for fw, lang, kind in fw_entries if kind in MODE_TYPES]
+    TIERS_OUT.mkdir(parents=True, exist_ok=True)
+    (TIERS_OUT / "index.html").write_text(_tiers_page(entries), encoding="utf-8")
+    return len(entries)
+
+
 def build_compare_pages(profiles, results, lang_rows, members_by_lang, compare_langs,
                         round_name, updated, with_og=False, fw_lang=None, lang_lit=None):
     """A head-to-head page per language, the cross-language one, and the index.
@@ -4750,6 +4879,7 @@ def main():
         profiles, results, {l: s.get(DEFAULT_SCOPE, []) for l, s in lang_scopes.items()},
         members_by_lang, compare_langs, round_name, updated, has_og, fw_lang, lang_scopes)
     n_sponsors = build_sponsors_page()
+    n_tiers = build_tiers_page(fw_entries)
     n_urls, n_dated = write_sitemap(docs_content, fw_entries, lang_pages,
                                     [l for l, _n in compare_pages],
                                     board_views(profiles).values())
@@ -4776,6 +4906,7 @@ def main():
     print(f"wrote {DOCS_OUT.relative_to(ROOT)}/ - {n_pages} static doc pages")
     print(f"wrote {(OUT.parent / 'search.js').relative_to(ROOT)} - {n_search} indexed pages, {search_bytes // 1024} KB")
     print(f"wrote {SPONSORS_OUT.relative_to(ROOT)}/ - {n_sponsors} sponsors")
+    print(f"wrote {TIERS_OUT.relative_to(ROOT)}/ - {n_tiers} framework entries by tier")
     print(f"wrote {(GEN / 'sitemap.xml').relative_to(ROOT)} - {n_urls} URLs, "
           f"{n_dated} with lastmod")
     print(f"wrote {BADGE_OUT.relative_to(ROOT)}/ - {n_badges} badges over {len(badge_index)} frameworks")

@@ -1,5 +1,6 @@
 // The records: every publish, the entries and results as of the newest one, each result as
-// every publish left it, and which content each path of the site is (Site.cs). The tables are
+// every publish left it, which content each path of the site is (Site.cs), and the visitors'
+// votes on the entries' tiers (TierVotes.cs), which no publish touches. The tables are
 // the migrations' in resources/migrations/; ArenaContext only maps them.
 //
 // A publish is a whole snapshot of the HttpArena repository's site/data at one commit of main,
@@ -121,6 +122,8 @@ public sealed class ArenaContext(SqliteConnection connection) : DbContext
 
     public DbSet<SiteFileEntry> SiteFiles => Set<SiteFileEntry>();
 
+    public DbSet<TierVoteEntry> TierVotes => Set<TierVoteEntry>();
+
     protected override void OnConfiguring(DbContextOptionsBuilder options)
         => options.UseSqlite(connection, contextOwnsConnection: true);
 
@@ -151,6 +154,12 @@ public sealed class ArenaContext(SqliteConnection connection) : DbContext
 
         var siteFile = model.Entity<SiteFileEntry>().ToTable("site_files");
         siteFile.HasKey(f => f.Path);
+
+        var vote = model.Entity<TierVoteEntry>().ToTable("tier_votes");
+        vote.HasKey(v => new { v.Framework, v.VoterHash });
+        vote.Property(v => v.VoterHash).HasColumnName("voter_hash");
+        vote.Property(v => v.CastAt).HasColumnName("cast_at").HasConversion(t => Times.Write(t), t => Times.Read(t));
+        vote.Property(v => v.ChangedAt).HasColumnName("changed_at").HasConversion(t => Times.Write(t), t => Times.Read(t));
     }
 }
 
