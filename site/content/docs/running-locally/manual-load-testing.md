@@ -73,11 +73,6 @@ docker run $DFLAGS gcannon:latest \
     http://localhost:8080/baseline11?a=1\&b=1 \
     -c 512 -t 64 -d 5s -p 1
 
-# Pipelined (depth 16)
-docker run $DFLAGS gcannon:latest \
-    http://localhost:8080/pipeline \
-    -c 512 -t 64 -d 5s -p 16
-
 # Multi-template raw request rotation (mount repo's requests/ dir read-only)
 docker run $DFLAGS \
     -v "$(pwd)/requests:/requests:ro" \
