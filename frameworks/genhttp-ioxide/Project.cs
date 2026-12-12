@@ -43,8 +43,10 @@ public static class Project
                      .Add("crud", crud);
         }
 
+        // Every request's handlers on the thread pool, not inline on the reactor (uneven-cost experiment)
         return app.AddStaticFiles()
-                  .AddWebsocket();
+                  .AddWebsocket()
+                  .Add(new ThreadPoolDispatchBuilder());
     }
 
     private static LayoutBuilder AddStaticFiles(this LayoutBuilder app)
