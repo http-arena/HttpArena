@@ -14,9 +14,9 @@ any response carries a file that lives outside it:
 
 Each request goes out byte for byte on its own TLS connection, over HTTP/1.1
 or HTTP/2. A client library would resolve the dot segments before sending,
-which is the very thing this checks the server for. Bodies are asked for with
-Accept-Encoding: identity, and chunked ones are decoded, so a file cannot slip
-past the search in pieces.
+which is the very thing this checks the server for. No request offers a
+compression (no Accept-Encoding, as curl sends none), and chunked bodies are
+decoded, so a file cannot slip past the search in pieces.
 
 Usage: validate-traversal.py HOST PORT h1|h2 LABEL
   The label names the check in the output (static-tls, static-h2). Prints a
@@ -123,7 +123,7 @@ def get_h1(target):
     s = tls("http/1.1")
     try:
         s.sendall((f"GET {target} HTTP/1.1\r\nHost: localhost:{PORT}\r\n"
-                   "Accept-Encoding: identity\r\nConnection: close\r\n\r\n").encode("latin-1"))
+                   "Connection: close\r\n\r\n").encode("latin-1"))
         buf = b""
         while len(buf) < MAX_BODY:
             try:
@@ -175,8 +175,7 @@ def h2_headers(target):
     PROTOCOL_ERROR GOAWAY. The path still goes out exactly as written."""
     return (b"\x82\x87"                                  # :method GET, :scheme https
             + hpack_literal(1, f"localhost:{PORT}")      # :authority
-            + hpack_literal(4, target)                   # :path
-            + hpack_literal("accept-encoding", "identity"))
+            + hpack_literal(4, target))                  # :path
 
 
 # HPACK static table entries for :status, the way nearly every server sends it.

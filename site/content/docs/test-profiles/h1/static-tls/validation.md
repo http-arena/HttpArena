@@ -64,7 +64,7 @@ Sends 114 requests that try to reach files outside `/data/static`, each on its o
 - the files' own paths, `/dataset.json` and `/certs/server.key`, which a web root wider than `/data/static` serves without any traversal
 - the absolute form, `GET https://localhost:8081/static/../dataset.json`
 
-Every request asks for `Accept-Encoding: identity`, and the check fails if any response contains one of the four files. A 400, 403 or 404, a redirect or a closed connection all pass. `/static/reset.css` is fetched before and after: the check cannot run without it, and a request that takes the server down fails it.
+No request offers a compression, so files come back as they are on disk, and the check fails if any response contains one of the four files. A 400, 403 or 404, a redirect or a closed connection all pass. `/static/reset.css` is fetched before and after: the check cannot run without it, and a request that takes the server down fails it.
 
 ```
 PASS [static-tls refuses path traversal] (114 requests: ../ in 24 encodings, absolute and direct paths; nothing from outside /data/static came back)
