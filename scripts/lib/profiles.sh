@@ -105,6 +105,19 @@ declare -A PROFILES=(
     # gcannon's marks); the row also keeps the first's and the ratio of the two.
     # Reference-only.
     [uneven-con]="1|0|0-31,64-95|64000|uneven-con"
+    # Uneven-cost: uneven-con's 64,000 connections, at a fixed rate of 4
+    # requests a second each. All but 1,024 send the baseline GET, and those
+    # 1,024 GET /spin/5000, which keeps the server's thread busy for 5 ms.
+    # A 10 s window with the 1,024 spread over the server's CPUs;
+    # then 1,024 connections of two of its CPUs send /spin and every other one
+    # the GET (gcannon >= 0.14.0, --skew-cost), and 25 s later the same
+    # window. Every thread is offered as many requests a second as before, but
+    # two of them ten times the CPU they have: a server that balances on the time
+    # its threads spend working moves connections off them, one that counts
+    # requests sees nothing to move. The rps and the CPU are the second
+    # window's; the row keeps /spin's share of its rate and p99 in both.
+    # One run. Reference-only.
+    [uneven-cost]="1|0|0-31,64-95|64000|uneven-cost"
     # JSON: POST /json?k=<k> over HTTP/1.1. The body is a JSON document of 2
     # to 24 KiB whose structure the server does not know in advance; it parses
     # it into its dynamic JSON type, reverses every array in it and rotates it
@@ -171,10 +184,10 @@ PROFILE_ORDER=(
     unary-grpc unary-grpc-tls
     echo-ws echo-ws-pipeline echo-ws-limited
     latency-1m latency-10k
-    # Near the end for async's reason below: its 64,000 connections sit in
-    # TIME_WAIT for a minute after it, so it goes where async already makes
+    # Near the end for async's reason below: their 64,000 connections sit in
+    # TIME_WAIT for a minute after each, so they go where async already makes
     # the next profile wait out the same.
-    uneven-con
+    uneven-con uneven-cost
     # Last on purpose. It closes ~49K sockets at exit and every one sits in
     # TIME_WAIT for the kernel's fixed ~60s, so anything scheduled after it
     # starts against a nearly full port table.
