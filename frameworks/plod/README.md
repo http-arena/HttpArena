@@ -14,13 +14,13 @@ on arm64, which the release has no archive for.
 
 | Package | Tag | What for |
 |---|---|---|
-| [Plod](https://github.com/kaitk/plod) | `v0.5.18` | The framework, with `plod::try_reply`, `plod::bytes`, `plod::field`, `plod::cached_files`, `plod.h3`, `plod.protobuf`, and `plod.grpc` |
-| [goose-http](https://github.com/kaitk/goose-http) | `v0.6.3` | HTTP/1.1, h2, HTTP/3, WebSocket, the loop, mail between threads, and the file cache |
+| [Plod](https://github.com/kaitk/plod) | `v0.5.19` | The framework, with `plod::try_reply`, `plod::bytes`, `plod::field`, `plod::cached_files`, `plod.h3`, `plod.protobuf`, and `plod.grpc` |
+| [goose-http](https://github.com/kaitk/goose-http) | `v0.6.4` | HTTP/1.1, h2, HTTP/3, WebSocket, the loop, mail between threads, and the file cache |
 | [goose-compress](https://github.com/kaitk/goose-compress) | `v0.1.6` | gzip, deflate, and zstd |
 | [goose-tls](https://github.com/kaitk/goose-tls) | `v0.0.8` | A TLS 1.3 server in Goose, with QUIC's handshake and packet protection, over OpenSSL's libcrypto for the ciphers and keys |
 | [goose-hash](https://github.com/kaitk/goose-hash) | `v0.0.6` | SHA-1 for the WebSocket handshake, SHA-256 for SCRAM |
-| [goose-postgres](https://github.com/kaitk/goose-postgres) | `v0.0.15` | Goose's Postgres driver: the protocol, an async pool per worker, and a blocking connection |
-| [goose-template](https://github.com/kaitk/goose-template) | `v0.0.1` | Handlebars templates in Goose, rendered from the program's structs, which escape HTML by default, for `/fortunes` |
+| [goose-postgres](https://github.com/kaitk/goose-postgres) | `v0.0.16` | Goose's Postgres driver: the protocol, an async pool per worker, and a blocking connection |
+| [goose-template](https://github.com/kaitk/goose-template) | `v0.0.2` | Handlebars templates in Goose, rendered from the program's structs, which escape HTML by default, for `/fortunes` |
 
 ## Listeners
 
@@ -124,7 +124,7 @@ Each is documented configuration, set as the documentation says, not tuning.
   some unplaced at 1M. It costs no memory until connections arrive.
 - production-stack's cache follows Plod's production guidance for lanes that every
   worker asks
-  ([sizing a lane's admissions and boxes](https://github.com/kaitk/plod/blob/v0.5.18/docs/best-practices/lanes.md#67-sizing-a-lanes-admissions-and-boxes)).
+  ([sizing a lane's admissions and boxes](https://github.com/kaitk/plod/blob/v0.5.19/docs/best-practices/lanes.md#67-sizing-a-lanes-admissions-and-boxes)).
   A worker admits at most 1,024 asks to the lanes at once, less its Postgres pool's
   hand-overs: 1,015 at 24 workers (`admission` in `app.goose`).
   The profile's load keeps about 16,000 requests in flight at the edge, 1,024 h2
