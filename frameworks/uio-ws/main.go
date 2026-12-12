@@ -32,7 +32,11 @@ func main() {
 		// hash: upgrades arrive on the same socket their connection's loop
 		// accepts from, which short-lived connections — every upgrade here is
 		// one — feel as one less cross-loop handoff.
-		ReusePort: true,
+		ReusePort:           true,
+		MaxHeaderBytes:      8 << 10,
+		MaxFramePayload:     64 << 10,
+		MaxMessageSize:      64 << 10,
+		MaxOutboundBuffered: 64 << 10,
 	})
 
 	stop := make(chan os.Signal, 1)
