@@ -8,6 +8,11 @@ RUN git init -q /genhttp \
  && git -C /genhttp fetch -q --depth 1 https://github.com/Kaliumhexacyanoferrat/GenHTTP.git "$GENHTTP_COMMIT" \
  && git -C /genhttp checkout -q FETCH_HEAD
 
+# Experiment: GenHTTP's ErrorSentry as one async method, without its synchronous fast path and
+# HandleAsyncSlow, to measure what that split costs a request that waits (the async profile).
+COPY genhttp-patches/ /genhttp-patches/
+RUN git -C /genhttp apply /genhttp-patches/*.patch
+
 WORKDIR /src/app
 
 COPY genhttp.csproj ./
