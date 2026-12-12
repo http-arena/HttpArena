@@ -1,12 +1,15 @@
 package httparena;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.tinystruct.AbstractApplication;
 import org.tinystruct.ApplicationException;
 import org.tinystruct.data.component.Builder;
@@ -14,6 +17,7 @@ import org.tinystruct.data.component.Builders;
 import org.tinystruct.http.Header;
 import org.tinystruct.http.Request;
 import org.tinystruct.http.Response;
+import org.tinystruct.http.ResponseBuilder;
 import org.tinystruct.system.annotation.Action;
 
 /**
@@ -27,17 +31,20 @@ import org.tinystruct.system.annotation.Action;
  * <ul>
  *   <li>{@code /baseline11} - sum of integer query parameters and body (GET/POST, Content-Length or chunked)</li>
  *   <li>{@code /pipeline} - fixed {@code ok} response for HTTP/1.1 pipelining</li>
- *   <li>{@code /json/{count}?m=N} - first {@code count} items from {@code dataset.json} with computed totals</li>
- *   <li>{@code /delay/{ms}} - waits {@code ms} milliseconds asynchronously ({@code isAsync = true}) and echoes {@code ms}</li>
+ *   <li>{@code /json/{count}?m=N} - first {@code count} items from {@code dataset.json} with computed totals (compressed by the server with br or gzip when {@code Accept-Encoding} allows it)</li>
+ *   <li>{@code /echo} - byte-exact echo of the POST request body (Content-Length or chunked)</li>
+ *   <li>{@code /delay/{ms}} - waits {@code ms} milliseconds non-blockingly on the Netty event loop and echoes {@code ms}</li>
  * </ul>
  * <p>
- * {@code /delay/{ms}} is marked {@code isAsync = true}, so the Netty server offloads it from the
- * event loop onto its async executor (virtual threads when {@code server.virtual_threads=true}).
+ * {@code /delay/{ms}} schedules completion on the channel's Netty {@code EventLoop} via
+ * {@link ResponseBuilder#executor()} and returns a {@link CompletableFuture}, avoiding per-request
+ * thread allocation and cross-thread wakeups.
  */
 public class Benchmark extends AbstractApplication {
 
     private static final String TEXT_PLAIN = "text/plain; charset=UTF-8";
     private static final String APPLICATION_JSON = "application/json; charset=UTF-8";
+    private static final String APPLICATION_OCTET_STREAM = "application/octet-stream";
     private static final String DEFAULT_DATASET_PATH = "/data/dataset.json";
 
     private record Item(
@@ -98,6 +105,8 @@ public class Benchmark extends AbstractApplication {
     /**
      * Return the first {@code count} items from {@code dataset.json} with
      * {@code total = price * quantity * m} serialized per request via {@link Builder}/{@link Builders}.
+     * The server's response compression ({@code server.compression.enabled}) encodes it with br,
+     * or gzip, according to the request's {@code Accept-Encoding}.
      */
     @Action(value = "json", description = "Return the first count items from dataset.json with computed totals")
     public String json(int count, Request<?, ?> request, Response<?, ?> response) {
@@ -136,22 +145,52 @@ public class Benchmark extends AbstractApplication {
     }
 
     /**
-     * Wait for {@code ms} milliseconds asynchronously and return {@code ms} as plain text.
+     * Echo the raw request body byte-for-byte (Content-Length or chunked, including empty bodies).
      */
-    @Action(value = "delay", description = "Wait for ms milliseconds and echo ms", isAsync = true)
-    public String delay(int ms, Response<?, ?> response) throws ApplicationException {
-        if (ms > 0) {
-            try {
-                Thread.sleep(ms);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new ApplicationException("Delay interrupted", e);
+    @Action(value = "echo", description = "Echo the raw request body byte-for-byte")
+    public byte[] echo(Request<?, ?> request, Response<?, ?> response) throws ApplicationException {
+        byte[] body = new byte[0];
+        // Request.stream() is tinystruct's body stream on every server; null when run from the CLI.
+        if (request != null && request.stream() instanceof InputStream in) {
+            try (in) {
+                body = in.readAllBytes();
+            } catch (IOException e) {
+                ApplicationException badRequest = new ApplicationException("Cannot read the request body", 400);
+                badRequest.initCause(e);
+                throw badRequest;
             }
         }
         if (response != null) { // null when run from the CLI
+            response.addHeader(Header.CONTENT_TYPE.name(), APPLICATION_OCTET_STREAM);
+        }
+        return body;
+    }
+
+    /**
+     * Wait for {@code ms} milliseconds non-blockingly on the Netty event loop and return {@code ms}
+     * as plain text. Falls back to {@link Thread#sleep(long)} when invoked from the CLI.
+     */
+    @Action(value = "delay", description = "Wait for ms milliseconds and echo ms")
+    public Object delay(int ms, Response<?, ?> response) throws ApplicationException {
+        if (response != null) { // null when run from the CLI
             response.addHeader(Header.CONTENT_TYPE.name(), TEXT_PLAIN);
         }
-        return Integer.toString(ms);
+        String body = Integer.toString(ms);
+        if (ms <= 0) {
+            return body;
+        }
+        if (response instanceof ResponseBuilder rb && rb.executor() != null) {
+            CompletableFuture<String> future = new CompletableFuture<>();
+            rb.executor().schedule(() -> future.complete(body), ms, TimeUnit.MILLISECONDS);
+            return future;
+        }
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ApplicationException("Delay interrupted", e);
+        }
+        return body;
     }
 
     private static List<Item> loadDataset() {
