@@ -28,6 +28,7 @@ https://bootgly.com
 | `/ws` | GET (upgrade) | WebSocket echo on :8080: each text or binary message comes back as it arrived |
 | `/spec` | GET, HEAD, POST, OPTIONS | Compliance route on :8080, :8443 and :8082: `spec ok` (plain text), the POST body verbatim, `Allow` on OPTIONS |
 | `/spec/headers` | GET, POST | Every request header as the server stored it, one `Name: Value` line per value |
+| `/parse` | POST | Resilience parser-differential route: inflates `gzip`/`deflate` via the `Decompression` middleware and parses JSON, `x-www-form-urlencoded`, and `multipart/form-data` bodies via `$Request->fields` / `$Request->files` |
 
 The project lives in `projects/HttpArena/`: `HttpArena.Project.php` boots the servers,
 `router/HttpArena.SAPI.php` holds the routes and `configs/database/` maps `DATABASE_URL` and
