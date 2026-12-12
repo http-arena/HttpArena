@@ -13,6 +13,9 @@ use mq_bridge::{CanonicalMessage, Handled, HandlerError, Route};
 use serde::Deserialize;
 use std::path::Path;
 
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 const DESCRIPTOR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/benchmark.bin"));
 
 /// proto3 JSON omits zero-valued fields, hence the defaults.
