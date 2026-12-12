@@ -1,0 +1,15 @@
+{
+  "display_name": "quarkus-production",
+  "language": "Java",
+  "type": "flagship",
+  "mode": "standard",
+  "engine": "vert.x (grpc)",
+  "description": "Quarkus gRPC (quarkus-grpc) served by the main Vert.x HTTP server: h2c on 8080 and TLS on 8443, JDK 25, default configuration.",
+  "repo": "https://github.com/quarkusio/quarkus",
+  "enabled": true,
+  "tests": [
+    "unary-grpc",
+    "unary-grpc-tls"
+  ],
+  "maintainers": []
+}

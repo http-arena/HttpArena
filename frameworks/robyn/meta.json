@@ -14,7 +14,13 @@
   "repo": "https://github.com/sparckles/Robyn",
   "enabled": true,
   "tests": [
-    "baseline", "async", "latency-1m", "latency-10k",
-    "limited-conn"],
+    "baseline",
+    "async",
+    "latency-1m",
+    "latency-10k",
+    "limited-conn",
+    "json",
+    "connections-1m"
+  ],
   "maintainers": []
 }

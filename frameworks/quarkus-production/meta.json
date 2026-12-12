@@ -1,0 +1,35 @@
+{
+  "display_name": "quarkus-production",
+  "language": "Java",
+  "type": "flagship",
+  "mode": "standard",
+  "completeness": {
+    "routing": true,
+    "middleware": true,
+    "request": true,
+    "response": true
+  },
+  "engine": "netty",
+  "description": "Quarkus 4 with Quarkus REST on Vert.x/Netty, JDK 25, default configuration: no JVM flags and no server settings beyond the ports, the certificates, compression and the upload size. Routing and binding are the framework's, JSON goes through Jackson.",
+  "repo": "https://github.com/quarkusio/quarkus",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "async",
+    "latency-1m",
+    "latency-10k",
+    "connections-1m",
+    "limited-conn",
+    "json-comp",
+    "json-tls",
+    "8gbit",
+    "static-tls",
+    "async-db",
+    "fortunes",
+    "baseline-h2",
+    "static-h2",
+    "baseline-h2c",
+    "json-h2c"
+  ],
+  "maintainers": []
+}
