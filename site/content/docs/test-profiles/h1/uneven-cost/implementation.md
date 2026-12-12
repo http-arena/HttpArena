@@ -22,7 +22,7 @@ while Instant::now() < end {}
 
 ## How it works
 
-1. [gcannon](/docs/load-generators/h1/gcannon/) opens 64,000 keep-alive connections, at most 64 first connects in flight per thread, and paces each at 4 requests a second, 256,000 a second in all, latency measured from when each request was due. 1,024 of them, picked so that they fall on the server's CPUs at random, send `/spin/5000`; the rest send the GET.
+1. [gcannon](/docs/load-generators/h1/gcannon/) opens 64,000 keep-alive connections, at most 64 first connects in flight per thread, and paces each at 4 requests a second, 256,000 a second in all, latency measured from when each request was due. A connection that falls behind skips the requests it missed rather than sending them all once it is answered again: it never owes more than one, so a window counts what was offered in it. 1,024 of them, picked so that they fall on the server's CPUs at random, send `/spin/5000`; the rest send the GET.
 2. After 5 s it measures a 10 s window, the **even** window.
 3. It reads which CPU answers each connection, as for [UNEVEN-CON](/docs/test-profiles/h1/uneven-con/implementation/#which-cpu-answers-a-connection), with every connection sending in a closed loop for those few seconds. At the paced load a server has CPU to spare, and threads it hasn't pinned move from CPU to CPU, so a reading would name no thread; busy, each thread stays on its CPU.
 4. Then 1,024 connections placed on two of the server's CPUs, 512 on each and on two different cores, take `/spin/5000`, and every other connection sends the GET, the ones that sent `/spin` before included. Nothing goes quiet, and every connection goes back to its pace.
@@ -56,6 +56,6 @@ The server's CPU is read from its cgroup over each window, as for UNEVEN-CON. Bo
 | `/spin` after the skew | 1,024 connections on two of the server's CPUs, 512 on each, on two different cores |
 | Wait before the second window | 25 s |
 | CPU pinning | `0-31,64-95` |
-| Load generator | gcannon 0.14.0 or later (`--rate 256000 --skew-keep 2 --skew-active 1024 --skew-cost --skew-cpus 0-31,64-95`) |
+| Load generator | gcannon 0.16.0 or later (`--rate 256000 --no-catch-up --skew-keep 2 --skew-active 1024 --skew-cost --skew-cpus 0-31,64-95`) |
 | Runs | 1 (`UNEVEN_COST_RUNS`) |
 | Scored | no (reference) |

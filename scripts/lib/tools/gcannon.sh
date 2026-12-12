@@ -63,8 +63,8 @@ JSON_SEED="${JSON_SEED:-2026}"
 JSON_CHECK_MIN="${JSON_CHECK_MIN:-20}"
 
 # uneven-cost: uneven-con's connections, windows and skew, at a fixed rate of
-# UNEVEN_COST_PER_CONN requests a second on each (gcannon >= 0.14.0,
-# --skew-cost). Every connection sends the baseline GET but UNEVEN_ACTIVE of
+# UNEVEN_COST_PER_CONN requests a second on each (gcannon >= 0.16.0,
+# --skew-cost, --no-catch-up). Every connection sends the baseline GET but UNEVEN_ACTIVE of
 # them, which send GET /spin/5000 (requests/uneven-cost-spin.raw), 5 ms of
 # the server's CPU: spread over the server's CPUs in the first
 # window, and in the second on two of them, every other connection back on the
@@ -174,12 +174,16 @@ gcannon_build_args() {
             #
             # uneven-cost adds the costly request, at a fixed rate: the 512 on
             # each of the two CPUs ask for 10 s of its CPU a second, at 4 a second
-            # and 5 ms each.
+            # and 5 ms each. --no-catch-up: a connection that falls behind skips
+            # the requests it missed rather than sending them all once it is
+            # answered again, so a window counts what was offered in it, and a
+            # server that moves connections off the two isn't handed their
+            # backlog in a burst.
             local skew_settle="$UNEVEN_SKEW_SETTLE"
             if [ "$endpoint" = "uneven-cost" ]; then
                 args=("http://127.0.0.1:$PORT/"
                       --raw "$REQUESTS_DIR/get.raw,$REQUESTS_DIR/uneven-cost-spin.raw"
-                      --rate "$(( conns * UNEVEN_COST_PER_CONN ))" --skew-cost)
+                      --rate "$(( conns * UNEVEN_COST_PER_CONN ))" --no-catch-up --skew-cost)
                 skew_settle="$UNEVEN_COST_SKEW_SETTLE"
             else
                 args=("http://127.0.0.1:$PORT/baseline11?a=1&b=2")
@@ -367,7 +371,8 @@ PY
 # cost block has each request in both windows - its share of the rate it was
 # offered and its p99 - for the GET (get_*) and /spin (spin_*), with the
 # skewed window's offered rate and the share of it delivered. Fails without
-# the cost block, which a gcannon older than 0.14.0 leaves out.
+# the cost block, which a gcannon older than 0.16.0 doesn't print: before
+# 0.14.0 it has none, and before 0.16.0 it refuses --no-catch-up.
 _gcannon_skew_parse() {
     python3 - "$1" "${2:-uneven-con}" <<'PY'
 import json, sys
@@ -382,7 +387,7 @@ cost = (k or {}).get("cost")
 if not k or (profile == "uneven-cost" and not cost):
     lines = [l for l in raw.splitlines() if l.strip()]
     sys.stderr.write("[gcannon] no skew report in the output (%s needs gcannon >= %s): %s\n"
-                     % (profile, "0.14.0" if profile == "uneven-cost" else "0.13.2",
+                     % (profile, "0.16.0" if profile == "uneven-cost" else "0.13.2",
                         lines[0][:300] if lines else "<empty>"))
     sys.exit(1)
 lat = d.get("latency_us") or {}

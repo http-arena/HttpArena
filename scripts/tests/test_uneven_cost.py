@@ -73,7 +73,7 @@ class UnevenCostTests(unittest.TestCase):
         self.assertEqual(args[0], "http://127.0.0.1:8080/")
         line = " ".join(args)
         # the GET on every connection but --skew-active's, which send /spin
-        for want in ("--raw /req/get.raw,/req/uneven-cost-spin.raw", "--rate 256000", "--skew-cost",
+        for want in ("--raw /req/get.raw,/req/uneven-cost-spin.raw", "--rate 256000", "--no-catch-up", "--skew-cost",
                      "-c 64000", "-t 64", "-d 10s", "-p 1", "--settle 5s", "--skew-keep 2",
                      "--skew-active 1024", "--skew-settle 25s", "--json", "--skew-cpus 0-31,64-95",
                      "--connect-limit 64", "--warmup-max 60s"):
@@ -92,7 +92,7 @@ class UnevenCostTests(unittest.TestCase):
         r = adapter('nproc() { echo 128; }\nPROF_CPU=0-31,64-95 PORT=8080 THREADS=64 REQUESTS_DIR=/req '
                     'gcannon_build_args uneven-con 64000 1 5s 0')
         self.assertEqual(r.returncode, 0, r.stderr)
-        for unwanted in ("--raw", "--rate", "--skew-cost"):
+        for unwanted in ("--raw", "--rate", "--no-catch-up", "--skew-cost"):
             self.assertNotIn(unwanted, r.stdout)
         self.assertIn("--skew-settle\n10s", r.stdout)
 
@@ -124,7 +124,7 @@ class UnevenCostTests(unittest.TestCase):
         old = REPORT.replace('"cost":', '"old_cost":')
         r = adapter('gcannon_parse uneven-cost "$OUT"', OUT=old)
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("uneven-cost needs gcannon >= 0.14.0", r.stderr)
+        self.assertIn("uneven-cost needs gcannon >= 0.16.0", r.stderr)
         self.assertNotIn("rps=", r.stdout)
 
     def test_uneven_con_parses_without_it(self):
