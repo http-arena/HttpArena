@@ -383,26 +383,6 @@
       "status_4xx": 0,
       "status_5xx": 0
     },
-    "pipelined-4096": {
-      "framework": "genhttp",
-      "language": "C#",
-      "rps": 17797891,
-      "avg_latency": "3.68ms",
-      "p99_latency": "7.75ms",
-      "max_latency": "",
-      "cpu": "6085.6%",
-      "memory": "358MiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "2.14GB/s",
-      "reconnects": 0,
-      "status_2xx": 88989456,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "static-tls-1024": {
       "framework": "genhttp",
       "language": "C#",

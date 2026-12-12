@@ -201,26 +201,6 @@
       "status_3xx": 0,
       "status_4xx": 0,
       "status_5xx": 0
-    },
-    "pipelined-4096": {
-      "framework": "hanami",
-      "language": "Ruby",
-      "rps": 643187,
-      "avg_latency": "53.52ms",
-      "p99_latency": "318.80ms",
-      "max_latency": "",
-      "cpu": "6451.7%",
-      "memory": "5.2GiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "54.59MB/s",
-      "reconnects": 2884,
-      "status_2xx": 3215935,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
     }
   }
 }

@@ -193,25 +193,6 @@
       "status_4xx": 0,
       "status_5xx": 0
     },
-    "pipelined-4096": {
-      "framework": "vanilla-io_uring",
-      "language": "V",
-      "rps": 42910726,
-      "avg_latency": "1.53ms",
-      "p99_latency": "1.98ms",
-      "cpu": "6644.1%",
-      "memory": "648MiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "4.27GB/s",
-      "reconnects": 0,
-      "status_2xx": 214553632,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "static-tls-1024": {
       "framework": "vanilla-io_uring",
       "language": "V",
