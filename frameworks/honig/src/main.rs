@@ -94,6 +94,56 @@ impl api::Api for Arc<Arena> {
         // CompressionLayer sets `Content-Encoding` when it compresses.
         Ok(ops::json_get::Response::Ok { body: types::JsonResponse::new(items, count), content_encoding: None })
     }
+
+    async fn json_post(&self, req: ops::json_post::HandlerRequest) -> Result<ops::json_post::Response, ApiError> {
+        Ok(ops::json_post::Response::Ok(req.params.body))
+    }
+
+    async fn parse_post(&self, _: ops::parse_post::HandlerRequest) -> Result<ops::parse_post::Response, ApiError> {
+        Ok(ops::parse_post::Response::Ok)
+    }
+
+    async fn spec_get(&self, _: ops::spec_get::HandlerRequest) -> Result<ops::spec_get::Response, ApiError> {
+        Ok(ops::spec_get::Response::Ok(types::SpecGetOk::from_static("spec ok").expect("spec ok is 7 characters")))
+    }
+
+    async fn spec_head(&self, _: ops::spec_head::HandlerRequest) -> Result<ops::spec_head::Response, ApiError> {
+        Ok(ops::spec_head::Response::Ok)
+    }
+
+    async fn spec_options(&self, _: ops::spec_options::HandlerRequest) -> Result<ops::spec_options::Response, ApiError> {
+        Ok(ops::spec_options::Response::ok(Some("GET, HEAD, POST, OPTIONS".to_owned())))
+    }
+
+    async fn spec_post(&self, req: ops::spec_post::HandlerRequest) -> Result<ops::spec_post::Response, ApiError> {
+        let body = match req.params.body {
+            Some(ops::spec_post::Body::OctetStream(blob) | ops::spec_post::Body::Any(blob)) => blob,
+            None => honig::Blob::default(),
+        };
+        let body = body.buffered().await?;
+        Ok(ops::spec_post::Response::Ok(body))
+    }
+
+    async fn spec_headers_get(
+        &self,
+        req: ops::spec_headers_get::HandlerRequest,
+    ) -> Result<ops::spec_headers_get::Response, ApiError> {
+        Ok(ops::spec_headers_get::Response::Ok(header_lines(req.context.headers())))
+    }
+
+    async fn spec_headers_post(
+        &self,
+        req: ops::spec_headers_post::HandlerRequest,
+    ) -> Result<ops::spec_headers_post::Response, ApiError> {
+        Ok(ops::spec_headers_post::Response::Ok(header_lines(req.context.headers())))
+    }
+}
+
+fn header_lines(headers: &honig::http::HeaderMap) -> String {
+    headers
+        .iter()
+        .map(|(name, value)| format!("{name}: {}\n", String::from_utf8_lossy(value.as_bytes())))
+        .collect()
 }
 
 fn reuseport_listener(addr: SocketAddr) -> std::net::TcpListener {
@@ -131,8 +181,12 @@ fn main() {
     let service = TowerToHyperService::new(service);
     let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
     store::configure(workers);
-    static HTTP1: std::sync::LazyLock<hyper::server::conn::http1::Builder> =
-        std::sync::LazyLock::new(hyper::server::conn::http1::Builder::new);
+    // A 16 KiB read buffer per connection keeps 32,768 connections under 512 MiB; a longer head gets 431.
+    static HTTP1: std::sync::LazyLock<hyper::server::conn::http1::Builder> = std::sync::LazyLock::new(|| {
+        let mut http1 = hyper::server::conn::http1::Builder::new();
+        http1.max_buf_size(16 * 1024);
+        http1
+    });
     let addr: SocketAddr = "0.0.0.0:8080".parse().unwrap();
     let tls_addr: SocketAddr = "0.0.0.0:8081".parse().unwrap();
     let tls = tls_config();

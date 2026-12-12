@@ -111,6 +111,30 @@ impl SumReply {
         Self { result: result.into() }
     }
 }
+/// Any JSON object or array (json profile): its structure is not known in advance.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum JsonDocument {
+    Object(std::collections::BTreeMap<String, serde_json::Value>),
+    Array(Vec<serde_json::Value>),
+}
+::honig::union_serialize!(JsonDocument { Array, Object });
+::honig::by_kind_deserialize!(
+    JsonDocument OneOf {
+        Array => Array,
+        Object => Object,
+    };
+    Null | Bool | Integer | Number | String => none
+);
+impl From<std::collections::BTreeMap<String, serde_json::Value>> for JsonDocument {
+    fn from(branch: std::collections::BTreeMap<String, serde_json::Value>) -> Self {
+        Self::Object(branch)
+    }
+}
+impl From<Vec<serde_json::Value>> for JsonDocument {
+    fn from(branch: Vec<serde_json::Value>) -> Self {
+        Self::Array(branch)
+    }
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize)]
 #[serde(transparent)]
 pub(crate) struct DelayGetMs(pub(super) i32);
