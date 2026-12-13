@@ -1,0 +1,25 @@
+{
+  "display_name": "crocket",
+  "language": "C++",
+  "type": "emerging",
+  "mode": "standard",
+  "completeness": {
+    "routing": true,
+    "middleware": true,
+    "request": true,
+    "response": true
+  },
+  "engine": "h2o",
+  "description": "crocket 0.5.3 on h2o. Routes are annotated functions discovered with C++26 reflection, query strings bind onto structs, Json<T> responses, and the delay waits as a coroutine on the event loop. Release defaults, with the connection and in-flight limits raised to 65536 to fit the benchmark's connection counts.",
+  "repo": "https://github.com/sean3z/crocket",
+  "website": "https://crocket.dev",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "async"
+  ],
+  "maintainers": [
+    "sean3z"
+  ]
+}
