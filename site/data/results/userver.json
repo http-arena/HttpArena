@@ -192,25 +192,6 @@
       "status_3xx": 0,
       "status_4xx": 0,
       "status_5xx": 0
-    },
-    "pipelined-4096": {
-      "framework": "userver",
-      "language": "C++",
-      "rps": 1395512,
-      "avg_latency": "46.69ms",
-      "p99_latency": "62.30ms",
-      "cpu": "6698.4%",
-      "memory": "884MiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "191.59MB/s",
-      "reconnects": 0,
-      "status_2xx": 6977560,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
     }
   }
 }

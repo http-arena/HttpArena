@@ -88,25 +88,6 @@
       "status_3xx": 0,
       "status_4xx": 0,
       "status_5xx": 0
-    },
-    "pipelined-4096": {
-      "framework": "rack-iodine",
-      "language": "Ruby",
-      "rps": 1409571,
-      "avg_latency": "45.42ms",
-      "p99_latency": "76.40ms",
-      "cpu": "6653.3%",
-      "memory": "3.4GiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "134.39MB/s",
-      "reconnects": 0,
-      "status_2xx": 7047855,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
     }
   }
 }

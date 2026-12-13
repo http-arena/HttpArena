@@ -24,15 +24,15 @@ Something that embeds one of these servers but ships application code on top of 
 
 ## Scored profiles
 
-Infrastructure is scored on the nine profiles a server can answer without an application framework behind it:
+Infrastructure is scored on the eight profiles a server can answer without an application framework behind it:
 
 | Category | Profiles |
 |---|---|
-| Connection | Baseline, Pipelined, Short-lived |
+| Connection | Baseline, Short-lived |
 | Workload | JSON TLS, Static TLS |
 | HTTP/2 | Baseline, Static |
 | HTTP/3 | Baseline, Static |
 
 Everything else - async, the latency profiles, 8gbit, the database profiles, h2c, gRPC, WebSocket and the gateway stacks - is displayed as reference data where an entry has it, but does not count toward the infrastructure composite.
 
-Pipelined and Static TLS are scored here and nowhere else. Pipelined stopped counting for frameworks in [#1058](https://github.com/MDA2AV/HttpArena/pull/1058) because it measures batching behaviour more than framework throughput; for a proxy that behaviour *is* the thing being compared, so it stays in. Static TLS is reference-only for frameworks and engines, but serving files is exactly what a static-file server is for.
+Static TLS is scored here and nowhere else: it is reference-only for frameworks and engines, but serving files is exactly what a static-file server is for.

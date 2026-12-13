@@ -223,26 +223,6 @@
       "status_4xx": 0,
       "status_5xx": 0
     },
-    "pipelined-4096": {
-      "framework": "sinatra",
-      "language": "Ruby",
-      "rps": 456640,
-      "avg_latency": "141.25ms",
-      "p99_latency": "577.10ms",
-      "max_latency": "",
-      "cpu": "6413.7%",
-      "memory": "4.0GiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "38.75MB/s",
-      "reconnects": 593,
-      "status_2xx": 2283204,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "static-tls-1024": {
       "framework": "sinatra",
       "language": "Ruby",

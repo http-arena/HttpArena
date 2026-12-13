@@ -593,25 +593,6 @@
       "status_4xx": 0,
       "status_5xx": 0
     },
-    "pipelined-4096": {
-      "framework": "plod",
-      "language": "Goose",
-      "rps": 32476582,
-      "avg_latency": "2.02ms",
-      "p99_latency": "2.85ms",
-      "cpu": "6215.7%",
-      "memory": "216MiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "4.02GB/s",
-      "reconnects": 0,
-      "status_2xx": 162382912,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "production-stack-1024": {
       "framework": "plod",
       "language": "Goose",

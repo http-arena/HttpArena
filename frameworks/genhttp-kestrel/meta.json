@@ -22,7 +22,6 @@
     "latency-10k",
     "baseline-h2",
     "baseline-h3",
-    "pipelined",
     "limited-conn",
     "json-comp",
     "json-tls",
