@@ -10,7 +10,5 @@ RUN mvn -B -q package -DskipTests
 FROM eclipse-temurin:25-jdk
 WORKDIR /app
 COPY --from=build /app/target/wastnet-httparena.jar app.jar
-COPY docker-entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
 EXPOSE 8080 8081 8082 8443
-ENTRYPOINT ["/entrypoint.sh"]
+ENTRYPOINT ["java", "-jar", "app.jar"]
