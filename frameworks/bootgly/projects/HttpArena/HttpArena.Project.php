@@ -69,8 +69,8 @@ return new Project(
                workers: max(1, (int) shell_exec('nproc')),
                protocols: Protocols::Auto,
                // # Lift the 10k/worker default so Poll::$capacity tracks RLIMIT_NOFILE
-               //   across CON-1M / CON-1M-TLS / uneven-con, and keep held sockets alive
-               //   past the 90s TLS ramp warmup and 20s uneven-con quiet window
+               //   across CON-1M / uneven-con, and keep held sockets alive
+               //   past the CON-1M step ramp and 20s uneven-con quiet window
                maxConnections: 0,
                connectionIdleTimeout: 120,
                Listeners: $Listeners
