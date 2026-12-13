@@ -67,6 +67,17 @@ CATALOG = [
         # the first field is measured.
         ("uneven-con", "UNEVEN-CON", "The baseline GET once the connections of all but two of the server's CPUs have gone quiet, 1,024 busy (reference).",
                                                     [64000],             [64000],         False,False,False),
+        # Uneven-cost: uneven-con's 64,000 connections at a fixed 4 requests a
+        # second, all but 1,024 sending the baseline GET and those 5 ms of CPU
+        # (GET /spin/5000): spread over the server's CPUs in the first
+        # window, on two of them in the second. The rps is the second window's;
+        # the row keeps /spin's share of its rate (spin_ratio) and its p99 in
+        # both windows. The board ranks it on the share (spinRank() in
+        # index.html, _spin_rank() here): rps stays near the offered rate for
+        # every entry, /spin being 1.6% of it. Reference-only while the first
+        # field is measured.
+        ("uneven-cost", "UNEVEN-COST", "How much of 5 ms of CPU on 1,024 of 64,000 paced connections is still served once it moves onto two of the server's CPUs, 1.00 for all of it (reference).",
+                                                    [64000],             [64000],         False,False,False),
         # The held-connection profile: a fleet of keep-alive connections held
         # open, with the baseline GET paced across it at one request per
         # connection every four seconds. It sits here because what it varies is
@@ -206,7 +217,10 @@ EFF_FIELDS = ("cpu_usec", "cpu_per_req_us", "rate_ratio", "target_rate",
               # uneven-con: the window with every connection busy (its rate and
               # the server's CPU over it), and the skewed one's rps (the
               # row's) over it
-              "even_rps", "skew_ratio", "even_cpu", "even_cpu_per_req_us")
+              "even_rps", "skew_ratio", "even_cpu", "even_cpu_per_req_us",
+              # uneven-cost: /spin's share of its rate in the skewed window, its
+              # p99 in both, and the GET's p99 next to it
+              "spin_ratio", "even_spin_p99_latency", "spin_p99_latency", "get_p99_latency")
 
 # Map each benchmark profile to its Knowledge Base "Implementation Guidelines"
 # page (docs ids differ from profile ids; TLS gRPC variants share one page).
@@ -214,6 +228,7 @@ PROFILE_DOC = {
     "baseline":         "test-profiles/h1/baseline/implementation",
     "limited-conn":     "test-profiles/h1/short-lived/implementation",
     "uneven-con":       "test-profiles/h1/uneven-con/implementation",
+    "uneven-cost":      "test-profiles/h1/uneven-cost/implementation",
     "json":             "test-profiles/h1/json/implementation",
     "json-comp":        "test-profiles/h1/json-compressed/implementation",
     "json-tls":         "test-profiles/h1/json-tls/implementation",
@@ -4376,6 +4391,26 @@ def board_views(profiles):
     return dict(zip(ids, paths))
 
 
+def _spin_held(r):
+    """uneven-cost's figure, spinHeld() on the board: the share of the /spin rate an entry
+    held once /spin moved onto two of its CPUs. Over 1 is a backlog draining into the
+    window, not more than was asked for, so it counts as 1."""
+    v = r.get("spin_ratio")
+    return min(1.0, float(v)) if v is not None else 0.0
+
+
+def _spin_rank(r):
+    """spinRank() on the board as a sort key: the share to two decimals, rounded half up
+    as Math.round() does, then the lower /spin p99."""
+    p99 = _lat.to_us(r.get("spin_p99_latency"))
+    return (-int(_spin_held(r) * 100 + 0.5), min(p99 if p99 is not None else float("inf"), 9e6))
+
+
+def _spin_text(r):
+    """The share as the board prints it: two decimals, '-' where the run measured none."""
+    return "%.2f" % (int(_spin_held(r) * 100 + 0.5) / 100) if r.get("spin_ratio") is not None else "-"
+
+
 def _profile_rows(p, results, meta):
     """The board's own view of a profile at its first connection count: profileModel() with
     nothing filtered but the default leagues. [(rank, row, figure)] - the rank is taken
@@ -4383,10 +4418,13 @@ def _profile_rows(p, results, meta):
     rows = results.get("%s-%d" % (p["id"], p["conns"][0]), [])
     paced = lat_scores(p["id"]) if p["id"] in _lat.FULL_RATE else None
     figure = lambda r: paced.get(r["fw"], 0.0) if paced is not None else (r.get("rps") or 0)
-    ranked = sorted(rows, key=lambda r: -figure(r))
+    key = lambda r: -figure(r)
+    if p["id"] == "uneven-cost":
+        figure, key = (lambda r: int(_spin_held(r) * 100 + 0.5) / 100), _spin_rank
+    ranked = sorted(rows, key=key)
     rank = {r["fw"]: i + 1 for i, r in enumerate(ranked)}
     shown = [r for r in rows if meta.get(r["fw"], {}).get("type", "emerging") in DEFAULT_TYPES]
-    shown.sort(key=lambda r: (-figure(r), -(r.get("rps") or 0)))
+    shown.sort(key=lambda r: (key(r), -(r.get("rps") or 0)))
     return [(rank[r["fw"]], r, figure(r)) for r in shown], paced is not None
 
 
@@ -4484,11 +4522,23 @@ def build_view_pages(profiles, results, meta, families, fw_lang, round_name, upd
                            for r in results.get("%s-%d" % (p["id"], p["conns"][0]), [])])
         p99s = [_lat_cell(_lat.to_us(r.get("p99_latency")), p99_u) for _k, r, _v in rows]
         doc = '<a href="/docs/%s/">Implementation guidelines →</a>' % p["doc"] if p.get("doc") else ""
-        table = _static_table(
-            ("Score" if paced else "Requests/s", "p99"),
-            [(rank, r["fw"], [("%.1f" % v if paced else "{:,}".format(round(v)), ""), (p99, "")])
-             for (rank, r, v), p99 in zip(rows, p99s)], fw_lang,
-            "%s, %d entries at %s connections, best first." % (e(round_name), len(rows), "{:,}".format(p["conns"][0])))
+        caption = "%s, %d entries at %s connections, best first." % (e(round_name), len(rows), "{:,}".format(p["conns"][0]))
+        if p["id"] == "uneven-cost":
+            # the board's columns for it: the share of /spin held, then /spin's p99, which
+            # the load generator measures up to 5 s (capLat() on the board)
+            spin = [_lat.to_us(r.get("spin_p99_latency")) for r in results.get("%s-%d" % (p["id"], p["conns"][0]), [])]
+            spin_u = _lat_unit(spin)
+            spins = ["\u22655 s" if u is not None and u >= 5e6 else _lat_cell(u, spin_u)
+                     for u in (_lat.to_us(r.get("spin_p99_latency")) for _k, r, _v in rows)]
+            table = _static_table(
+                ("/spin held", "/spin p99"),
+                [(rank, r["fw"], [(_spin_text(r), ""), (s, "")]) for (rank, r, _v), s in zip(rows, spins)],
+                fw_lang, caption)
+        else:
+            table = _static_table(
+                ("Score" if paced else "Requests/s", "p99"),
+                [(rank, r["fw"], [("%.1f" % v if paced else "{:,}".format(round(v)), ""), (p99, "")])
+                 for (rank, r, v), p99 in zip(rows, p99s)], fw_lang, caption)
         family = [link(q["id"], _view_name(q) + " benchmark") for q in profiles
                   if _scope_of(q) == scope and q["id"] != p["id"]]
         seo = ("<h2>Who leads</h2>" + podium(title, [r["fw"] for _k, r, _v in rows])

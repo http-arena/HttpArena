@@ -269,7 +269,8 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
   function fixedHalfUp(v,d){ var p=Math.pow(10,d), n=Math.floor(v*p+0.5), f=String(n%p);
     while(f.length<d) f='0'+f; return Math.floor(n/p).toLocaleString('en-US')+(d?'.'+f:''); }
   function median(xs){ xs=xs.slice().sort(function(a,b){return a-b;}); return xs.length?xs[Math.floor(xs.length/2)]:0; }
-  var LAT_KEY={avg:'avg_latency', p99:'p99_latency', p50:'p50_latency', p999:'p99_9_latency'};
+  var LAT_KEY={avg:'avg_latency', p99:'p99_latency', p50:'p50_latency', p999:'p99_9_latency',
+               spinp99:'spin_p99_latency', getp99:'get_p99_latency'};
   function colUnits(rows){
     var u={};
     Object.keys(LAT_KEY).forEach(function(k){
@@ -549,6 +550,8 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
   var DT_ROWS=[
     ['rps','Requests/sec',1],['even_rps','Even req/s',1],['skew_ratio','Skewed / even'],
     ['even_cpu','Even CPU'],['even_cpu_per_req_us','Even CPU / req','us'],
+    ['spin_ratio','/spin rate held'],['even_spin_p99_latency','/spin p99, even'],
+    ['spin_p99_latency','/spin p99, skewed'],['get_p99_latency','GET p99, skewed'],
     ['cpu','CPU'],['cpu_per_req_us','CPU / req','us'],
     ['memory','Memory'],['avg_latency','Avg latency'],['p99_latency','p99'],
     ['p99_9_latency','p99.9'],['rate_ratio','Rate held'],['target_rate','Target rate',1],
@@ -1360,7 +1363,7 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
   }
   function sortBy(k){
     if(state.sortKey===k){ state.sortDir=-state.sortDir; }
-    else { state.sortKey=k; state.sortDir = (k==='fw') ? 1 : (state.view==='composite') ? -1 : (k==='rps') ? -1 : 1; }
+    else { state.sortKey=k; state.sortDir = (k==='fw') ? 1 : (state.view==='composite') ? -1 : (k==='rps'||k==='spin'||k==='rpsnum') ? -1 : 1; }
     render();
   }
 
@@ -1475,24 +1478,26 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
   function leagueType(){ for(var i=0;i<EXCLUSIVE_TYPES.length;i++){ if(state.types.indexOf(EXCLUSIVE_TYPES[i])>=0) return EXCLUSIVE_TYPES[i]; } return 'flagship'; }
   function aggregate(){
     // avg rps/mem/bw over each profile's scored conns.
-    var avg={},amem={},abw={};
+    var avg={},amem={},abw={},aspin={};
     D.profiles.forEach(function(p){
       // Reference-only profiles (scored:false - static-tls, for one) aggregate
       // too: they render as faded columns in the matrix, they just never enter
       // the framework composite sum (#1058). Load-bearing for infrastructure,
       // whose composite does count Static TLS - scoredForType() can only pick a
       // profile up if there is an average here for it.
-      var pid=p.id, sums={},ms={},bs={},cn={};
+      var pid=p.id, sums={},ms={},bs={},cn={},ss={},sn={};
       p.scoredConns.forEach(function(c){
         (D.results[pid+'-'+c]||[]).forEach(function(r){
           var fw=r.fw; sums[fw]=(sums[fw]||0)+(r.rps||0); cn[fw]=(cn[fw]||0)+1;
           ms[fw]=(ms[fw]||0)+mem(r.memory); bs[fw]=(bs[fw]||0)+bw(r.bandwidth);
+          if(r.spin_ratio!=null){ ss[fw]=(ss[fw]||0)+Math.min(1,+r.spin_ratio); sn[fw]=(sn[fw]||0)+1; }
         });
       });
-      avg[pid]={};amem[pid]={};abw[pid]={};
+      avg[pid]={};amem[pid]={};abw[pid]={};aspin[pid]={};
       Object.keys(sums).forEach(function(fw){ var c=cn[fw]; avg[pid][fw]=sums[fw]/c; amem[pid][fw]=ms[fw]/c; abw[pid][fw]=bs[fw]/c; });
+      Object.keys(ss).forEach(function(fw){ aspin[pid][fw]=ss[fw]/sn[fw]; });
     });
-    return {avg:avg,mem:amem,bw:abw};
+    return {avg:avg,mem:amem,bw:abw,spin:aspin};
   }
   var AGG=null;
   // scope: the family to rank, the board's own when left out.
@@ -1548,7 +1553,7 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
       pids.forEach(function(pid){
         var rps=(A.avg[pid]&&A.avg[pid][fw])||0;
         if(rps>0 && maxR[pid]>0){ any=true;
-          var sc;
+          var sc, held=A.spin[pid]&&A.spin[pid][fw];
           if(isLatProfile(pid)){
             // The rate is pinned on this profile, so normalising it on rps puts
             // every entry that held the rate at 1000 and the column says nothing.
@@ -1564,6 +1569,12 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
             // entry scored in the low 90s and the column could never contribute
             // its full 1000 the way an rps column does.
             sc=maxLat[pid]>0?(latScore(pid,fw)/maxLat[pid])*1000:0;
+          } else if(held!=null){
+            // uneven-cost: rps sits near the offered rate for every entry, /spin
+            // being 1.6% of it. What tells them apart is the share of /spin they
+            // held once it moved onto two of their CPUs, to two decimals as it
+            // prints: 1.00 is 1000.
+            sc=Math.round(held*100)*10;
           } else {
             // 0-1000 per profile, not 0-100. At 24 scored profiles a 0-100
             // basis put whole clusters of entries on the same rounded total,
@@ -1573,11 +1584,13 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
             if(useMem && maxME[pid]>0){ var m=A.mem[pid][fw]||0; if(m>0) sc+=(Math.sqrt(rps)/m/maxME[pid])*1000*0.5; }
           }
           var counts=isScored(pid,fw), w=counts?weightForType(pid, typeOf(fw)):0;
+          // `head` is what a cell prints in place of rps where it has a figure
+          // of its own (uneven-cost's share of /spin held).
           // `score` is set only where the cell must not print rps. Everywhere
           // else it stays null and the renderer keeps showing throughput. `v` is
           // the profile's own 0-1000; the composite takes it times `w`.
           cells[pid]={v:sc, c:counts, w:w, rps:rps, mem:(A.mem[pid][fw]||0),
-                      score:(isLatProfile(pid)?sc:null)};
+                      score:(isLatProfile(pid)?sc:null), head:(held!=null?(sc/1000).toFixed(2):null)};
           if(counts) sum+=sc*w;
         }
       });
@@ -2043,7 +2056,7 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
         if(all){ tr+=famCell(r, pid); return; }
         var cell=r.cells[pid];
         if(!cell){ tr+='<td class="num pc empty">·</td>'; return; }
-        var head=(cell.score!=null)?cell.score.toFixed(1):fmtK(cell.rps);
+        var head=(cell.head!=null)?cell.head:(cell.score!=null)?cell.score.toFixed(1):fmtK(cell.rps);
         var barPct=Math.max(0,Math.min(100,cell.bar));
         // The value markup is emitted in both modes and only hidden by CSS in
         // heat mode. The profile columns are width:1px shrink-to-fit, so their
@@ -2081,7 +2094,7 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
     setupTopScroll(); setupFloatHead();
   }
 
-  function val(r,k){ if(k==='rps')return r.rps||0; if(k==='held')return heldOf(r); if(k==='bw')return bw(r.bandwidth); if(k==='bwreq'){var b=bw(r.bandwidth),q=r.rps||0;return q>0?b/q:0;} if(k==='inbw')return bw(r.input_bw); if(k==='avg')return lat(r.avg_latency); if(k==='p99')return lat(r.p99_latency); if(k==='p50')return lat(r.p50_latency); if(k==='l1mscore')return latScore(state.profile,r.fw); if(k==='p999')return lat(r.p99_9_latency); if(k==='cpureq')return (r.cpu_per_req_us!=null)?+r.cpu_per_req_us:Infinity; if(k==='cputot'){var t=cpuTotPct(r); return t==null?Infinity:t;} if(k==='cpu')return cpu(r.cpu); if(k==='mem')return mem(r.memory); if(k==='fw')return (r.fw||'').toLowerCase(); return 0; }
+  function val(r,k){ if(k==='rps'||k==='rpsnum')return r.rps||0; if(k==='spin')return spinRank(r); if(k==='spinp99')return lat(r.spin_p99_latency); if(k==='getp99')return lat(r.get_p99_latency); if(k==='held')return heldOf(r); if(k==='bw')return bw(r.bandwidth); if(k==='bwreq'){var b=bw(r.bandwidth),q=r.rps||0;return q>0?b/q:0;} if(k==='inbw')return bw(r.input_bw); if(k==='avg')return lat(r.avg_latency); if(k==='p99')return lat(r.p99_latency); if(k==='p50')return lat(r.p50_latency); if(k==='l1mscore')return latScore(state.profile,r.fw); if(k==='p999')return lat(r.p99_9_latency); if(k==='cpureq')return (r.cpu_per_req_us!=null)?+r.cpu_per_req_us:Infinity; if(k==='cputot'){var t=cpuTotPct(r); return t==null?Infinity:t;} if(k==='cpu')return cpu(r.cpu); if(k==='mem')return mem(r.memory); if(k==='fw')return (r.fw||'').toLowerCase(); return 0; }
   function fmtBytes(n){ if(n>=1048576)return (n/1048576).toFixed(2)+' MB'; if(n>=1024)return (n/1024).toFixed(1)+' KB'; return Math.round(n)+' B'; }
   // Explorer columns - profile-specific (json-comp adds BW/req, upload adds In BW);
   // low-priority columns drop out below width breakpoints so the grid never overflows.
@@ -2116,6 +2129,16 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
   // rows that held the whole ceiling. Mirrors RAMPED in scripts/latency_score.py.
   var LAT_RAMP={'connections-1m':1000000};
   // Connections a row held: a ramp's connections_reached, else a fixed fleet's open ones.
+  // uneven-cost ranks on the share of the /spin rate an entry held once /spin
+  // moved onto two of its CPUs. Over 1 is a backlog draining into the window,
+  // not more than was asked for, so it counts as 1.
+  function spinHeld(r){ return r.spin_ratio!=null ? Math.min(1, +r.spin_ratio) : 0; }
+  // To two decimals, as it prints, then the lower /spin p99 first.
+  function spinRank(r){ return Math.round(spinHeld(r)*100)*1e7 - Math.min(lat(r.spin_p99_latency), 9e6); }
+  // The load generator measures up to 5 s, so a p99 there is 5 s or more.
+  function capLat(k, r){ var u=lat(r[LAT_KEY[k]]); return isFinite(u)&&u>=5e6 ? '\u22655 s' : inUnit(k, r, UNITS[k]); }
+  // The figure a rack unit leads with, and is measured against the leader on.
+  function leadVal(k, r){ return k==='l1mscore' ? latScore(state.profile, r.fw) : k==='spin' ? spinHeld(r) : (r.rps||0); }
   function heldOf(r){ var v=r.connections_reached!=null?+r.connections_reached:(r.connections_open!=null?+r.connections_open:0); return v>0?v:0; }
   var _latScores={};
   function isLatProfile(pid){ return Object.prototype.hasOwnProperty.call(LAT_FULL,pid); }
@@ -2182,7 +2205,7 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
   // entry delivers the same rps by construction, so ordering on it sorts by
   // measurement noise. Its metric is the CPU each one spent to do it, and less
   // of that is better.
-  function defProfileSort(id){ return isLatProfile(id) ? {k:'l1mscore',d:-1} : {k:'rps',d:-1}; }
+  function defProfileSort(id){ return isLatProfile(id) ? {k:'l1mscore',d:-1} : id==='uneven-cost' ? {k:'spin',d:-1} : {k:'rps',d:-1}; }
   function profileCols(W){
     W=W||window.innerWidth;
     var c=[
@@ -2212,6 +2235,17 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
       c.push({k:'cputot', label:'CPU used', num:true, w:'100px', min:640, tip:'The same CPU cost read as a share of the 64 logical CPUs the profile pins: CPU-per-request \u00d7 the rate delivered. 100% would mean the entry saturated everything it was given.'});
       return c.filter(function(x){ return W>=x.min; });
     }
+    // uneven-cost leads with the share of /spin held. Its rps stays near the
+    // offered rate for every entry, so it sits further along, without a meter.
+    if(state.profile==='uneven-cost'){
+      c.push({k:'spin', label:'/spin held', num:true, w:'minmax(150px,1fr)', min:0, tip:'The share of the /spin requests (5 ms of CPU each, on 1,024 of the 64,000 connections) answered once they moved onto two of the server\u2019s CPUs. 1.00: the server moved the work to CPUs that had time for it. About 0.1: each connection stayed on the thread that accepted it, and the two loaded threads, asked for ten times the CPU they have, got through a tenth. Ranked on this to two decimals, then on /spin p99.'});
+      c.push({k:'spinp99', label:'/spin p99', num:true, w:'104px', min:0, tip:'99th-percentile latency of the /spin requests after the move. The load generator measures up to 5 s.'});
+      c.push({k:'getp99', label:'GET p99', num:true, w:'96px', min:640, tip:'99th-percentile latency of the cheap GETs after the move, those on the two loaded CPUs included.'});
+      c.push({k:'rpsnum', label:'Requests / sec', num:true, w:'120px', min:820, tip:'Every request answered per second, out of 256,000 offered. /spin is 1.6% of them, so this stays near 256,000 even for an entry that served a tenth of /spin.'});
+      c.push({k:'cpu', label:'CPU %', num:true, w:'96px', min:1024, tip:TIP.cpu});
+      c.push({k:'mem', label:'Mem', num:true, w:'86px', min:820, tip:TIP.mem});
+      return c.filter(function(x){ return W>=x.min; });
+    }
     if(isLatProfile(state.profile)){
       c.push({k:'l1mscore', label:'Score', num:true, w:'92px', min:0, tip:'0-100. rateFactor \u00d7 (0.50\u00d7CPU + 0.25\u00d7p99 + 0.25\u00d7mean), each measured against the best in the field. rateFactor is 1 at 95% of the offered rate and falls proportionally below it. Higher is better.'});
       c.push({k:'rps', label:'Requests / sec', num:true, w:'minmax(150px,1fr)', min:0, tip:TIP.rps});
@@ -2236,6 +2270,8 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
     if(k==='rank') return '<div class="c rank'+(x.rank<=3?' r'+x.rank:'')+'">'+x.rank+'</div>';
     if(k==='fw'){ var nm=esc(r.fw); return '<div class="c fw">'+starHtml(r.fw)+'<span class="tndslot">'+tunedPill(r.fw,'tnd')+'</span><span class="tsq tsq-'+x.t+'" data-tip="'+esc(typeTip(x.t))+'"></span><span class="lang" style="color:'+langInk(r.lang,x.dark)+'">'+esc(r.lang||'')+'</span><span class="nm">'+nm+'</span>'+tlsCheckBadge(r.fw)+'</div>'; }
     if(k==='rps'){ var pct=x.maxRps>0?Math.max((r.rps||0)/x.maxRps*100,(r.rps>0?1.5:0)):0; return '<div class="c meter"><span class="mtop"><span class="v'+(r.rps>0?'':' zero')+'">'+fmt(r.rps||0)+'</span>'+statusHtml(r)+'</span><span class="bar"><i style="width:'+pct.toFixed(1)+'%;background:rgba('+x.lc.rgb+','+(x.dark?0.55:0.42)+')"></i></span></div>'; }
+    if(k==='spin'){ var s=spinHeld(r); return '<div class="c meter"><span class="mtop"><span class="v'+(r.spin_ratio!=null?'':' zero')+'">'+esc(profText(k, r))+'</span>'+statusHtml(r)+'</span><span class="bar"><i style="width:'+(s*100).toFixed(1)+'%;background:rgba('+x.lc.rgb+','+(x.dark?0.55:0.42)+')"></i></span></div>'; }
+    if(k==='spinp99'||k==='getp99'||k==='rpsnum') return '<div class="c num sub">'+esc(profText(k, r))+'</div>';
     if(k==='bw') return '<div class="c num sub">'+esc(r.bandwidth||'-')+'</div>';
     if(k==='bwreq'){ var b=bw(r.bandwidth), q=r.rps||0; return '<div class="c num sub">'+(b>0&&q>0?fmtBytes(b/q):'-')+'</div>'; }
     if(k==='inbw') return '<div class="c num sub">'+esc(r.input_bw||'-')+'</div>';
@@ -2406,7 +2442,7 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
         + '<span class="bv">'+cell.v.toFixed(0)+'</span><span class="bm">#'+cell.rank+'</span><i class="bl"></i></span>';
     }
     if(!cell) return '<span class="bay empty'+G+'" data-pid="'+esc(pid)+'"><span class="bv">·</span></span>';
-    var head=(cell.score!=null)?cell.score.toFixed(1):fmtK(cell.rps), p=Math.max(0,Math.min(100,cell.bar))/100;
+    var head=(cell.head!=null)?cell.head:(cell.score!=null)?cell.score.toFixed(1):fmtK(cell.rps), p=Math.max(0,Math.min(100,cell.bar))/100;
     return '<span class="bay pc'+G+(cell.best?' lead':'')+(cell.c?'':' nc')+'" data-pid="'+esc(pid)+'" data-fw="'+esc(r.fw)+'"'+(cell.c?'':' data-nc="1"')
       + ' style="--p:'+p.toFixed(3)+(state.heat?';--hc:'+heatColor(p):'')+'">'
       + '<span class="bv">'+numUnit(head)+'</span><span class="bm">'+numUnit(fmtMem(cell.mem).replace(' ',''))+'</span><i class="bl"></i></span>';
@@ -2428,6 +2464,9 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
             style:state.heat?'--hc:'+heatColor(share):'', html:h};
   }
   function profText(k, r){
+    if(k==='spin') return r.spin_ratio!=null?(Math.round(spinHeld(r)*100)/100).toFixed(2):'-';
+    if(k==='spinp99'||k==='getp99') return capLat(k, r);
+    if(k==='rpsnum') return fmt(r.rps||0);
     if(k==='rps') return fmt(r.rps||0);
     if(k==='bw') return r.bandwidth||'-';
     if(k==='bwreq'){ var b=bw(r.bandwidth), q=r.rps||0; return (b>0&&q>0)?fmtBytes(b/q):'-'; }
@@ -2446,7 +2485,7 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
   var GAUGE={rps:1, cpu:1, mem:1, cputot:1};
   function unitProfile(r, M, COLS, mx){
     var fw=r.fw, rank=M.rankMap[fw], lead=COLS[0];
-    var lv=lead.k==='l1mscore'?latScore(state.profile,fw):(r.rps||0);
+    var lv=leadVal(lead.k, r);
     var share=mx.lead>0?lv/mx.lead:0;
     var errs=(+(r.status_4xx||0))+(+(r.status_5xx||0)), any=errs+(+(r.status_2xx||0))+(+(r.status_3xx||0));
     var sts=any<=0?'off':(errs>0?'warn':'ok');
@@ -2454,7 +2493,7 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
       + (any<=0?'no response counts recorded.':errs>0?'amber - '+errs.toLocaleString()+' responses were 4xx or 5xx.':'green - no 4xx or 5xx responses.');
     var h='<div class="ear l"><span class="upos"></span></div><div class="face">'
       + svcHtml(rank)+uidHtml(fw)+plateHtml(fw, r.lang||langOf(fw))+ledsHtml(fw, share, sts, tip)
-      + lcdHtml(esc(profText(lead.k, r)), lead.k==='rps'?statusHtml(r):'', share, '')
+      + lcdHtml(esc(profText(lead.k, r)), (lead.k==='rps'||lead.k==='spin')?statusHtml(r):'', share, '')
       + '<span class="bays mods">'+COLS.slice(1).map(function(c){
           var g=GAUGE[c.k], p=0;
           if(g){ var x=val(r,c.k), m=mx[c.k]||0; p=(m>0&&isFinite(x))?clamp01(x/m):0; }
@@ -3000,7 +3039,7 @@ document.addEventListener('DOMContentLoaded', function lbBoot(){
       COLS=profileCols(1e9).filter(function(c){ return c.k!=='rank' && c.k!=='fw'; });
       var mx={lead:0, rps:M.maxRps, cpu:0, mem:0, cputot:100};
       M.all.forEach(function(r){
-        var lv=COLS[0].k==='l1mscore'?latScore(state.profile,r.fw):(r.rps||0); if(lv>mx.lead) mx.lead=lv;
+        var lv=leadVal(COLS[0].k, r); if(lv>mx.lead) mx.lead=lv;
         var c=cpu(r.cpu), m=mem(r.memory); if(c>mx.cpu) mx.cpu=c; if(m>mx.mem) mx.mem=m;
       });
       M.rows.forEach(function(r){ units.push(unitProfile(r, M, COLS, mx)); by[r.fw]={r:r, rank:M.rankMap[r.fw]}; });
