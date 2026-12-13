@@ -408,26 +408,6 @@
       "status_4xx": 0,
       "status_5xx": 0
     },
-    "pipelined-4096": {
-      "framework": "quarkus-jvm",
-      "language": "Java",
-      "rps": 7457721,
-      "avg_latency": "8.79ms",
-      "p99_latency": "17.50ms",
-      "max_latency": "",
-      "cpu": "6229.6%",
-      "memory": "10.5GiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "718.19MB/s",
-      "reconnects": 0,
-      "status_2xx": 37288608,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "static-h2-1024": {
       "framework": "quarkus-jvm",
       "language": "Java",

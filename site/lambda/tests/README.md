@@ -6,6 +6,10 @@
   without its slash is sent on to it (`docs` answers 301 to `docs/`), and a path that is nothing
   answers 404 with the site's `404.html`. Every page answers exactly what `assemble_site.sh` laid
   out at the commit `api/site` names, with `Access-Control-Allow-Origin: *`.
+- Visitors always get the newest results: every answer but a font is `Cache-Control: no-cache`, and
+  asked for again with its ETag it is 304. Fonts are `max-age=31536000`. A client that takes `br`
+  gets the `{path}.br` copy `assemble_site.sh` laid beside the file (data.js about 140 KB), which
+  decompresses to exactly the file; the others get the file, compressed by the server.
 - Publishing the same site twice sends nothing the second time; content no longer named by the
   site or the one before it is deleted.
 - `api/frameworks`, `api/results/{slug}` and `api/host` answer exactly what the repository's
@@ -14,6 +18,13 @@
 - `logs/{profile}/{conns}/{name}.log` answers 302 to `site/static/logs/{profile}/{conns}/{name}.log`
   on `raw.githubusercontent.com`, main; a name that is no log answers 404.
 - `api/ingest/` answers 401 without a key and 403 with a wrong one.
+- `api/votes` answers every entry's votes by name, `{}` while there are none. A `POST` of
+  `{ voter, framework, tier }` answers `{ framework, tier, votes }`; another from the same voter
+  on the same entry replaces it, and `tier: null` takes it back. A voter token under 16
+  characters or a tier other than the three answers 400; a name that is no flagship, emerging or
+  experimental entry of the newest publish (an engine's, say) answers 404; the 11th vote on one
+  entry from one network in a day answers 429.
+- `tiers/` lists every framework entry that has a page, under its tier, with a button per tier.
 - Publishing the same commit twice changes nothing; a row the snapshot drops is removed, with a
   history entry that has no row.
 
@@ -21,7 +32,8 @@
 
     node tests/smoke.mjs https://http-arena.com/
 
-It only reads, so it is safe against the live lambda.
+It only reads, so it is safe against the live lambda. `tests/votes.mjs` votes, so it is for a
+local run only (below).
 
 ## Everything, against a local run
 
@@ -39,4 +51,7 @@ second run must send nothing and say each publish is unchanged:
     ARENA_URL=http://localhost:8080 ARENA_INGEST_KEY=test python3 scripts/publish_genhttp.py --skip code
 
 and compare what it answers with the files: every page against `scripts/assemble_site.sh
---no-logs`, every `api/results/{slug}` against `site/data/results/{slug}.json`.
+--no-logs`, every `api/results/{slug}` against `site/data/results/{slug}.json`. Then the votes,
+which need the data published first:
+
+    node tests/votes.mjs http://localhost:8080/

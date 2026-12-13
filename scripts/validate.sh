@@ -209,7 +209,7 @@ if has_test "baseline-h2" || has_test "static-h2" || has_test "baseline-h3" || h
 fi
 
 needs_h1tls=false
-if has_test "json-tls" || has_test "static-tls" || has_test "8gbit" || has_test "connections-1m-tls"; then
+if has_test "json-tls" || has_test "static-tls" || has_test "8gbit"; then
     needs_h1tls=true
 fi
 
@@ -1251,7 +1251,7 @@ wait_h2() {
 # The fixed-rate profiles drive GET /baseline11, so they need the same
 # handler to be correct and gets its coverage from this section rather than
 # one of its own -- there is nothing about it a request-shaped check can see.
-if has_test "baseline" || has_test "limited-conn" || has_test "uneven-con" || has_test "latency-1m" || has_test "latency-10k" || has_test "connections-5m" || has_test "connections-1m-tls" || has_test "connections-1m"; then
+if has_test "baseline" || has_test "limited-conn" || has_test "uneven-con" || has_test "latency-1m" || has_test "latency-10k" || has_test "connections-1m"; then
     BASELINE_DOCS="$DOCS_BASE/h1/baseline/validation"
     echo "[test] baseline endpoints"
     check "GET /baseline11?a=13&b=42" "55" "$BASELINE_DOCS" \
@@ -1354,40 +1354,19 @@ fi
 
 # ───── Held connections: a listener on every loopback address ─────
 
-# connections-5m spreads its five million connections over 127.0.0.1-
-# 127.0.0.160 (connections-1m its million over .1-.32), because one source
-# address holds at most ~64K connections to one destination. A server bound to
-# 127.0.0.1 or "localhost" passes every check above and refuses all of these
-# but the first, so the profiles ask for a listener on 0.0.0.0 or [::] and this
-# is where an entry finds out. Both ends of the widest range.
+# connections-1m spreads its million connections over 127.0.0.1-127.0.0.32,
+# because one source address holds at most ~64K connections to one
+# destination. A server bound to 127.0.0.1 or "localhost" passes every check
+# above and refuses all of these but the first, so the profile asks for a
+# listener on 0.0.0.0 or [::] and this is where an entry finds out. Both ends
+# of the range.
 HELD_DOCS="$DOCS_BASE/h1/connections/validation"
-if has_test "connections-5m" || has_test "connections-1m"; then
+if has_test "connections-1m"; then
     echo "[test] held connections: listener on every address"
     check "GET /baseline11 on 127.0.0.2" "55" "$HELD_DOCS" \
         "http://127.0.0.2:$PORT/baseline11?a=13&b=42"
-    check "GET /baseline11 on 127.0.0.160" "55" "$HELD_DOCS" \
-        "http://127.0.0.160:$PORT/baseline11?a=13&b=42"
-fi
-# connections-1m-tls: a million over TLS on the h1 TLS port (127.0.0.1-.32),
-# where the baseline GET has to answer too, and over TLS 1.3 - the only
-# version gcannon offers - or every handshake of the run fails.
-if has_test "connections-1m-tls"; then
-    echo "[test] held connections over TLS: listener on every address, TLS 1.3"
-    check "GET /baseline11 over TLS 1.3 on 127.0.0.2" "55" "$HELD_DOCS" \
-        -k --tlsv1.3 --http1.1 "https://127.0.0.2:$H1TLS_PORT/baseline11?a=13&b=42"
-    check "GET /baseline11 over TLS 1.3 on 127.0.0.32" "55" "$HELD_DOCS" \
-        -k --tlsv1.3 --http1.1 "https://127.0.0.32:$H1TLS_PORT/baseline11?a=13&b=42"
-fi
-
-# ───── Pipelined (GET /pipeline) ─────
-
-if has_test "pipelined"; then
-    PIPELINED_DOCS="$DOCS_BASE/h1/pipelined/validation"
-    echo "[test] pipelined endpoint"
-    check "GET /pipeline" "ok" "$PIPELINED_DOCS" \
-        "http://localhost:$PORT/pipeline"
-    check_header "GET /pipeline Content-Type" "Content-Type" "text/plain" "$PIPELINED_DOCS" \
-        "http://localhost:$PORT/pipeline"
+    check "GET /baseline11 on 127.0.0.32" "55" "$HELD_DOCS" \
+        "http://127.0.0.32:$PORT/baseline11?a=13&b=42"
 fi
 
 # ───── Async delay (GET /delay/{ms}) ─────
@@ -1545,10 +1524,11 @@ fi
 
 # ───── JSON Processing (GET /json) ─────
 #
-# The `json` profile was removed, but this check was not: /json/{count} is still
-# the endpoint json-comp compresses, and this is the strict form of the body
-# check - every field diffed against data/dataset.json rather than only against
-# the response's own arithmetic.
+# The old GET `json` profile was removed (`json` is now the POST round trip
+# further down), but this check was not: /json/{count} is still the endpoint
+# json-comp compresses, and this is the strict form of the body check - every
+# field diffed against data/dataset.json rather than only against the
+# response's own arithmetic.
 #
 # Gated on json-comp ALONE, and deliberately not on json-h2c. This block probes
 # plaintext :8080, and an h2c-only entry has no HTTP/1.1 listener there at all -
@@ -1776,6 +1756,32 @@ print(f'{count} {valid} {faithful}')
     fi
 fi
 
+# ───── JSON (POST /json over HTTP/1.1) ─────
+#
+# The checks are in scripts/validate-json.py. It draws its own documents on
+# every run, each with a structure of its own, from the generator that writes
+# the benchmark's bodies (scripts/json_bodies.py), compares every answer with
+# what it sent, and sends the benchmark's bodies as well.
+
+if has_test "json"; then
+    JSONPOST_DOCS="$DOCS_BASE/h1/json/validation"
+    echo "[test] json endpoint (POST /json)"
+    JSONPOST_OUTPUT=$(python3 "$SCRIPT_DIR/validate-json.py" localhost "$PORT" 2>&1) || true
+    echo "$JSONPOST_OUTPUT"
+    JSONPOST_PASS=$(grep -oP '\d+(?= passed)' <<< "$JSONPOST_OUTPUT" | tail -1 || true)
+    JSONPOST_FAIL=$(grep -oP '\d+(?= failed)' <<< "$JSONPOST_OUTPUT" | tail -1 || true)
+    if [ -z "$JSONPOST_PASS" ] || [ -z "$JSONPOST_FAIL" ]; then
+        # No summary line: the script itself broke, which must not read as zero failures.
+        fail_with_link "[json]: validate-json.py stopped before its summary" "$JSONPOST_DOCS"
+    else
+        PASS=$((PASS + JSONPOST_PASS))
+        FAIL=$((FAIL + JSONPOST_FAIL))
+        if [ "$JSONPOST_FAIL" -gt 0 ]; then
+            echo "        → $JSONPOST_DOCS"
+        fi
+    fi
+fi
+
 # ───── 8Gbit (POST /echo over TLS) ─────
 #
 # The profile loads both directions at once, so what has to be established is
@@ -1845,6 +1851,7 @@ if has_test "8gbit"; then
     # An empty body is still a body: the response must be a 200 with nothing in
     # it, not a 411 or a hang.
     _code=$(curl -sk --http1.1 --max-time 30 -o /dev/null -w '%{http_code}' -X POST --data-binary "" \
+            -H "Content-Type: application/octet-stream" \
             "https://localhost:$H1TLS_PORT/echo" 2>/dev/null || echo 000)
     if [ "$_code" = "200" ]; then
         echo "  PASS [POST /echo empty body] (200)"

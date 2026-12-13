@@ -399,25 +399,6 @@
       "status_4xx": 0,
       "status_5xx": 0
     },
-    "pipelined-4096": {
-      "framework": "bun",
-      "language": "TS",
-      "rps": 5529928,
-      "avg_latency": "11.85ms",
-      "p99_latency": "15.20ms",
-      "cpu": "6393.6%",
-      "memory": "328MiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "748.65MB/s",
-      "reconnects": 0,
-      "status_2xx": 27649642,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "static-h2-1024": {
       "framework": "bun",
       "language": "TS",

@@ -195,8 +195,8 @@ done
 # not from frameworks/<fw>/. Covers gateway-64, gateway-h3, production-stack,
 # and any combination thereof.
 _has_isolated_test=false
-for t in baseline pipelined limited-conn uneven-con json-comp json-tls upload \
-         static-tls async-db async latency-1m latency-10k connections-5m connections-1m-tls connections-1m \
+for t in baseline limited-conn uneven-con json json-comp json-tls upload \
+         static-tls async-db async latency-1m latency-10k connections-1m \
          baseline-h2 static-h2 baseline-h2c json-h2c \
          baseline-h3 static-h3 \
          unary-grpc unary-grpc-tls \
@@ -329,10 +329,23 @@ run_one() {
     fi
 
     # Build the load-generator argument vector once up front. PROF_REQ is
-    # only meaningful for gcannon baseline/limited-conn and ws-echo; other
-    # tools ignore the extra positional argument.
+    # only meaningful for gcannon baseline/limited-conn, json and ws-echo; other
+    # tools ignore the extra positional argument. The run length is the
+    # profile's own where it has one (PROFILE_DURATION), else DURATION.
     local -a gc_args
-    mapfile -t gc_args < <("${tool//-/_}_build_args" "$endpoint" "$CONNS" "$PROF_PIPELINE" "$DURATION" "$PROF_REQ")
+    mapfile -t gc_args < <("${tool//-/_}_build_args" "$endpoint" "$CONNS" "$PROF_PIPELINE" \
+        "${PROFILE_DURATION[$profile]:-$DURATION}" "$PROF_REQ")
+
+    # Warm-up rounds (PROFILE_WARMUP in profiles.sh): the same load, run and
+    # thrown away, so the measured runs start from a server that has already
+    # served it. Each is followed by the cool-down every run gets.
+    local warmups="${PROFILE_WARMUP[$profile]:-0}" warmup
+    for warmup in $(seq 1 "$warmups"); do
+        echo ""; echo "[warm-up $warmup/$warmups]"
+        "${tool//-/_}_run" "${gc_args[@]}" \
+            | grep -Ev '^(Warm-up|Main benchmark duration|Stopped all clients|progress: [0-9]+% of clients started|spawning thread #[0-9]+|[0-9]*Warm-up phase is over for thread #[0-9]+)' || true
+        cooldown "${COOLDOWN_RUN:-0}" "after the warm-up"
+    done
 
     # ── Best-of-N runs ──────────────────────────────────────────────────
     #
@@ -344,14 +357,14 @@ run_one() {
     # A step ramp is one run (CONN_RAMP_RUNS): its eleven steps are measured
     # windows already, and a failing one is measured twice before the ramp stops.
     local RUNS="$RUNS"
-    case "$endpoint" in connections-1m|connections-1m-tls) RUNS="${CONN_RAMP_RUNS:-1}" ;; esac
+    case "$endpoint" in connections-1m) RUNS="${CONN_RAMP_RUNS:-1}" ;; esac
 
     # Latency-1M picks its winner after the loop instead of during it: the run
     # score normalises each metric against the best of this framework's own
     # three runs, which is not known until all three have happened. Every run is
     # recorded here and the choice is made below.
     local _mdir=""
-    case "$endpoint" in latency-1m|latency-10k|8gbit|connections-5m|connections-1m-tls|connections-1m) _mdir=$(mktemp -d) ;; esac
+    case "$endpoint" in latency-1m|latency-10k|8gbit|connections-1m) _mdir=$(mktemp -d) ;; esac
 
     BEST_M=()
     local run
@@ -359,10 +372,9 @@ run_one() {
     for run in $(seq 1 "$RUNS"); do
         echo ""; echo "[run $run/$RUNS]"
 
-        # The held-connection profiles give every run a fresh server. One that
-        # has just held five million connections keeps what it grew to after
-        # they close (a GC heap, allocator arenas: genhttp-ioxide still held
-        # ~71 GiB a minute after its 5M run), so the next run would start from
+        # The held-connection profile gives every run a fresh server. One that
+        # has just held a million connections keeps what it grew to after they
+        # close (a GC heap, allocator arenas), so the next run would start from
         # the last one's peak - in its memory check and in its Mem column.
         # The previous run's server was stopped once its fleet was closed
         # (below).
@@ -420,16 +432,16 @@ run_one() {
             [[ "$line" == *=* ]] && m["${line%%=*}"]="${line#*=}"
         done <<< "$metrics"
 
-        # The held-connection profiles report the server's CPU over gcannon's
-        # measured window only (scripts/conn_hold.py; on the step ramps, the
-        # last step that passed). The reading above spans the whole run, a
-        # million connects and closes included, so the window replaces it.
+        # The held-connection profile reports the server's CPU over gcannon's
+        # measured window only (scripts/conn_hold.py: that of the last step
+        # that passed). The reading above spans the whole run, a million
+        # connects and closes included, so the window replaces it.
         if [ -n "${m[cpu_usec_window]:-}" ]; then
             CPU_ACCT_USEC="${m[cpu_usec_window]}"
         fi
-        # The step ramps (connections-1m, -1m-tls) also report the server's memory
-        # at the last step that passed, read as its window closed; the sampled peak
-        # spans the step that failed too, which held more.
+        # The step ramp also reports the server's memory at the last step that
+        # passed, read as its window closed; the sampled peak spans the step
+        # that failed too, which held more.
         if [ -n "${m[server_mem_mib]:-}" ]; then
             STATS_PEAK_MEM="${m[server_mem_mib]}MiB"
         fi
@@ -487,11 +499,11 @@ run_one() {
         # range the connect path starts scanning and the ramp lands inside the
         # measured window. Two seconds is plenty below that.
         # A held-connection run waits for its fleet to be closed instead of
-        # sleeping (system.sh, held_conn_drain): seconds when gcannon closes it
-        # itself (>= 0.8.3), over a minute at 5M when the kernel does. The
-        # server stays up meanwhile, so it closes its side as the client's go
-        # rather than being killed holding millions; then it is stopped for a
-        # fresh one. After the last run it is left for the profile's cleanup.
+        # sleeping (system.sh, held_conn_drain): seconds, as gcannon closes it
+        # itself. The server stays up meanwhile, so it closes its side as the
+        # client's go rather than being killed holding a million; then it is
+        # stopped for a fresh one. After the last run it is left for the
+        # profile's cleanup.
         # Between two runs the CPU also cools down (COOLDOWN_RUN, common.sh), so
         # each run starts on an idle CPU rather than one hot from the last; the
         # port table's pause runs inside it, and only what it needs beyond it
@@ -603,7 +615,7 @@ run_one() {
         fi
     fi
 
-    # The held-connection profiles: whether the fleet was actually held. The
+    # The held-connection profile: whether the fleet was actually held. The
     # rate alone cannot say it - a connection that never opened sends nothing,
     # which reads as a rate shortfall - so gcannon reports the connections
     # still open at the end of its window, and zrk's fan-out counts the
@@ -648,7 +660,7 @@ else: print(f'{bps}B/s')
     # understates the actual work done. Computed as
     #    rps × mean(--raw fixture size)
     # which is the avg bytes/request sent by gcannon. Skipped when the
-    # endpoint doesn't use --raw (baseline, pipeline, ws-echo, grpc, h2/h3
+    # endpoint doesn't use --raw (baseline, ws-echo, grpc, h2/h3
     # via other tools).
     local raw_arg=""
     local prev_was_raw=false
@@ -738,7 +750,7 @@ save_result() {
   \"p50_latency\": \"${BEST_M[p50_lat]:-}\",
   \"connections_open\": ${BEST_M[connections_open]:-null},
   \"window_connect_errors\": ${BEST_M[connect_errors]:-null}"
-            # The step ramps: how many connections the last step that passed held,
+            # The step ramp: how many connections the last step that passed held,
             # which the score multiplies by (latency_score.RAMPED), and why the
             # next one failed.
             if [ -n "${BEST_M[connections_reached]:-}" ]; then
@@ -818,7 +830,7 @@ save_result() {
   "memory": "$best_mem",
   "connections": $CONNS,
   "threads": $THREADS,
-  "duration": "${BEST_M[duration]:-$DURATION}",
+  "duration": "${BEST_M[duration]:-${PROFILE_DURATION[$profile]:-$DURATION}}",
   "pipeline": $PROF_PIPELINE,
   "bandwidth": "${BEST_M[bandwidth]:-0}",$([ -n "${BEST_M[input_bw]:-}" ] && printf '\n  "input_bw": "%s",' "${BEST_M[input_bw]}")
   "reconnects": ${BEST_M[reconnects]:-0},
@@ -841,10 +853,6 @@ failed_profiles=0
 for profile in "${profiles_to_run[@]}"; do
     if [ -z "${PROFILES[$profile]+x}" ]; then
         warn "unknown profile: $profile"
-        continue
-    fi
-    if [ "$profile" = "connections-5m" ] && echo ",$FRAMEWORK_TESTS," | grep -qF ",connections-5m," && ! conn5m_allowed; then
-        info "skip: $FRAMEWORK subscribes to connections-5m but is not on scripts/connections-5m-allowlist.json"
         continue
     fi
     framework_subscribes_to "$profile" || { info "skip: $FRAMEWORK does not subscribe to $profile"; continue; }

@@ -17,7 +17,7 @@ Create a `meta.json` file in your framework directory:
   "description": "Short description of the framework and its key features.",
   "repo": "https://github.com/org/repo",
   "enabled": true,
-  "tests": ["baseline", "pipelined", "limited-conn", "json-comp", "8gbit", "baseline-h2"],
+  "tests": ["baseline", "limited-conn", "json-comp", "8gbit", "baseline-h2"],
   "maintainers": ["your-github-username"]
 }
 ```
@@ -38,7 +38,7 @@ Create a `meta.json` file in your framework directory:
 | `enabled` | Set to `false` to skip this framework during benchmark runs |
 | `tests` | Array of test profiles this framework participates in |
 | `tls_check` | Optional. Set to `true` to opt into the [TLS hardening checks](/docs/test-profiles/h1/tls/validation/) - certificate rotation, SNI, resumption and a vulnerability scan on a dedicated TLS listener on port 9000. Nothing is measured; passing earns the gold TLS badge |
-| `resilience` | Optional. Set to `true` to opt into the [resilience suite](/docs/test-profiles/resilience/) - slow-drip, Slowloris, oversized-chunk and HTTP/2 CONTINUATION attacks run against the entry in a capped 4 GiB / 2-CPU box to see whether it survives, sheds load, hangs or is OOM-killed. Runs on the bench host as part of a full `/benchmark`, or on its own with `/resilience -f <entry>`. Off by default because the attacks are destructive and need the whole machine |
+| `resilience` | Optional. Set to `true` to opt into the [resilience suite](/docs/test-profiles/resilience/) - slow-drip, Slowloris, oversized-chunk and HTTP/2 CONTINUATION attacks run against the entry in a capped 4 GiB / 2-CPU box to see whether it survives, sheds load, hangs or is OOM-killed. Runs only on its own, on the bench host, with `/resilience -f <entry>`: `/benchmark` never runs it. Off by default because the attacks are destructive and need the whole machine |
 | `maintainers` | Array of GitHub usernames to notify when a PR modifies this framework |
 
 ## Available test profiles
@@ -46,15 +46,13 @@ Create a `meta.json` file in your framework directory:
 | Profile | Protocol | Required endpoints |
 |---------|----------|--------------------|
 | `baseline` | HTTP/1.1 | `/baseline11` |
-| `pipelined` | HTTP/1.1 | `/pipeline` |
 | `limited-conn` | HTTP/1.1 | `/baseline11` |
 | `uneven-con` | HTTP/1.1 | `/baseline11` (the baseline GET; measured again with the connections of all but two of the server's CPUs quiet) |
 | `async` | HTTP/1.1 | `/delay/{ms}` |
 | `latency-1m` | HTTP/1.1 | `/baseline11` (fixed 1M req/s) |
 | `latency-10k` | HTTP/1.1 | `/baseline11` (fixed 10K req/s) |
 | `connections-1m` | HTTP/1.1 | `/baseline11` (CON-1M: connections held on a ramp from 1,024 to 1M, one request per connection every 4 s, scored on how many it holds with p99 within 1 s; needs a listener on `0.0.0.0` or `[::]` and an idle timeout of 5 s or more) |
-| `connections-1m-tls` | HTTP/1.1 + TLS | `/baseline11` on port 8081 over TLS 1.3 (CON-1M-TLS: the same ramp over TLS 1.3; same requirements) |
-| `connections-5m` | HTTP/1.1 | `/baseline11` (CON-5M: 5M held connections at 1.25M req/s; same requirements, and runs only if the entry is on `scripts/connections-5m-allowlist.json`) |
+| `json` | HTTP/1.1 | `POST /json?k=<k>` (parse a JSON document of any structure, reorder its arrays by `k` and send it back; bodies up to 1 MiB) |
 | `json-comp` | HTTP/1.1 | `/json/{count}?m=N` (must honor `Accept-Encoding: gzip, br`) |
 | `json-tls` | HTTP/1.1 + TLS | `/json/{count}?m=N` (port 8081, ALPN `http/1.1`) |
 | `8gbit` | HTTP/1.1 + TLS | `POST /echo` on port 8081 (10 KB echoed verbatim) |

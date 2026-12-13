@@ -203,25 +203,6 @@
       "status_4xx": 0,
       "status_5xx": 0
     },
-    "pipelined-4096": {
-      "framework": "node",
-      "language": "JS",
-      "rps": 1831646,
-      "avg_latency": "35.71ms",
-      "p99_latency": "51.70ms",
-      "cpu": "6592.2%",
-      "memory": "2.8GiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "286.36MB/s",
-      "reconnects": 0,
-      "status_2xx": 9158234,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "static-tls-1024": {
       "framework": "node",
       "language": "JS",
