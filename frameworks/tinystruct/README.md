@@ -28,7 +28,9 @@ routes the same way as `/?q=baseline11`.
 - `echo` reads the body through `Request.stream()` and returns the bytes unchanged (no UTF-8 decoding).
 
 These need `tinystruct-netty-http-server` 1.1.17 or later (`ResponseBuilder.executor()`,
-`Request.stream()` on Netty, `HttpResponseCompressor`).
+`Request.stream()` on Netty, `HttpResponseCompressor`). `Benchmark` also calls
+`setSharedInstance(true)`, so every request runs on the one application instance instead of a
+per-session clone; that needs tinystruct 1.8.2 or later.
 
 Profiles not subscribed:
 - `async-db`, `fortunes`: tinystruct's built-in DB layer is synchronous JDBC and there is no PostgreSQL database service in this benchmark profile for sync-only pooling without R2DBC/async drivers.

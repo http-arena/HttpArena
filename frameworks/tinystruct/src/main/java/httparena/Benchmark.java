@@ -63,6 +63,11 @@ public class Benchmark extends AbstractApplication {
     @Override
     public void init() {
         this.setTemplateRequired(false);
+        // Stateless: no per-request or per-user state in fields (dataset is read-only after init),
+        // so every request can run on this instance instead of a per-session clone. With
+        // StatelessSessionRepository each request has a new session id, so cloning would
+        // otherwise create and cache a new instance per request.
+        this.setSharedInstance(true);
         this.dataset = loadDataset();
     }
 
