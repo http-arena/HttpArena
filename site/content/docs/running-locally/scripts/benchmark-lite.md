@@ -31,7 +31,7 @@ Arguments can appear in any order.
 | Load generators | Native binaries by default | Docker, always |
 | CPU pinning | Server and generators on separate cores | None - every container sees every core |
 | Generator threads | 64 | `nproc / 2` (at least 1) |
-| Profiles | 27, several connection counts each | 13, one connection count each |
+| Profiles | 28, several connection counts each | 12, one connection count each |
 | Framework argument | Required | Optional - all enabled frameworks if omitted |
 | `--save` writes to | `results/` + site data | `results-hosts/lite/` only |
 
@@ -42,7 +42,6 @@ Everything else is shared with `benchmark.sh`: host tuning, the Postgres sidecar
 | Profile | Pipeline | Req/conn | Connections | Tool | Endpoint |
 |---|---|---|---|---|---|
 | `baseline` | 1 | ∞ | 512 | gcannon | `/baseline11` |
-| `pipelined` | 16 | ∞ | 512 | gcannon | `/pipeline` |
 | `limited-conn` | 1 | 10 | 512 | gcannon | `/baseline11` |
 | `json-comp` | 1 | ∞ | 512 | gcannon | `/json/{count}` + compression |
 | `8gbit` | 1 | ∞ | 128 | zrk | `POST /echo` (TLS) |

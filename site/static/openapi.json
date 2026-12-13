@@ -3,7 +3,7 @@
   "info": {
     "title": "HTTP Arena API",
     "version": "2.0.0",
-    "description": "Endpoint contract for HTTP Arena benchmark implementations.\n\nEach path is used by one or more test profiles. Frameworks must implement the endpoints for every profile they subscribe to in `meta.json`, following the **Standard** or **Tuned** rules documented per operation (plus the **Engine** or **Infrastructure** rules where an entry is of that kind). The validation script (`validate.sh`) runs these endpoints against a live server before any benchmark results are accepted. Most parameters it sends are drawn at random on every run, so a response prepared in advance cannot pass.\n\nAll numeric fields are integers - no floats. JSON responses use lowercase field names. Endpoints that query Postgres return HTTP 200 with an empty list rather than an error when no rows match or the database is unavailable.\n\n**Port mapping:**\n- `8080` - HTTP/1.1 plaintext (baseline, limited-conn, pipelined, async, json-comp, async-db, fortunes, the latency profiles and the WebSocket profiles) and cleartext HTTP/2 for gRPC (unary-grpc)\n- `8081` - HTTP/1.1 + TLS, ALPN `http/1.1` (json-tls, static-tls, 8gbit)\n- `8082` - HTTP/2 cleartext with prior knowledge (baseline-h2c, json-h2c)\n- `8443` - HTTP/2 + TLS over TCP (baseline-h2, static-h2, unary-grpc-tls) and HTTP/3 over QUIC on UDP (baseline-h3, static-h3)\n- `9000` - opt-in TLS hardening listener (`\"tls_check\": true` in `meta.json`), HTTP/1.1 + TLS with its own certificate directory `/certs-tls`. Validation only, nothing is measured.\n\nTLS certificates are mounted at `/certs/server.crt` and `/certs/server.key`. The dataset is mounted at `/data/dataset.json` and the static files at `/data/static/`.\n\n**gRPC** and **WebSocket** endpoints cannot be fully modeled in OpenAPI 3.0; their contracts are described in the operation descriptions and linked documentation.\n\nGateway and production-stack endpoints are documented in the separate [gateway spec](/openapi-gateway.json).",
+    "description": "Endpoint contract for HTTP Arena benchmark implementations.\n\nEach path is used by one or more test profiles. Frameworks must implement the endpoints for every profile they subscribe to in `meta.json`, following the **Standard** or **Tuned** rules documented per operation (plus the **Engine** or **Infrastructure** rules where an entry is of that kind). The validation script (`validate.sh`) runs these endpoints against a live server before any benchmark results are accepted. Most parameters it sends are drawn at random on every run, so a response prepared in advance cannot pass.\n\nAll numeric fields are integers - no floats. JSON responses use lowercase field names. Endpoints that query Postgres return HTTP 200 with an empty list rather than an error when no rows match or the database is unavailable.\n\n**Port mapping:**\n- `8080` - HTTP/1.1 plaintext (baseline, limited-conn, async, json-comp, async-db, fortunes, the latency profiles and the WebSocket profiles) and cleartext HTTP/2 for gRPC (unary-grpc)\n- `8081` - HTTP/1.1 + TLS, ALPN `http/1.1` (json-tls, static-tls, 8gbit)\n- `8082` - HTTP/2 cleartext with prior knowledge (baseline-h2c, json-h2c)\n- `8443` - HTTP/2 + TLS over TCP (baseline-h2, static-h2, unary-grpc-tls) and HTTP/3 over QUIC on UDP (baseline-h3, static-h3)\n- `9000` - opt-in TLS hardening listener (`\"tls_check\": true` in `meta.json`), HTTP/1.1 + TLS with its own certificate directory `/certs-tls`. Validation only, nothing is measured.\n\nTLS certificates are mounted at `/certs/server.crt` and `/certs/server.key`. The dataset is mounted at `/data/dataset.json` and the static files at `/data/static/`.\n\n**gRPC** and **WebSocket** endpoints cannot be fully modeled in OpenAPI 3.0; their contracts are described in the operation descriptions and linked documentation.\n\nGateway and production-stack endpoints are documented in the separate [gateway spec](/openapi-gateway.json).",
     "contact": {
       "name": "HTTP Arena on GitHub",
       "url": "https://github.com/MDA2AV/HttpArena"
@@ -22,7 +22,6 @@
       "name": "HTTP/1.1",
       "tags": [
         "Baseline",
-        "Pipelined",
         "Async Delay",
         "JSON Round Trip",
         "JSON",
@@ -95,14 +94,6 @@
       "externalDocs": {
         "description": "Test Profile",
         "url": "https://http-arena.com/docs/test-profiles/h1/baseline/"
-      }
-    },
-    {
-      "name": "Pipelined",
-      "description": "HTTP pipelining benchmark. 16 requests are sent back-to-back on each connection before awaiting responses, isolating raw I/O throughput from application logic. Reference-only for frameworks - not part of their composite score; scored for infrastructure entries.",
-      "externalDocs": {
-        "description": "Test Profile",
-        "url": "https://http-arena.com/docs/test-profiles/h1/pipelined/"
       }
     },
     {
@@ -348,39 +339,6 @@
                   "type": "integer",
                   "format": "int32",
                   "example": 75
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/pipeline": {
-      "servers": [
-        {
-          "url": "http://localhost:8080",
-          "description": "HTTP/1.1 plaintext"
-        }
-      ],
-      "get": {
-        "tags": [
-          "Pipelined"
-        ],
-        "summary": "Pipelining probe - return fixed 'ok' response",
-        "description": "Returns the fixed plain-text string `ok` with `Content-Type: text/plain`. Used exclusively by the pipelined profile, where the load generator sends 16 requests back-to-back on each connection before awaiting responses. The trivial response body removes application-level variance so the benchmark measures pure HTTP pipeline handling throughput.\n\n**Standard:** Must use the framework standard request handling. No custom pipeline batching or read-ahead optimizations.\n\n**Tuned:** May implement custom pipeline batching, read buffer optimizations, or framework-specific pipelining flags.\n\n**Infrastructure:** Configuration is free. Each request in a batch must produce its own response; coalescing the batch into one pre-built buffer, or answering from a cache keyed on the request line, is not allowed.",
-        "operationId": "pipelineGet",
-        "externalDocs": {
-          "description": "Implementation Guidelines",
-          "url": "https://http-arena.com/docs/test-profiles/h1/pipelined/implementation/"
-        },
-        "responses": {
-          "200": {
-            "description": "Fixed acknowledgement string",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string",
-                  "example": "ok"
                 }
               }
             }

@@ -222,26 +222,6 @@
       "status_3xx": 0,
       "status_4xx": 0,
       "status_5xx": 0
-    },
-    "pipelined-4096": {
-      "framework": "rails",
-      "language": "Ruby",
-      "rps": 329827,
-      "avg_latency": "195.38ms",
-      "p99_latency": "363.30ms",
-      "max_latency": "",
-      "cpu": "6491.1%",
-      "memory": "3.7GiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "64.78MB/s",
-      "reconnects": 5,
-      "status_2xx": 1649138,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
     }
   }
 }

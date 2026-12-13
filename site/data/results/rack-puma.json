@@ -159,26 +159,6 @@
       "status_3xx": 0,
       "status_4xx": 0,
       "status_5xx": 0
-    },
-    "pipelined-4096": {
-      "framework": "rack-puma",
-      "language": "Ruby",
-      "rps": 903123,
-      "avg_latency": "43.06ms",
-      "p99_latency": "623.40ms",
-      "max_latency": "",
-      "cpu": "6493.2%",
-      "memory": "6.3GiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "56.85MB/s",
-      "reconnects": 3795,
-      "status_2xx": 4515616,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
     }
   }
 }
