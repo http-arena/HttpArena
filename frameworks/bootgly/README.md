@@ -8,9 +8,9 @@ https://bootgly.com
 
 ## Stack
 
-- **Language:** PHP 8.5
-- **Engine:** Bootgly HTTP Server CLI (one worker per core)
-- **Image:** `php:8.5-cli-bookworm` with the framework, Console/Web platforms, and production `zz-bootgly.ini` copied from the pinned official `bootgly/bootgly.kit` image, plus this entry's project baked into `projects/`
+- **Language:** PHP 8.6 (native `Io\Poll` event loop via `Bootgly\WPI\Events\Poll`)
+- **Engine:** Bootgly HTTP Server CLI (one worker per core, single multi-listener server)
+- **Image:** `php:8.6-cli-bookworm` with the framework, Console/Web platforms, and production `zz-bootgly.ini` (`memory_limit=1G` override for `CON-1M` / `CON-1M-TLS`) copied from the pinned official `bootgly/bootgly.kit` image, plus this entry's project baked into `projects/`
 
 ## Endpoints
 
@@ -18,7 +18,7 @@ https://bootgly.com
 |----------|--------|-------------|
 | `/pipeline` | GET | Returns `ok` (plain text) |
 | `/baseline2` | GET | Sums the query parameter values (HTTP/2 on :8443 and h2c on :8082) |
-| `/baseline11` | GET | Sums the query parameter values |
+| `/baseline11` | GET | Sums the query parameter values (`baseline`, `limited-conn`, `latency-1m`, `latency-10k`, `connections-1m`, `connections-1m-tls` on :8081, `uneven-con`) |
 | `/baseline11` | POST | Sums the query parameters + the request body (Content-Length or chunked) |
 | `/json/{count}?m=N` | GET | First `count` dataset items with `total = price × quantity × m`; gzip through the `Compression` middleware when asked |
 | `/async-db?min=X&max=Y&limit=N` | GET | Price-range query on PostgreSQL through the async `Database` response resource |
@@ -30,13 +30,16 @@ https://bootgly.com
 | `/spec/headers` | GET, POST | Every request header as the server stored it, one `Name: Value` line per value |
 | `/parse` | POST | Resilience parser-differential route: inflates `gzip`/`deflate` via the `Decompression` middleware and parses JSON, `x-www-form-urlencoded`, and `multipart/form-data` bodies via `$Request->fields` / `$Request->files` |
 
-The project lives in `projects/HttpArena/`: `HttpArena.Project.php` boots the servers,
-`router/HttpArena.SAPI.php` holds the routes and `configs/database/` maps `DATABASE_URL` and
-`DATABASE_MAX_CONN` (split across the workers' pools). The same router serves four listeners: the
-plain one on :8080 (HTTP/1.1, and HTTP/2 with prior knowledge) launches the others as daemons —
-:8082 (HTTP/2-only h2c via `Protocols::HTTP2`) always, and, when `/certs` is mounted, :8081
-(HTTPS, HTTP/1.1 only via `Protocols::HTTP1`) and :8443 (HTTPS, ALPN `h2`, `http/1.1`) — and
-starts only once each of them answers a request, exiting with an error when one does not. `static`
+The project lives in `projects/HttpArena/`: `HttpArena.Project.php` boots a single multi-listener
+server, `router/HttpArena.SAPI.php` holds the routes and `configs/database/` maps `DATABASE_URL`
+and `DATABASE_MAX_CONN` (split across the workers' pools). One master and one shared pool of
+workers serve all four listeners via `Configs(Listeners:)`: :8080 (HTTP/1.1 + prior-knowledge h2c),
+:8082 (HTTP/2-only h2c via `Protocols::HTTP2`), and, when `/certs` is mounted, :8081 (HTTPS
+HTTP/1.1-only via `Protocols::HTTP1`, TLS 1.3 enabled for `connections-1m-tls`) and :8443 (HTTPS
+ALPN `h2`, `http/1.1`). On PHP 8.6, workers automatically run `Bootgly\WPI\Events\Poll` (`epoll`
+via native `Io\Poll`) with `maxConnections: 0` (bounded by `RLIMIT_NOFILE` via `$Event->capacity`)
+and `connectionIdleTimeout: 120` for high-concurrency held-connection profiles (`connections-1m`,
+`connections-1m-tls`, `uneven-con`). `static`
 is a link to `/data/static`, the folder the `Statics` handler is jailed to (`precompressed: true`
 with the handler's bounded per-worker LRU cache and default per-request disk revalidation). `/ws`
 upgrades the connection on the HTTP server's own port to a WebSocket session of an `Upgrade`

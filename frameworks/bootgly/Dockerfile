@@ -1,10 +1,10 @@
-# Multi-stage: PHP 8.5 runtime + Bootgly kit (framework, Console & Web platforms, zz-bootgly.ini)
-ARG BOOTGLY_KIT=bootgly/bootgly.kit:1.5.0-alpha.2
+# Multi-stage: PHP 8.6 runtime (native Io\Poll event loop) + Bootgly kit (framework, Console & Web platforms, zz-bootgly.ini)
+ARG BOOTGLY_KIT=bootgly/bootgly.kit:1.5.0-alpha.3
 FROM ${BOOTGLY_KIT} AS kit
 
-FROM php:8.5-cli-bookworm
+FROM php:8.6-cli-bookworm
 
-# Native extensions matching bootgly.kit/Dockerfile (opcache is built into PHP 8.5)
+# Native extensions matching bootgly.kit/Dockerfile (opcache is built into PHP 8.5+)
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends libonig-dev; \
@@ -15,6 +15,9 @@ RUN set -eux; \
 # Framework, Console/Web platforms, and production OPcache/JIT tuning from the pinned kit image
 COPY --from=kit /bootgly /bootgly
 COPY --from=kit /usr/local/etc/php/conf.d/zz-bootgly.ini /usr/local/etc/php/conf.d/zz-bootgly.ini
+# Raise per-worker PHP memory_limit for CON-1M / CON-1M-TLS (~16k+ sockets/worker across 64 cores)
+# while staying inside both CON-1M (96 GiB / 64w) and resilience (4 GiB / 2w) container limits
+RUN printf 'memory_limit=1G\n' > /usr/local/etc/php/conf.d/zz-httparena.ini
 
 # Runtime identity, global CLI symlink, and storage permissions matching bootgly.kit/Dockerfile
 RUN groupadd --system bootgly && \
