@@ -2931,8 +2931,8 @@
     "dir": "thesis-http-server",
     "description": "A fiber-based HTTP/1 server running on the Thesis event loop in PHP 8.6.",
     "repo": "https://github.com/thesis-php/thesis",
-    "type": "experimental",
-    "engine": "thesis/http",
+    "type": "emerging",
+    "engine": "thesis/http-server",
     "mode": "standard",
     "completeness": {
       "routing": true,
