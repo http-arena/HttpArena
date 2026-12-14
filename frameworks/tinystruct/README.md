@@ -10,7 +10,7 @@ routes the same way as `/?q=baseline11`.
 
 | Endpoint | Port | Profile |
 |---|---|---|
-| `GET/POST /baseline11` | `8080` | baseline, limited-conn, latency-1m, latency-10k, connections-1m |
+| `GET/POST /baseline11` | `8080` | baseline, limited-conn, latency-1m, latency-10k, connections-1m, uneven-con |
 | `GET /delay/{ms}` | `8080` | async |
 | `GET /json/{count}?m=N` | `8080` | json-comp |
 | `GET /json/{count}?m=N` | `8081` (TLS) | json-tls |
