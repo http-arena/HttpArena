@@ -16,6 +16,7 @@ import org.tinystruct.data.component.Builder;
 import org.tinystruct.data.component.Builders;
 import org.tinystruct.http.Header;
 import org.tinystruct.http.Request;
+import org.tinystruct.http.RequestBuilder;
 import org.tinystruct.http.Response;
 import org.tinystruct.http.ResponseBuilder;
 import org.tinystruct.system.annotation.Action;
@@ -34,6 +35,7 @@ import org.tinystruct.system.annotation.Action;
  *   <li>{@code /json/{count}?m=N} - first {@code count} items from {@code dataset.json} with computed totals (compressed by the server with br or gzip when {@code Accept-Encoding} allows it)</li>
  *   <li>{@code /echo} - byte-exact echo of the POST request body (Content-Length or chunked)</li>
  *   <li>{@code /delay/{ms}} - waits {@code ms} milliseconds non-blockingly on the Netty event loop and echoes {@code ms}</li>
+ *   <li>{@code /static/{name}} - serves files from {@code /data/static} directly from disk with optional pre-compressed {@code .gz}/{@code .br} twins</li>
  * </ul>
  * <p>
  * {@code /delay/{ms}} schedules completion on the channel's Netty {@code EventLoop} via
@@ -43,9 +45,11 @@ import org.tinystruct.system.annotation.Action;
 public class Benchmark extends AbstractApplication {
 
     private static final String TEXT_PLAIN = "text/plain; charset=UTF-8";
+    private static final String TEXT_HTML = "text/html; charset=UTF-8";
     private static final String APPLICATION_JSON = "application/json; charset=UTF-8";
     private static final String APPLICATION_OCTET_STREAM = "application/octet-stream";
     private static final String DEFAULT_DATASET_PATH = "/data/dataset.json";
+    private static final String DEFAULT_STATIC_DIR = "/data/static";
 
     private record Item(
             int id,
@@ -59,6 +63,7 @@ public class Benchmark extends AbstractApplication {
             int ratingCount) {}
 
     private volatile List<Item> dataset = Collections.emptyList();
+    private volatile Path staticDir = Path.of(DEFAULT_STATIC_DIR).toAbsolutePath().normalize();
 
     @Override
     public void init() {
@@ -69,6 +74,7 @@ public class Benchmark extends AbstractApplication {
         // otherwise create and cache a new instance per request.
         this.setSharedInstance(true);
         this.dataset = loadDataset();
+        this.staticDir = resolveStaticDir();
     }
 
     @Override
@@ -196,6 +202,81 @@ public class Benchmark extends AbstractApplication {
             throw new ApplicationException("Delay interrupted", e);
         }
         return body;
+    }
+
+    /**
+     * Serve a static file from {@code /data/static} (or {@code STATIC_DIR}) directly from disk on
+     * every request so replaced files are immediately reflected. Uses pre-compressed {@code .gz} or
+     * {@code .br} twins when present on disk and accepted by the client (preferring {@code .gz}).
+     */
+    @Action(value = "static", description = "Serve a file from /data/static with optional pre-compressed twin")
+    public byte[] staticFile(String name, Request<?, ?> request, Response<?, ?> response) throws ApplicationException {
+        if (name == null || name.isEmpty() || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0 || name.contains("..")) {
+            throw new ApplicationException("Not found", 404);
+        }
+        Path base = this.staticDir;
+        Path file = base.resolve(name).normalize();
+        if (!file.startsWith(base) || !Files.isRegularFile(file)) {
+            throw new ApplicationException("Not found", 404);
+        }
+
+        Path send = file;
+        String encoding = null;
+        String acceptEncoding = request instanceof RequestBuilder rb ? rb.header("Accept-Encoding") : null;
+        if (acceptEncoding != null && !acceptEncoding.isEmpty()) {
+            Path gz = base.resolve(name + ".gz");
+            Path br = base.resolve(name + ".br");
+            if (acceptEncoding.contains("gzip") && Files.isRegularFile(gz)) {
+                send = gz;
+                encoding = "gzip";
+            } else if (acceptEncoding.contains("br") && Files.isRegularFile(br)) {
+                send = br;
+                encoding = "br";
+            }
+        }
+
+        byte[] content;
+        try {
+            content = Files.readAllBytes(send);
+        } catch (IOException e) {
+            throw new ApplicationException("Not found", 404);
+        }
+
+        if (response != null) { // null when run from the CLI
+            response.addHeader(Header.CONTENT_TYPE.name(), contentTypeFor(name));
+            if (encoding != null) {
+                response.addHeader("Content-Encoding", encoding);
+            }
+        }
+        return content;
+    }
+
+    private static Path resolveStaticDir() {
+        String configured = System.getProperty("static.dir");
+        if (configured == null || configured.isEmpty()) {
+            configured = System.getenv("STATIC_DIR");
+        }
+        return Path.of((configured != null && !configured.isEmpty()) ? configured : DEFAULT_STATIC_DIR)
+                .toAbsolutePath()
+                .normalize();
+    }
+
+    private static String contentTypeFor(String name) {
+        int dot = name.lastIndexOf('.');
+        if (dot < 0) {
+            return APPLICATION_OCTET_STREAM;
+        }
+        return switch (name.substring(dot + 1).toLowerCase()) {
+            case "css" -> "text/css";
+            case "js" -> "application/javascript";
+            case "html", "htm" -> TEXT_HTML;
+            case "json" -> "application/json";
+            case "svg" -> "image/svg+xml";
+            case "webp" -> "image/webp";
+            case "woff2" -> "font/woff2";
+            case "txt" -> TEXT_PLAIN;
+            default -> APPLICATION_OCTET_STREAM;
+        };
     }
 
     private static List<Item> loadDataset() {
