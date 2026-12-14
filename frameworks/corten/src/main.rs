@@ -71,9 +71,6 @@ mod url {
         pub b: Option<i64>,
     }
 
-    #[route("/pipeline", get = pipeline)]
-    pub struct Pipeline;
-
     #[route("/delay/{ms}", get = delay)]
     pub struct Delay {
         pub ms: u64,
@@ -110,10 +107,6 @@ async fn baseline_get(Params(at): Params<url::Baseline>) -> String {
 async fn baseline(Params(at): Params<url::Baseline>, body: String) -> String {
     let number = body.trim().parse::<i64>().unwrap_or(0);
     (at.a.unwrap_or(0) + at.b.unwrap_or(0) + number).to_string()
-}
-
-async fn pipeline() -> &'static str {
-    "ok"
 }
 
 /// async: wait as long as the path says without holding a thread.

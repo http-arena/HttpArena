@@ -84,14 +84,6 @@ for group in range(30):  # limited-conn retires the connection after ten request
         baseline(conn, group*10 + i)
     conn.close()
 
-with socket.create_connection(("127.0.0.1", port), timeout=10) as s, s.makefile("rb") as f:
-    for _ in range(16):
-        s.sendall(b"GET /pipeline HTTP/1.1\r\nHost: localhost\r\n\r\n" * 16)
-        for _ in range(16):
-            assert f.readline().split()[1] == b"200"
-            headers = http.client.parse_headers(f)
-            assert int(headers["Content-Length"]) == 2 and f.read(2) == b"ok"
-
 
 def delays(_):
     conn = plain()
