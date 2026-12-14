@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -211,26 +212,33 @@ public class Benchmark extends AbstractApplication {
      */
     @Action(value = "static", description = "Serve a file from /data/static with optional pre-compressed twin")
     public byte[] staticFile(String name, Request<?, ?> request, Response<?, ?> response) throws ApplicationException {
-        if (name == null || name.isEmpty() || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0 || name.contains("..")) {
+        // A NUL (from %00) would make Path.resolve throw and turn into a 500.
+        if (name == null || name.isEmpty() || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0
+                || name.indexOf('\0') >= 0 || name.contains("..")) {
             throw new ApplicationException("Not found", 404);
         }
         Path base = this.staticDir;
-        Path file = base.resolve(name).normalize();
+        Path file;
+        try {
+            file = base.resolve(name).normalize();
+        } catch (InvalidPathException e) {
+            throw new ApplicationException("Not found", 404);
+        }
         if (!file.startsWith(base) || !Files.isRegularFile(file)) {
             throw new ApplicationException("Not found", 404);
         }
 
+        // gzip first, then br, whichever the client accepts and has a twin on disk.
         Path send = file;
         String encoding = null;
         String acceptEncoding = request instanceof RequestBuilder rb ? rb.header("Accept-Encoding") : null;
         if (acceptEncoding != null && !acceptEncoding.isEmpty()) {
-            Path gz = base.resolve(name + ".gz");
-            Path br = base.resolve(name + ".br");
-            if (acceptEncoding.contains("gzip") && Files.isRegularFile(gz)) {
-                send = gz;
+            Path twin;
+            if (acceptsEncoding(acceptEncoding, "gzip") && Files.isRegularFile(twin = base.resolve(name + ".gz"))) {
+                send = twin;
                 encoding = "gzip";
-            } else if (acceptEncoding.contains("br") && Files.isRegularFile(br)) {
-                send = br;
+            } else if (acceptsEncoding(acceptEncoding, "br") && Files.isRegularFile(twin = base.resolve(name + ".br"))) {
+                send = twin;
                 encoding = "br";
             }
         }
@@ -247,8 +255,65 @@ public class Benchmark extends AbstractApplication {
             if (encoding != null) {
                 response.addHeader("Content-Encoding", encoding);
             }
+            // The body depends on Accept-Encoding, so caches must key on it.
+            response.addHeader("Vary", "Accept-Encoding");
         }
         return content;
+    }
+
+    /**
+     * Whether {@code ae} (an {@code Accept-Encoding} value) accepts {@code coding} or {@code *}
+     * with a q-value above 0 (RFC 9110 section 12.5.3): {@code gzip;q=0} refuses gzip, and an
+     * explicit entry wins over {@code *}. One index scan, no allocation: it runs per request.
+     */
+    private static boolean acceptsEncoding(String ae, String coding) {
+        int len = ae.length();
+        int clen = coding.length();
+        boolean wildcard = false;
+        int i = 0;
+        while (i < len) {
+            while (i < len && (ae.charAt(i) == ' ' || ae.charAt(i) == '\t' || ae.charAt(i) == ',')) i++;
+            int tokStart = i;
+            while (i < len && ae.charAt(i) != ',' && ae.charAt(i) != ';'
+                    && ae.charAt(i) != ' ' && ae.charAt(i) != '\t') i++;
+            int tokEnd = i;
+            boolean zero = false;
+            // parameters up to the next ',': only q matters
+            while (i < len && ae.charAt(i) != ',') {
+                char c = ae.charAt(i);
+                if ((c == 'q' || c == 'Q') && i > 0 && (ae.charAt(i - 1) == ';' || ae.charAt(i - 1) == ' ')) {
+                    int j = i + 1;
+                    while (j < len && ae.charAt(j) == ' ') j++;
+                    if (j < len && ae.charAt(j) == '=') {
+                        j++;
+                        while (j < len && ae.charAt(j) == ' ') j++;
+                        zero = isZeroQ(ae, j, len);
+                    }
+                }
+                i++;
+            }
+            int tlen = tokEnd - tokStart;
+            if (tlen == clen && ae.regionMatches(true, tokStart, coding, 0, clen)) {
+                return !zero;
+            }
+            if (tlen == 1 && ae.charAt(tokStart) == '*') {
+                wildcard = !zero;
+            }
+        }
+        return wildcard;
+    }
+
+    /** Whether the q-value starting at {@code j} is 0 ({@code 0}, {@code 0.}, {@code 0.000}). */
+    private static boolean isZeroQ(String s, int j, int len) {
+        if (j >= len || s.charAt(j) != '0') {
+            return false;
+        }
+        j++;
+        if (j < len && s.charAt(j) == '.') {
+            j++;
+            while (j < len && s.charAt(j) == '0') j++;
+        }
+        return j >= len || s.charAt(j) == ',' || s.charAt(j) == ';' || s.charAt(j) == ' ' || s.charAt(j) == '\t';
     }
 
     private static Path resolveStaticDir() {
