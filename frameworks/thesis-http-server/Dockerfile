@@ -14,6 +14,6 @@ COPY --from=extensions /usr/local/etc/php/conf.d/docker-php-ext-pcntl.ini /usr/l
 COPY --from=extensions /usr/local/etc/php/conf.d/docker-php-ext-sockets.ini /usr/local/etc/php/conf.d/
 WORKDIR /app
 COPY --from=dependencies /app/vendor ./vendor
-COPY server.php cluster.php worker.php start.sh ./
+COPY server.php cluster.php start.sh ./
 EXPOSE 8080 8081
 CMD ["bash", "start.sh"]

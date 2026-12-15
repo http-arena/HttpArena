@@ -3,11 +3,12 @@
 declare(strict_types=1);
 
 use Thesis\Async\Group;
+use Thesis\Cluster\Worker;
 use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\Method;
 use Thesis\Http\Server;
 use Thesis\Http\Server\Config;
-use Thesis\Http\Server\Config\TcpEndpoint;
+use Thesis\Http\Server\Config\AcceptorEndpoint;
 use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Middleware\EncodeResponse;
 use Thesis\Http\Server\Middleware\Pipeline;
@@ -18,17 +19,16 @@ use Thesis\Http\Server\Router\Route;
 use Thesis\Http\Server\StaticFiles;
 use Thesis\Http\Status;
 use Thesis\Net\Certificate;
-use Thesis\Net\InetAddress;
 use Thesis\Net\ServerTls;
 use function Thesis\Async\async;
-use function Thesis\Async\awaitShutdownSignal;
 use function Thesis\Async\delay;
 use function Thesis\exceptionally;
 use function Thesis\Time\ms;
 use const Thesis\Http\Server\Router\ROUTE_MATCH;
 
 require __DIR__ . '/vendor/autoload.php';
-require __DIR__ . '/worker.php';
+
+$worker = Worker::connect();
 
 /** @var list<array{price: int, quantity: int, ...}> */
 $dataset = json_decode(
@@ -129,10 +129,9 @@ $router = new Router([
 
 $server = new Server(
     config: new Config(maxConnections: 32_000, maxBodyBytes: $maxBodyBytes, endpoints: [
-        new TcpEndpoint(
-            address: new InetAddress('0.0.0.0', 8081),
-            backlog: 4096,
-            reusePort: true,
+        new AcceptorEndpoint(static fn() => $worker->listen(0)),
+        new AcceptorEndpoint(
+            factory: static fn() => $worker->listen(1),
             tls: new ServerTls(
                 certificate: new Certificate(
                     certFile: '/certs/server.crt',
@@ -145,9 +144,13 @@ $server = new Server(
     handler: $router,
 );
 
-async(static function (Group $group) use ($server, $router) {
+async(static function (Group $group) use ($server, $worker) {
     $server->start($group);
-    $group->daemon(static fn(Group $workers) => servePlaintext($workers, $server->config, $router));
-    awaitShutdownSignal();
-    $server->stop();
+
+    try {
+        $worker->ready();
+        $worker->awaitStop();
+    } finally {
+        $server->stop();
+    }
 });
