@@ -5,19 +5,10 @@
     "h1": {
       "tool": "http11probe",
       "version": "d91311d",
-      "passed": 169,
+      "passed": 170,
       "total": 170,
       "warnings": 23,
-      "failed": [
-        {
-          "id": "COMP-ABSOLUTE-FORM",
-          "test": "Absolute-form request-target must be accepted",
-          "expected": "2xx from /echo (pass); static 2xx or 3xx (warn); 404 or any refusal (fail)",
-          "got": "404, connection left open",
-          "rfc": "RFC 9112 \u00a73.2.2",
-          "level": "Must"
-        }
-      ]
+      "failed": []
     },
     "h2": {
       "tool": "h2spec",
