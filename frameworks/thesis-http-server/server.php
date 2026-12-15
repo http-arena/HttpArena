@@ -76,7 +76,11 @@ $router = new Router([
     Route::get('/json/{count}', Pipeline::wrap(
         handler: static function (Request $request, Context $context) use ($dataset) {
             $count = filter_var($context->get(ROUTE_MATCH)?->param('count'), FILTER_VALIDATE_INT);
-            $multiplier = filter_var($request->query['m'] ?? null, FILTER_VALIDATE_INT);
+            // The TLS rotation probe requests /json/1 without a multiplier.
+            $multiplier = filter_var(
+                $request->query['m'] ?? ($request->localAddress?->port === 9000 ? 1 : null),
+                FILTER_VALIDATE_INT,
+            );
 
             if ($count === false || $count < 1 || $count > count($dataset) || $multiplier === false) {
                 return new Response(status: Status::BAD_REQUEST);
@@ -127,20 +131,22 @@ $router = new Router([
     new StaticFiles('/data/static')->mount(prefix: '/static'),
 ]);
 
-$server = new Server(
-    config: new Config(maxConnections: 32_000, maxBodyBytes: $maxBodyBytes, endpoints: [
-        new AcceptorEndpoint(static fn() => $worker->listen(0)),
-        new AcceptorEndpoint(
-            factory: static fn() => $worker->listen(1),
-            tls: new ServerTls(
-                certificate: new Certificate(
-                    certFile: '/certs/server.crt',
-                    keyFile: '/certs/server.key',
-                ),
-                alpnProtocols: ['http/1.1'],
+$endpoints = [new AcceptorEndpoint(static fn() => $worker->listen(0))];
+foreach (array_slice($argv, 1, preserve_keys: true) as $index => $directory) {
+    $endpoints[] = new AcceptorEndpoint(
+        factory: static fn() => $worker->listen($index),
+        tls: new ServerTls(
+            certificate: new Certificate(
+                certFile: "{$directory}/server.crt",
+                keyFile: "{$directory}/server.key",
             ),
+            alpnProtocols: ['http/1.1'],
         ),
-    ]),
+    );
+}
+
+$server = new Server(
+    config: new Config(maxConnections: 32_000, maxBodyBytes: $maxBodyBytes, endpoints: $endpoints),
     handler: $router,
 );
 

@@ -28,8 +28,8 @@
   "maintainers": [
     "vudaltsov"
   ],
-  "tls_check": false,
-  "resilience": false,
+  "tls_check": true,
+  "resilience": true,
   "spec": [
     "h1"
   ]

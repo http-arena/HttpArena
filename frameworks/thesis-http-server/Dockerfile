@@ -1,4 +1,4 @@
-FROM php:8.6-zts AS extensions
+FROM php:8.6-nts AS extensions
 RUN docker-php-ext-install pcntl sockets
 
 FROM extensions AS dependencies
@@ -8,12 +8,12 @@ WORKDIR /app
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --prefer-dist --no-interaction --no-plugins --no-scripts --classmap-authoritative
 
-FROM php:8.6-zts
+FROM php:8.6-nts
 COPY --from=extensions /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
 COPY --from=extensions /usr/local/etc/php/conf.d/docker-php-ext-pcntl.ini /usr/local/etc/php/conf.d/
 COPY --from=extensions /usr/local/etc/php/conf.d/docker-php-ext-sockets.ini /usr/local/etc/php/conf.d/
 WORKDIR /app
 COPY --from=dependencies /app/vendor ./vendor
 COPY server.php cluster.php start.sh ./
-EXPOSE 8080 8081
+EXPOSE 8080 8081 9000
 CMD ["bash", "start.sh"]
