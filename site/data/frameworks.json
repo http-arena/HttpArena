@@ -520,6 +520,21 @@
       "response": true
     }
   },
+  "crocket": {
+    "dir": "crocket",
+    "description": "crocket 0.5.3 on h2o. Routes are annotated functions discovered with C++26 reflection, query strings bind onto structs, Json<T> responses, and the delay waits as a coroutine on the event loop. Release defaults, with the connection and in-flight limits raised to 65536 to fit the benchmark's connection counts.",
+    "repo": "https://github.com/sean3z/crocket",
+    "type": "emerging",
+    "engine": "h2o",
+    "mode": "standard",
+    "website": "https://crocket.dev",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
   "cutelyst": {
     "dir": "cutelyst",
     "description": "Cutelyst on Cutelyst::Server with one thread per core. Catalyst-style controllers and routing, QJsonDocument serialization, async delays via ASync and QTimer, async Postgres via ASql, fortunes via Cutelee.",
