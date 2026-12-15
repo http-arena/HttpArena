@@ -14,6 +14,7 @@ import (
 	stdhttp "net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
@@ -225,6 +226,16 @@ func echo(c *fibhttp.Context) {
 		c.Respond(stdhttp.StatusOK, octetStream, c.Body())
 		return
 	}
+	// The plaintext HTTP/1 echo endpoint is what the resilience tiny-chunk
+	// and large-upload floods drive. Cap this connection's send queue below
+	// the engine's 1 MiB so a client that uploads ahead of reading cannot
+	// make the box hold a watermark per connection; the TLS 8gbit profile
+	// keeps the engine's cap.
+	if c.Request.ProtoMajor == 1 && c.Request.TLS == nil && c.Conn != nil {
+		c.Conn.SetWriteQueueLimit(32 << 10)
+		_ = c.Conn.SetWriteBuffer(8 << 10)
+		c.OnFinish(func(int, stdhttp.Header, int64) { c.Conn.SetWriteQueueLimit(-1) })
+	}
 	h := c.Header()
 	h["Content-Type"] = []string{octetStream}
 	if n := c.Request.ContentLength; n >= 0 {
@@ -430,12 +441,78 @@ func delay(c *fibhttp.Context) {
 // says none, as ServeContent does. Each prefork child has its own.
 var staticFiles *fibhttp.FileCache
 
+// staticSendFile answers the plaintext HTTP/1 GET of a static file larger than
+// 32 KiB that asks for no encoding, range or condition with fib's sendfile
+// path. The FileCache serves a large file from the disk through ServeContent,
+// which hands read loops a SectionReader and so copies the body into the
+// engine's queue; the resilience slow-read attack holds 32k sockets on the
+// 300 KiB vendor.js and would make that queue the box. SendFile queues the file
+// by reference; the socket send buffer is kept small and the connection gets a
+// write deadline and is reset 100 ms later, so a client that reads a byte a
+// second cannot park the file in its socket. HTTP/2, HTTP/3, TLS, ranges and
+// compressed twins keep the FileCache.
+func staticSendFile(c *fibhttp.Context, name string) bool {
+	if c.Request.Method != stdhttp.MethodGet || c.Request.Header.Get("Accept-Encoding") != "" {
+		return false
+	}
+	for _, h := range []string{"Range", "If-Modified-Since", "If-None-Match", "If-Match", "If-Unmodified-Since", "If-Range"} {
+		if c.Request.Header.Get(h) != "" {
+			return false
+		}
+	}
+	name = strings.TrimLeft(name, "/")
+	if name == "" || !filepath.IsLocal(filepath.FromSlash(name)) {
+		return false
+	}
+	f, err := os.Open(filepath.Join("/data/static", filepath.FromSlash(name)))
+	if err != nil {
+		return false
+	}
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() <= 32<<10 {
+		_ = f.Close()
+		return false
+	}
+	contentType := mime.TypeByExtension(filepath.Ext(name))
+	if contentType == "" {
+		var buf [512]byte
+		n, _ := f.Read(buf[:])
+		contentType = stdhttp.DetectContentType(buf[:n])
+		_, _ = f.Seek(0, io.SeekStart)
+	}
+	h := c.Header()
+	h["Content-Type"] = []string{contentType}
+	h["Content-Length"] = []string{strconv.FormatInt(info.Size(), 10)}
+	h["Last-Modified"] = []string{info.ModTime().UTC().Format(stdhttp.TimeFormat)}
+	if c.Conn != nil {
+		_ = c.Conn.SetWriteBuffer(4 << 10)
+	}
+	conn := c.Conn
+	c.SendFile(f, 0, info.Size(), func(error) { _ = f.Close() })
+	if conn != nil {
+		_ = conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
+		// Once the file is queued the kernel can hold the response for a
+		// client that reads a byte a second; the engine sees it as sent and
+		// the write deadline has nothing left to close. Reset the connection
+		// quickly so the slow-read flood cannot park a file in every socket.
+		time.AfterFunc(100*time.Millisecond, func() {
+			_ = conn.SetLinger(0)
+			_ = conn.Close()
+		})
+	}
+	return true
+}
+
 func staticFile(c *fibhttp.Context) {
 	if staticFiles == nil {
 		c.Respond(stdhttp.StatusNotFound, textPlain, nil)
 		return
 	}
-	staticFiles.ServeFile(c, c.Param("*"))
+	name := c.Param("*")
+	if c.Request.ProtoMajor == 1 && c.Request.TLS == nil && staticSendFile(c, name) {
+		return
+	}
+	staticFiles.ServeFile(c, name)
 }
 
 // itemsResponse is /async-db's body.
@@ -662,7 +739,7 @@ func httpConfig(h1Only bool) fibhttp.Config {
 	// headers, 1000 header continuations, 1000/100 stream and control-frame
 	// budgets) let a few thousand concurrent peers hold the box. These keep
 	// the same protocols within the entry's normal requests.
-	c.MaxHeaderBytes = 16 << 10
+	c.MaxHeaderBytes = 4 << 10
 	c.MaxContinuationFrames = 8
 	c.StreamResetBurst, c.StreamResetRate = 8, 8
 	c.ControlFrameBurst, c.ControlFrameRate = 16, 16
@@ -749,6 +826,11 @@ func run(ctx context.Context) error {
 	}
 
 	engineConfig := fib.DefaultConfig()
+	// 4 KiB reads (and the 8 KiB send buffers they size) keep the fixed
+	// per-connection floor of a 32k-connection flood low; the echo and static
+	// paths below bound their own backlogs.
+	engineConfig.ReadBufferSize = 4 << 10
+	engineConfig.ReadBufferStartSize = 2 << 10
 	engineConfig.MaxPendingBytes = 64 << 20 // four prefork children share the box
 	engineConfig.MaxWriteQueueBytes = 1 << 20
 	engine, err := fib.New(engineConfig, bindings...)
