@@ -3,6 +3,7 @@
     "php": "^8.6",
     "ext-openssl": "*",
     "ext-pcntl": "*",
+    "ext-sockets": "*",
     "ext-zlib": "*",
     "thesis/async": "^0.1@dev",
     "thesis/exceptionally": "^0.5",

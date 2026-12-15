@@ -28,6 +28,7 @@ use function Thesis\Time\ms;
 use const Thesis\Http\Server\Router\ROUTE_MATCH;
 
 require __DIR__ . '/vendor/autoload.php';
+require __DIR__ . '/worker.php';
 
 /** @var list<array{price: int, quantity: int, ...}> */
 $dataset = json_decode(
@@ -127,13 +128,7 @@ $router = new Router([
 ]);
 
 $server = new Server(
-    config: new Config(maxBodyBytes: $maxBodyBytes, endpoints: [
-        new TcpEndpoint(
-            address: new InetAddress('0.0.0.0', 8080),
-            backlog: 4096,
-            reusePort: true,
-            maxConnections: 32_000,
-        ),
+    config: new Config(maxConnections: 32_000, maxBodyBytes: $maxBodyBytes, endpoints: [
         new TcpEndpoint(
             address: new InetAddress('0.0.0.0', 8081),
             backlog: 4096,
@@ -145,14 +140,14 @@ $server = new Server(
                 ),
                 alpnProtocols: ['http/1.1'],
             ),
-            maxConnections: 32_000,
         ),
     ]),
     handler: $router,
 );
 
-async(static function (Group $group) use ($server) {
+async(static function (Group $group) use ($server, $router) {
     $server->start($group);
+    $group->daemon(static fn(Group $workers) => servePlaintext($workers, $server->config, $router));
     awaitShutdownSignal();
     $server->stop();
 });

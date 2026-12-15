@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0d5d92fcc445ccedc371eece67ec65b6",
+    "content-hash": "87cb6dbedfdf170e242684ae5f7ce948",
     "packages": [
         {
             "name": "league/mime-type-detection",
@@ -1108,6 +1108,7 @@
         "php": "^8.6",
         "ext-openssl": "*",
         "ext-pcntl": "*",
+        "ext-sockets": "*",
         "ext-zlib": "*"
     },
     "platform-dev": {},
