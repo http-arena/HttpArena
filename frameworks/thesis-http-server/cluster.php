@@ -14,6 +14,12 @@ use function Thesis\Time\sec;
 require __DIR__ . '/vendor/autoload.php';
 
 $workers = (int) $argv[1];
+$cpus = pcntl_getcpuaffinity();
+$pinWorkers = $workers === count($cpus);
+$parentCpu = null;
+if ($pinWorkers && $workers > 1 && (getenv('THESIS_WORKERS') ?: '') === '') {
+    $parentCpu = $cpus[--$workers];
+}
 $tlsDirectories = [8081 => '/certs'];
 
 // Only the TLS validator mounts a private certificate pair for rotation.
@@ -36,14 +42,17 @@ $cluster = new Cluster(
     workers: $workers,
     distribution: Distribution::RoundRobin,
     backlog: 4096,
-    // Keep the full CPU set when the worker count differs from the number of available CPUs.
-    pinWorkers: $workers === count(pcntl_getcpuaffinity()),
+    pinWorkers: $pinWorkers,
 );
 
 try {
-    async(static function (Group $group) use ($cluster) {
+    async(static function (Group $group) use ($cluster, $parentCpu) {
         $shutdown = $group->task(awaitShutdownSignal(...));
         timeout(sec(15), static fn() => $cluster->start($group));
+        // Cluster pins workers to the first CPUs in the allowed set before we narrow the parent's mask.
+        if ($parentCpu !== null && !pcntl_setcpuaffinity(getmypid(), [$parentCpu])) {
+            throw new RuntimeException('Cannot pin the cluster supervisor.');
+        }
         $shutdown->await();
         $cluster->stop();
     });
