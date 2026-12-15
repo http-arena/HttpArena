@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /opt/gcc-16.2/runtime/ /opt/gcc-16.2/lib64/
 COPY --from=build /usr/local/bin/server /usr/local/bin/server
-ENV CROCKET_MAX_CONNECTIONS=65536 \
+ENV CROCKET_MAX_CONNECTIONS=1048576 \
     CROCKET_MAX_IN_FLIGHT=65536
 EXPOSE 8080
 CMD ["server"]
