@@ -2,6 +2,9 @@ package httparena;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -26,14 +29,16 @@ import org.tinystruct.system.annotation.Action;
  * HttpArena endpoints, served by tinystruct's Netty module (tinystruct-netty-http-server).
  * <p>
  * Every route is a plain {@code @Action}; the framework injects the {@link Request} and
- * {@link Response}. The actions have no {@code mode}, so the same code also runs from the CLI:
- * {@code bin/dispatcher pipeline}, {@code bin/dispatcher baseline11}, {@code bin/dispatcher json/5}.
+ * {@link Response}. Apart from {@code POST /json} (HTTP POST only), the actions have no {@code mode},
+ * so the same code also runs from the CLI: {@code bin/dispatcher pipeline},
+ * {@code bin/dispatcher baseline11}, {@code bin/dispatcher json/5}.
  * <p>
  * Endpoints:
  * <ul>
  *   <li>{@code /baseline11} - sum of integer query parameters and body (GET/POST, Content-Length or chunked)</li>
  *   <li>{@code /pipeline} - fixed {@code ok} response for HTTP/1.1 pipelining</li>
  *   <li>{@code /json/{count}?m=N} - first {@code count} items from {@code dataset.json} with computed totals (compressed by the server with br or gzip when {@code Accept-Encoding} allows it)</li>
+ *   <li>{@code POST /json?k=N} - parses an arbitrary JSON document into {@link Builder}/{@link Builders}, reorders every array by {@code k}, and serializes it back</li>
  *   <li>{@code /echo} - byte-exact echo of the POST request body (Content-Length or chunked)</li>
  *   <li>{@code /delay/{ms}} - waits {@code ms} milliseconds non-blockingly on the Netty event loop and echoes {@code ms}</li>
  *   <li>{@code /static/{name}} - serves files from {@code /data/static} directly from disk with optional pre-compressed {@code .gz}/{@code .br} twins</li>
@@ -155,6 +160,182 @@ public class Benchmark extends AbstractApplication {
         }
         return out.toString();
     }
+
+    /**
+     * Parse an arbitrary JSON document (object or array), reorder every array at every depth
+     * (reverse, then rotate right by {@code k mod n}), and serialize back as JSON.
+     */
+    @Action(value = "json", mode = Action.Mode.HTTP_POST, description = "Parse arbitrary JSON, reorder every array by k, and serialize back")
+    public String jsonPost(Request<?, ?> request, Response<?, ?> response) throws ApplicationException {
+        String kParam = request != null ? request.getParameter("k") : null;
+        if (kParam == null || kParam.isEmpty()) {
+            throw new ApplicationException("Missing k parameter", 400);
+        }
+        long k;
+        try {
+            k = Long.parseLong(kParam.trim());
+        } catch (NumberFormatException e) {
+            throw new ApplicationException("Invalid k parameter", 400);
+        }
+        if (k < 0) {
+            throw new ApplicationException("k must be non-negative", 400);
+        }
+
+        // The Netty module has already decoded the body as UTF-8 (lenient: bad bytes become U+FFFD).
+        String text = request != null ? request.body() : null;
+        if (text == null || text.isEmpty()) {
+            throw new ApplicationException("Empty JSON body", 400);
+        }
+        if (text.length() > MAX_JSON_CHARS) {
+            throw new ApplicationException("JSON body too large", 413);
+        }
+        if (text.indexOf('\uFFFD') >= 0) {
+            // Either a real U+FFFD or a replaced invalid byte: decode strictly to tell them apart.
+            text = decodeStrictUtf8(request);
+        }
+
+        char first = firstNonWhitespace(text);
+        if (first != '{' && first != '[') {
+            throw new ApplicationException("JSON root must be an object or array", 400);
+        }
+
+        String result;
+        try {
+            // Interim: StrictStruct is a copy of tinystruct's strict check. Once a tinystruct
+            // release has Builder/Builders.parseStrict(text, maxDepth), call that instead.
+            StrictStruct.validate(text, first, MAX_JSON_DEPTH);
+            if (first == '{') {
+                Builder doc = new Builder();
+                doc.parse(text);
+                reorderBuilder(doc, k);
+                result = doc.toString();
+            } else {
+                Builders doc = new Builders();
+                doc.parse(text);
+                reorderBuilders(doc, k);
+                result = doc.toString();
+            }
+        } catch (ApplicationException e) {
+            throw new ApplicationException(e.getMessage(), 400);
+        } catch (RuntimeException e) {
+            throw new ApplicationException("Invalid JSON", 400);
+        }
+
+        if (response != null) {
+            response.addHeader(Header.CONTENT_TYPE.name(), APPLICATION_JSON);
+        }
+        return result;
+    }
+
+    /** The first character that is not RFC 8259 whitespace, or {@code 0} if there is none. */
+    private static char firstNonWhitespace(String s) {
+        for (int i = 0, len = s.length(); i < len; i++) {
+            char c = s.charAt(i);
+            if (c != ' ' && c != '\t' && c != '\n' && c != '\r') {
+                return c;
+            }
+        }
+        return 0;
+    }
+
+    private static String decodeStrictUtf8(Request<?, ?> request) throws ApplicationException {
+        byte[] raw;
+        if (request.stream() instanceof InputStream in) {
+            try (in) {
+                raw = in.readAllBytes();
+            } catch (IOException e) {
+                ApplicationException badRequest = new ApplicationException("Cannot read the request body", 400);
+                badRequest.initCause(e);
+                throw badRequest;
+            }
+        } else {
+            raw = new byte[0];
+        }
+        try {
+            return StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(raw))
+                    .toString();
+        } catch (CharacterCodingException e) {
+            throw new ApplicationException("Invalid UTF-8 in JSON body", 400);
+        }
+    }
+
+    private static void reorderValue(Object val, long k) {
+        if (val instanceof Builders list) {
+            reorderBuilders(list, k);
+        } else if (val instanceof Builder builder) {
+            reorderBuilder(builder, k);
+        } else if (val instanceof Object[] arr) {
+            reorderArray(arr, k);
+        }
+    }
+
+    private static void reorderBuilder(Builder builder, long k) {
+        if (builder == null) {
+            return;
+        }
+        if (builder.isSingleValue()) {
+            reorderValue(builder.getValue(), k);
+            return;
+        }
+        for (Object val : builder.values()) {
+            reorderValue(val, k);
+        }
+    }
+
+    private static void reorderBuilders(Builders list, long k) {
+        if (list == null) {
+            return;
+        }
+        int n = list.size();
+        for (int i = 0; i < n; i++) {
+            reorderBuilder(list.get(i), k);
+        }
+        if (n >= 2) {
+            int r = (int) (k % n);
+            if (r == 0) {
+                Collections.reverse(list);
+            } else {
+                Collections.reverse(list.subList(0, r));
+                Collections.reverse(list.subList(r, n));
+            }
+        }
+    }
+
+    private static void reorderArray(Object[] arr, long k) {
+        int n = arr.length;
+        for (int i = 0; i < n; i++) {
+            reorderValue(arr[i], k);
+        }
+        if (n >= 2) {
+            int r = (int) (k % n);
+            if (r == 0) {
+                reverseArray(arr, 0, n - 1);
+            } else {
+                reverseArray(arr, 0, r - 1);
+                reverseArray(arr, r, n - 1);
+            }
+        }
+    }
+
+    private static void reverseArray(Object[] arr, int left, int right) {
+        while (left < right) {
+            Object tmp = arr[left];
+            arr[left++] = arr[right];
+            arr[right--] = tmp;
+        }
+    }
+
+    /**
+     * The json profile nests at most 32 levels (scripts/json_bodies.py MAX_DEPTH); 64 leaves headroom.
+     * Builder re-scans the text at every level, so deeper input costs event-loop time for nothing.
+     */
+    private static final int MAX_JSON_DEPTH = 64;
+
+    /** The json profile's largest body is 1 MiB (scripts/validate-json.py CEILING); allow twice that. */
+    private static final int MAX_JSON_CHARS = 2 * 1024 * 1024;
 
     /**
      * Echo the raw request body byte-for-byte (Content-Length or chunked, including empty bodies).

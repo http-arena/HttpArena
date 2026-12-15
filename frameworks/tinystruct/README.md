@@ -12,6 +12,7 @@ routes the same way as `/?q=baseline11`.
 |---|---|---|
 | `GET/POST /baseline11` | `8080` | baseline, limited-conn, latency-1m, latency-10k, connections-1m, uneven-con |
 | `GET /delay/{ms}` | `8080` | async |
+| `POST /json?k=N` | `8080` | json |
 | `GET /json/{count}?m=N` | `8080` | json-comp |
 | `GET /json/{count}?m=N` | `8081` (TLS) | json-tls |
 | `POST /echo` | `8081` (TLS) | 8gbit |
@@ -22,8 +23,11 @@ routes the same way as `/?q=baseline11`.
 
 - `delay` schedules its reply on the channel's Netty event loop (`ResponseBuilder.executor()`) and returns
   a `CompletableFuture`, so no thread waits while the timer runs.
-- `json` returns the plain JSON string. The Netty module's response compression
+- `json` (`GET /json/{count}?m=N`) returns the plain JSON string. The Netty module's response compression
   (`server.compression.enabled=true`, level 6) gzips it when the request's `Accept-Encoding` allows it.
+- `jsonPost` (`POST /json?k=N`) validates the body against RFC 8259, parses it into tinystruct's
+  `Builder`/`Builders`, reorders every array in place (reverse, then rotate right by `k mod n`), and
+  serializes it back.
 - `echo` reads the body through `Request.stream()` and returns the bytes unchanged (no UTF-8 decoding).
 - `static` serves files from `/data/static` directly from disk on every request (no in-memory cache), choosing pre-compressed `.gz` or `.br` twins (preferring `.gz`) when present and accepted by `Accept-Encoding`.
 
