@@ -250,12 +250,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/async.git",
-                "reference": "1e9eb592cd87029578bde0553ad75f11fff48b9e"
+                "reference": "4095c5ec79ad01b79de11063d45e91f5ffec80f6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/async/zipball/1e9eb592cd87029578bde0553ad75f11fff48b9e",
-                "reference": "1e9eb592cd87029578bde0553ad75f11fff48b9e",
+                "url": "https://api.github.com/repos/thesis-php/async/zipball/4095c5ec79ad01b79de11063d45e91f5ffec80f6",
+                "reference": "4095c5ec79ad01b79de11063d45e91f5ffec80f6",
                 "shasum": ""
             },
             "require": {
@@ -340,8 +340,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-11T02:06:41+00:00",
-            "published-time": "2026-12-11T02:44:54+00:00"
+            "time": "2026-12-13T15:55:08+00:00",
+            "published-time": "2026-12-13T15:57:18+00:00"
         },
         {
             "name": "thesis/dispatcher",
@@ -557,12 +557,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/http.git",
-                "reference": "63fac45b8ced0bb3db1f74ec3572c87de2abd105"
+                "reference": "80b39f11c7d3bbf669088472e6fe2ce7f0ac6c04"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/http/zipball/63fac45b8ced0bb3db1f74ec3572c87de2abd105",
-                "reference": "63fac45b8ced0bb3db1f74ec3572c87de2abd105",
+                "url": "https://api.github.com/repos/thesis-php/http/zipball/80b39f11c7d3bbf669088472e6fe2ce7f0ac6c04",
+                "reference": "80b39f11c7d3bbf669088472e6fe2ce7f0ac6c04",
                 "shasum": ""
             },
             "require": {
@@ -647,8 +647,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-12T14:50:24+00:00",
-            "published-time": "2026-12-12T15:06:13+00:00"
+            "time": "2026-12-13T15:43:26+00:00",
+            "published-time": "2026-12-13T15:44:51+00:00"
         },
         {
             "name": "thesis/http-server",
@@ -656,12 +656,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/http-server.git",
-                "reference": "bd12a437138a3ff2df3380a55a8e02a68f9d1ae8"
+                "reference": "5ce2d56552a5fcbb747fd62dd3465e990e41a912"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/http-server/zipball/bd12a437138a3ff2df3380a55a8e02a68f9d1ae8",
-                "reference": "bd12a437138a3ff2df3380a55a8e02a68f9d1ae8",
+                "url": "https://api.github.com/repos/thesis-php/http-server/zipball/5ce2d56552a5fcbb747fd62dd3465e990e41a912",
+                "reference": "5ce2d56552a5fcbb747fd62dd3465e990e41a912",
                 "shasum": ""
             },
             "require": {
@@ -753,8 +753,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-12T14:50:24+00:00",
-            "published-time": "2026-12-12T15:06:14+00:00"
+            "time": "2026-12-13T15:55:08+00:00",
+            "published-time": "2026-12-13T15:57:18+00:00"
         },
         {
             "name": "thesis/io",
@@ -762,12 +762,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/io.git",
-                "reference": "965db73f46b1ff621cc5cfa88e4a1a4302204e08"
+                "reference": "587518763943f6a834797282f1a5ecf7e76dd669"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/io/zipball/965db73f46b1ff621cc5cfa88e4a1a4302204e08",
-                "reference": "965db73f46b1ff621cc5cfa88e4a1a4302204e08",
+                "url": "https://api.github.com/repos/thesis-php/io/zipball/587518763943f6a834797282f1a5ecf7e76dd669",
+                "reference": "587518763943f6a834797282f1a5ecf7e76dd669",
                 "shasum": ""
             },
             "require": {
@@ -822,7 +822,7 @@
                     "homepage": "https://github.com/thesis-php/thesis/graphs/contributors"
                 }
             ],
-            "description": "Fast binary I/O: typed byte buffer, non-blocking streams, stdio and a string reader.",
+            "description": "Binary buffers and non-blocking streams for PHP.",
             "keywords": [
                 "Buffer",
                 "Fibers",
@@ -845,8 +845,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-11T02:06:41+00:00",
-            "published-time": "2026-12-11T02:44:54+00:00"
+            "time": "2026-12-11T22:27:03+00:00",
+            "published-time": "2026-12-11T22:54:21+00:00"
         },
         {
             "name": "thesis/net",
@@ -854,12 +854,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/net.git",
-                "reference": "ffa2a782e406f5031f9a3a2545ed719774d22efa"
+                "reference": "52b5441d3e75e07346faf7209108efee30224080"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/net/zipball/ffa2a782e406f5031f9a3a2545ed719774d22efa",
-                "reference": "ffa2a782e406f5031f9a3a2545ed719774d22efa",
+                "url": "https://api.github.com/repos/thesis-php/net/zipball/52b5441d3e75e07346faf7209108efee30224080",
+                "reference": "52b5441d3e75e07346faf7209108efee30224080",
                 "shasum": ""
             },
             "require": {
@@ -945,8 +945,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-11T03:12:29+00:00",
-            "published-time": "2026-12-11T03:14:07+00:00"
+            "time": "2026-12-13T15:43:26+00:00",
+            "published-time": "2026-12-13T15:44:51+00:00"
         },
         {
             "name": "thesis/source-location",
