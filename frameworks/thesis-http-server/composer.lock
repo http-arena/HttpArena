@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0a236ec2aec05338de36680b1e371370",
+    "content-hash": "0d5d92fcc445ccedc371eece67ec65b6",
     "packages": [
         {
             "name": "league/mime-type-detection",
@@ -250,12 +250,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/async.git",
-                "reference": "f1c0ce5f3d3e3768e4d27c4543df2ab9da04649e"
+                "reference": "4095c5ec79ad01b79de11063d45e91f5ffec80f6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/async/zipball/f1c0ce5f3d3e3768e4d27c4543df2ab9da04649e",
-                "reference": "f1c0ce5f3d3e3768e4d27c4543df2ab9da04649e",
+                "url": "https://api.github.com/repos/thesis-php/async/zipball/4095c5ec79ad01b79de11063d45e91f5ffec80f6",
+                "reference": "4095c5ec79ad01b79de11063d45e91f5ffec80f6",
                 "shasum": ""
             },
             "require": {
@@ -277,13 +277,7 @@
             "autoload": {
                 "files": [
                     "src/Internal/internal.php",
-                    "src/async.php",
-                    "src/combinators.php",
-                    "src/observation.php",
-                    "src/signals.php",
-                    "src/sync.php",
-                    "src/testing.php",
-                    "src/time.php"
+                    "src/api.php"
                 ],
                 "psr-4": {
                     "Thesis\\Async\\": "src/"
@@ -346,102 +340,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-15T12:31:52+00:00",
-            "published-time": "2026-12-15T12:39:57+00:00"
-        },
-        {
-            "name": "thesis/cluster",
-            "version": "dev-main",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/thesis-php/cluster.git",
-                "reference": "ad05e8e24e949620a7b80dbb193f03925d42f285"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/cluster/zipball/ad05e8e24e949620a7b80dbb193f03925d42f285",
-                "reference": "ad05e8e24e949620a7b80dbb193f03925d42f285",
-                "shasum": ""
-            },
-            "require": {
-                "ext-pcntl": "*",
-                "ext-sockets": "*",
-                "php": "^8.6",
-                "thesis/async": "^0.1",
-                "thesis/exceptionally": "^0.5",
-                "thesis/io": "^0.1",
-                "thesis/net": "^0.1",
-                "thesis/process": "^0.1"
-            },
-            "default-branch": true,
-            "type": "library",
-            "extra": {
-                "branch-alias": {
-                    "dev-main": "0.1.x-dev"
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "Thesis\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Valentin Udaltsov",
-                    "email": "udaltsov.valentin@gmail.com"
-                },
-                {
-                    "name": "Vadim Zanfir",
-                    "email": "vadimzanfir@gmail.com"
-                },
-                {
-                    "name": "Andrey Klimenko",
-                    "homepage": "https://github.com/klimick"
-                },
-                {
-                    "name": "Anton Rastrygin",
-                    "homepage": "https://github.com/the-toster"
-                },
-                {
-                    "name": "Pavel Ivanov",
-                    "homepage": "https://github.com/etherlord"
-                },
-                {
-                    "name": "Contributors",
-                    "homepage": "https://github.com/thesis-php/thesis/graphs/contributors"
-                }
-            ],
-            "description": "TCP load balancing with round robin, least connections or port sharing.",
-            "keywords": [
-                "Fibers",
-                "async",
-                "cluster",
-                "least-connections",
-                "load-balancing",
-                "php",
-                "reuseport",
-                "round-robin",
-                "tcp",
-                "unix",
-                "workers"
-            ],
-            "support": {
-                "issues": "https://github.com/thesis-php/thesis/issues",
-                "security": "https://github.com/thesis-php/thesis/security/policy",
-                "source": "https://github.com/thesis-php/thesis/tree/main/packages/cluster"
-            },
-            "funding": [
-                {
-                    "url": "https://www.tinkoff.ru/cf/5MqZQas2dk7",
-                    "type": "custom"
-                }
-            ],
-            "time": "2026-12-15T13:18:11+00:00",
-            "published-time": "2026-12-15T13:20:20+00:00"
+            "time": "2026-12-13T15:55:08+00:00",
+            "published-time": "2026-12-13T15:57:18+00:00"
         },
         {
             "name": "thesis/dispatcher",
@@ -756,12 +656,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/http-server.git",
-                "reference": "156a7026fdb595aea40ba2d9420866387f360b20"
+                "reference": "5ce2d56552a5fcbb747fd62dd3465e990e41a912"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/http-server/zipball/156a7026fdb595aea40ba2d9420866387f360b20",
-                "reference": "156a7026fdb595aea40ba2d9420866387f360b20",
+                "url": "https://api.github.com/repos/thesis-php/http-server/zipball/5ce2d56552a5fcbb747fd62dd3465e990e41a912",
+                "reference": "5ce2d56552a5fcbb747fd62dd3465e990e41a912",
                 "shasum": ""
             },
             "require": {
@@ -853,8 +753,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-15T12:36:29+00:00",
-            "published-time": "2026-12-15T12:39:57+00:00"
+            "time": "2026-12-13T15:55:08+00:00",
+            "published-time": "2026-12-13T15:57:18+00:00"
         },
         {
             "name": "thesis/io",
@@ -862,12 +762,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/io.git",
-                "reference": "6827b8a5f1cb8f48f68b4a4df8fc9a2418d3c805"
+                "reference": "587518763943f6a834797282f1a5ecf7e76dd669"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/io/zipball/6827b8a5f1cb8f48f68b4a4df8fc9a2418d3c805",
-                "reference": "6827b8a5f1cb8f48f68b4a4df8fc9a2418d3c805",
+                "url": "https://api.github.com/repos/thesis-php/io/zipball/587518763943f6a834797282f1a5ecf7e76dd669",
+                "reference": "587518763943f6a834797282f1a5ecf7e76dd669",
                 "shasum": ""
             },
             "require": {
@@ -945,8 +845,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-15T11:57:43+00:00",
-            "published-time": "2026-12-15T12:39:58+00:00"
+            "time": "2026-12-11T22:27:03+00:00",
+            "published-time": "2026-12-11T22:54:21+00:00"
         },
         {
             "name": "thesis/net",
@@ -954,12 +854,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/net.git",
-                "reference": "633149523cdc831287c528c385cb5a63ee9a9310"
+                "reference": "52b5441d3e75e07346faf7209108efee30224080"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/net/zipball/633149523cdc831287c528c385cb5a63ee9a9310",
-                "reference": "633149523cdc831287c528c385cb5a63ee9a9310",
+                "url": "https://api.github.com/repos/thesis-php/net/zipball/52b5441d3e75e07346faf7209108efee30224080",
+                "reference": "52b5441d3e75e07346faf7209108efee30224080",
                 "shasum": ""
             },
             "require": {
@@ -973,7 +873,7 @@
             },
             "suggest": {
                 "ext-intl": "To resolve internationalized host names (Пример.test)",
-                "ext-sockets": "To pass TCP sockets between processes with SocketChannel and report connection errors"
+                "ext-sockets": "To report why a connection failed (refused, unreachable) instead of a generic message"
             },
             "default-branch": true,
             "type": "library",
@@ -1045,96 +945,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-15T12:36:29+00:00",
-            "published-time": "2026-12-15T12:39:57+00:00"
-        },
-        {
-            "name": "thesis/process",
-            "version": "dev-main",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/thesis-php/process.git",
-                "reference": "9e53652999c7eb0ff5b2e3c952ba935294746d35"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/process/zipball/9e53652999c7eb0ff5b2e3c952ba935294746d35",
-                "reference": "9e53652999c7eb0ff5b2e3c952ba935294746d35",
-                "shasum": ""
-            },
-            "require": {
-                "ext-pcntl": "*",
-                "php": "^8.6",
-                "thesis/async": "^0.1",
-                "thesis/exceptionally": "^0.5",
-                "thesis/io": "^0.1"
-            },
-            "default-branch": true,
-            "type": "library",
-            "extra": {
-                "branch-alias": {
-                    "dev-main": "0.1.x-dev"
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "Thesis\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Valentin Udaltsov",
-                    "email": "udaltsov.valentin@gmail.com"
-                },
-                {
-                    "name": "Vadim Zanfir",
-                    "email": "vadimzanfir@gmail.com"
-                },
-                {
-                    "name": "Andrey Klimenko",
-                    "homepage": "https://github.com/klimick"
-                },
-                {
-                    "name": "Anton Rastrygin",
-                    "homepage": "https://github.com/the-toster"
-                },
-                {
-                    "name": "Pavel Ivanov",
-                    "homepage": "https://github.com/etherlord"
-                },
-                {
-                    "name": "Contributors",
-                    "homepage": "https://github.com/thesis-php/thesis/graphs/contributors"
-                }
-            ],
-            "description": "Group-owned Unix worker processes with signal handling and inherited IPC descriptors.",
-            "keywords": [
-                "Fibers",
-                "async",
-                "ipc",
-                "php",
-                "process",
-                "subprocess",
-                "unix",
-                "workers"
-            ],
-            "support": {
-                "issues": "https://github.com/thesis-php/thesis/issues",
-                "security": "https://github.com/thesis-php/thesis/security/policy",
-                "source": "https://github.com/thesis-php/thesis/tree/main/packages/process"
-            },
-            "funding": [
-                {
-                    "url": "https://www.tinkoff.ru/cf/5MqZQas2dk7",
-                    "type": "custom"
-                }
-            ],
-            "time": "2026-12-15T12:36:29+00:00",
-            "published-time": "2026-12-15T12:39:57+00:00"
+            "time": "2026-12-13T15:43:26+00:00",
+            "published-time": "2026-12-13T15:44:51+00:00"
         },
         {
             "name": "thesis/source-location",
@@ -1285,12 +1097,10 @@
     "minimum-stability": "stable",
     "stability-flags": {
         "thesis/async": 20,
-        "thesis/cluster": 20,
         "thesis/http": 20,
         "thesis/http-server": 20,
         "thesis/io": 20,
-        "thesis/net": 20,
-        "thesis/process": 20
+        "thesis/net": 20
     },
     "prefer-stable": false,
     "prefer-lowest": false,
@@ -1298,7 +1108,6 @@
         "php": "^8.6",
         "ext-openssl": "*",
         "ext-pcntl": "*",
-        "ext-sockets": "*",
         "ext-zlib": "*"
     },
     "platform-dev": {},

@@ -3,12 +3,11 @@
 declare(strict_types=1);
 
 use Thesis\Async\Group;
-use Thesis\Cluster\Worker;
 use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\Method;
 use Thesis\Http\Server;
 use Thesis\Http\Server\Config;
-use Thesis\Http\Server\Config\AcceptorEndpoint;
+use Thesis\Http\Server\Config\TcpEndpoint;
 use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Middleware\EncodeResponse;
 use Thesis\Http\Server\Middleware\Pipeline;
@@ -19,16 +18,16 @@ use Thesis\Http\Server\Router\Route;
 use Thesis\Http\Server\StaticFiles;
 use Thesis\Http\Status;
 use Thesis\Net\Certificate;
+use Thesis\Net\InetAddress;
 use Thesis\Net\ServerTls;
 use function Thesis\Async\async;
+use function Thesis\Async\awaitShutdownSignal;
 use function Thesis\Async\delay;
 use function Thesis\exceptionally;
 use function Thesis\Time\ms;
 use const Thesis\Http\Server\Router\ROUTE_MATCH;
 
 require __DIR__ . '/vendor/autoload.php';
-
-$worker = Worker::connect();
 
 /** @var list<array{price: int, quantity: int, ...}> */
 $dataset = json_decode(
@@ -131,10 +130,25 @@ $router = new Router([
     new StaticFiles('/data/static')->mount(prefix: '/static'),
 ]);
 
-$endpoints = [new AcceptorEndpoint(static fn() => $worker->listen(0))];
-foreach (array_slice($argv, 1, preserve_keys: true) as $index => $directory) {
-    $endpoints[] = new AcceptorEndpoint(
-        factory: static fn() => $worker->listen($index),
+$endpoints = [
+    new TcpEndpoint(
+        address: new InetAddress('0.0.0.0', 8080),
+        backlog: 4096,
+        reusePort: true,
+    ),
+];
+
+$tlsDirectories = [8081 => '/certs'];
+// Only the TLS validator mounts a private certificate pair for rotation.
+if (is_file('/certs-tls/server.crt') && is_file('/certs-tls/server.key')) {
+    $tlsDirectories[9000] = '/certs-tls';
+}
+
+foreach ($tlsDirectories as $port => $directory) {
+    $endpoints[] = new TcpEndpoint(
+        address: new InetAddress('0.0.0.0', $port),
+        backlog: 4096,
+        reusePort: true,
         tls: new ServerTls(
             certificate: new Certificate(
                 certFile: "{$directory}/server.crt",
@@ -150,12 +164,11 @@ $server = new Server(
     handler: $router,
 );
 
-async(static function (Group $group) use ($server, $worker) {
+async(static function (Group $group) use ($server) {
     $server->start($group);
 
     try {
-        $worker->ready();
-        $worker->awaitStop();
+        awaitShutdownSignal();
     } finally {
         $server->stop();
     }
