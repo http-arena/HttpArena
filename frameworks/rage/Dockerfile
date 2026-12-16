@@ -7,7 +7,7 @@ RUN apt-get update && \
 # Use Jemalloc
 ENV LD_PRELOAD=libjemalloc.so.2
 
-ENV RUBY_YJIT_ENABLE=1
+ENV RUBY_ZJIT_ENABLE=1
 ENV RAGE_ENV=production
 
 WORKDIR /app

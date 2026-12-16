@@ -7,7 +7,7 @@ RUN apt-get update && \
 # Use Jemalloc
 ENV LD_PRELOAD=libjemalloc.so.2
 
-ENV RUBY_YJIT_ENABLE=1
+ENV RUBY_ZJIT_ENABLE=1
 ENV RACK_ENV=production
 ENV WEB_CONCURRENCY=auto
 ENV MAX_THREADS=3
