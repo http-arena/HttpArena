@@ -1,5 +1,7 @@
-FROM php:8.6-nts AS extensions
-RUN docker-php-ext-install pcntl
+FROM php:8.6-nts-trixie AS base
+
+FROM base AS extensions
+RUN grep -qx "#define HAVE_EPOLL_PWAIT2 1" "$(php-config --include-dir)/main/php_config.h" && docker-php-ext-install pcntl
 
 FROM extensions AS dependencies
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
@@ -8,7 +10,7 @@ WORKDIR /app
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --prefer-dist --no-interaction --no-plugins --no-scripts --classmap-authoritative
 
-FROM php:8.6-nts
+FROM base
 COPY --from=extensions /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
 COPY --from=extensions /usr/local/etc/php/conf.d/docker-php-ext-pcntl.ini /usr/local/etc/php/conf.d/
 WORKDIR /app
