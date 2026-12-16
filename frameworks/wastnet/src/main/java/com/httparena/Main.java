@@ -31,7 +31,7 @@ import io.github.wycst.wastnet.socket.tcp.NioConfig;
 public final class Main {
  
     // Just triggering Docker rebuild for each modification (pulling remote snapshots in real-time)
-    static final String version = "1";	
+    static final String version = "2";	
 
     private static final String CERT_FILE = "/certs/server.crt";
     private static final String KEY_FILE = "/certs/server.key";
