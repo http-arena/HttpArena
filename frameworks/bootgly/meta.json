@@ -25,6 +25,7 @@
     "uneven-con",
     "json-comp",
     "json-tls",
+    "async",
     "async-db",
     "fortunes",
     "8gbit",

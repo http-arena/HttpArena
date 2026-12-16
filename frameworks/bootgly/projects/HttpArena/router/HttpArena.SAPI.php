@@ -153,6 +153,27 @@ return static function (Request $Request, Response $Response, Router $Router) us
       );
    }, GET, middlewares: [$Compression]);
 
+   // # Async delay: the request sleeps on the worker's timers — the worker
+   //   serves every other connection meanwhile — then echoes its parameter
+   yield $Router->route('/delay/:ms<int>', function (Request $Request, Response $Response) {
+      $ms = (int) $this->Params->ms;
+
+      // ? A client-chosen sleep is clamped: a parked request keeps its connection
+      if ($ms > 10_000) {
+         return $Response(code: 400, body: 'Bad Request');
+      }
+      // ? Zero is a delay too, and needs no deferral
+      if ($ms === 0) {
+         return $Response->Plaintext->send('0');
+      }
+
+      return $Response->defer(function (Response $Response) use ($ms): void {
+         $Response->sleep($ms / 1000);
+
+         $Response->Plaintext->send((string) $ms);
+      });
+   }, GET);
+
    yield $Router->route('/async-db', function (Request $Request, Response $Response) use ($Integer) {
       $min = $Integer($Request, 'min', 10);
       $max = $Integer($Request, 'max', 50);
