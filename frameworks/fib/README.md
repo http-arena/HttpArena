@@ -57,11 +57,12 @@ respond through, whatever the protocol.
   decompresses a gzip or deflate `Content-Encoding` body, and answers 200. The buffered body
   and the decoded body are each capped at 4 MiB; a larger one answers 413. At most 32 `/parse`
   requests parse at once; more answer 503. For the suite's 4 GiB box the entry also caps request
-  headers at 4 KiB, streams a body past 8 KiB, times a response out at 2 s, keeps HTTP/2's
+  headers at 1 KiB, streams a body past 8 KiB, times a response out at 2 s, keeps HTTP/2's
   reset and control-frame budgets at 8/8 and 16/16 and its continuation frames at 8, and bounds
   the server's pending and per-connection send queues at 256 MiB and 1 MiB. The engine reads
   with 4 KiB buffers (2 KiB starts), a quarter of fib's default per-connection floor, and a
-  plaintext HTTP/1 `/echo` connection carries a 32 KiB send-queue cap and an 8 KiB socket send
+  plaintext 8080 sockets get an 8 KiB kernel receive buffer, and a plaintext HTTP/1 `/echo`
+  connection carries an 8 KiB send-queue cap and a 4 KiB socket send
   buffer.
 - **Configuration.** The engine is built from `fib.DefaultConfig()` with the 4 KiB read buffers
   above, and every HTTP handler from fib's defaults with fit's request-body streaming (see
@@ -111,7 +112,8 @@ respond through, whatever the protocol.
   queued for a client that is behind, the request body is held with `HoldBody`, which stops
   reading the client once the buffer is full, until `OnWritable` says the client has caught
   up, each wait bounded by a 10-second write deadline. A plaintext HTTP/1 echo connection's
-  send queue is capped at 32 KiB; the 8gbit profile's 100 KB bodies, over TLS, take this path
+  send queue is capped at 8 KiB and its socket send buffer at 4 KiB; the 8gbit profile's
+  100 KB bodies, over TLS, take this path
   with the engine's 1 MiB cap. gRPC calls stream past the threshold too, but not from their
   headers as fit's proxy has them, since `BenchmarkService`'s calls are unary.
 - `/static` goes through fib's `http.FileCache`, which serves the files from memory and follows

@@ -232,8 +232,8 @@ func echo(c *fibhttp.Context) {
 	// make the box hold a watermark per connection; the TLS 8gbit profile
 	// keeps the engine's cap.
 	if c.Request.ProtoMajor == 1 && c.Request.TLS == nil && c.Conn != nil {
-		c.Conn.SetWriteQueueLimit(32 << 10)
-		_ = c.Conn.SetWriteBuffer(8 << 10)
+		c.Conn.SetWriteQueueLimit(8 << 10)
+		_ = c.Conn.SetWriteBuffer(4 << 10)
 		c.OnFinish(func(int, stdhttp.Header, int64) { c.Conn.SetWriteQueueLimit(-1) })
 	}
 	h := c.Header()
@@ -711,13 +711,18 @@ const (
 	streamBuffer    = 8 << 10
 )
 
-// httpConfig is fib's default HTTP config with request bodies past
-// streamThreshold streamed to their handlers, as fit configures its
-// listeners, and a streamed body bounded as one read whole is. h1Only serves
-// HTTP/1.1 alone. gRPC calls stream past the threshold too, which fib's grpc
-// package reads as they arrive; StreamsAtHeader keeps them from streaming
-// from their headers unless the call is bidirectional, so BenchmarkService's
-// unary calls arrive whole and are served on the task that read them.
+// plaintextReceiver wraps the 8080 HTTP handler to cap the kernel receive
+// buffer of each accepted socket. The header and body floods write far more
+// than the parser accepts; without this the socket holds what the kernel
+// buffered before the server can close it, which is enough to exhaust the
+// 4 GiB box.
+type plaintextReceiver struct{ *fibhttp.ServerHandler }
+
+func (h plaintextReceiver) OnOpen(c *fib.Connection) {
+	_ = c.SetReadBuffer(8 << 10)
+	h.ServerHandler.OnOpen(c)
+}
+
 // streamAtHeader starts /parse at its header so a flood of large parse bodies
 // is refused (503) before any of it is buffered; gRPC also starts at header
 // when the call is bidirectional, as D009 requires.
@@ -728,6 +733,13 @@ func streamAtHeader(r *stdhttp.Request) bool {
 	return benchGRPC != nil && benchGRPC.StreamsAtHeader(r)
 }
 
+// httpConfig is fib's default HTTP config with request bodies past
+// streamThreshold streamed to their handlers, as fit configures its
+// listeners, and a streamed body bounded as one read whole is. h1Only serves
+// HTTP/1.1 alone. gRPC calls stream past the threshold too, which fib's grpc
+// package reads as they arrive; StreamsAtHeader keeps them from streaming
+// from their headers unless the call is bidirectional, so BenchmarkService's
+// unary calls arrive whole and are served on the task that read them.
 func httpConfig(h1Only bool) fibhttp.Config {
 	c := fibhttp.DefaultConfig()
 	c.DisableHTTP2 = h1Only
@@ -739,7 +751,7 @@ func httpConfig(h1Only bool) fibhttp.Config {
 	// headers, 1000 header continuations, 1000/100 stream and control-frame
 	// budgets) let a few thousand concurrent peers hold the box. These keep
 	// the same protocols within the entry's normal requests.
-	c.MaxHeaderBytes = 4 << 10
+	c.MaxHeaderBytes = 1 << 10
 	c.MaxContinuationFrames = 8
 	c.StreamResetBurst, c.StreamResetRate = 8, 8
 	c.ControlFrameBurst, c.ControlFrameRate = 16, 16
@@ -789,7 +801,7 @@ func run(ctx context.Context) error {
 	// 4096 connections, while the resilience window-stall attack opens 32768;
 	// the capped engine keeps their streams inside the box.
 	plain := fibhttp.NewHandlerWithConfig(httpConfig(false), handler)
-	bindings := []fib.Binding{{Addr: ":8080", Handler: plain}}
+	bindings := []fib.Binding{{Addr: ":8080", Handler: plaintextReceiver{plain}}}
 	h2cConfig := fib.DefaultConfig()
 	h2cConfig.MaxPendingBytes = 64 << 20
 	h2cConfig.MaxWriteQueueBytes = 64 << 10
