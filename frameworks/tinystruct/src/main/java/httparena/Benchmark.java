@@ -7,7 +7,6 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -20,7 +19,6 @@ import org.tinystruct.data.component.Builder;
 import org.tinystruct.data.component.Builders;
 import org.tinystruct.http.Header;
 import org.tinystruct.http.Request;
-import org.tinystruct.http.RequestBuilder;
 import org.tinystruct.http.Response;
 import org.tinystruct.http.ResponseBuilder;
 import org.tinystruct.system.annotation.Action;
@@ -36,13 +34,18 @@ import org.tinystruct.system.annotation.Action;
  * Endpoints:
  * <ul>
  *   <li>{@code /baseline11} - sum of integer query parameters and body (GET/POST, Content-Length or chunked)</li>
+ *   <li>{@code /baseline2} - the same sum, for the HTTP/2 profiles (h2 over TLS and h2c)</li>
  *   <li>{@code /pipeline} - fixed {@code ok} response for HTTP/1.1 pipelining</li>
  *   <li>{@code /json/{count}?m=N} - first {@code count} items from {@code dataset.json} with computed totals (compressed by the server with br or gzip when {@code Accept-Encoding} allows it)</li>
  *   <li>{@code POST /json?k=N} - parses an arbitrary JSON document into {@link Builder}/{@link Builders}, reorders every array by {@code k}, and serializes it back</li>
  *   <li>{@code /echo} - byte-exact echo of the POST request body (Content-Length or chunked)</li>
  *   <li>{@code /delay/{ms}} - waits {@code ms} milliseconds non-blockingly on the Netty event loop and echoes {@code ms}</li>
- *   <li>{@code /static/{name}} - serves files from {@code /data/static} directly from disk with optional pre-compressed {@code .gz}/{@code .br} twins</li>
  * </ul>
+ * <p>
+ * {@code /static/*} is not an action: the Netty module's {@code HttpStaticFileHandler} serves
+ * {@code /data/static} with its pre-compressed {@code .gz}/{@code .br} twins
+ * ({@code server.static.*} in {@code application.properties}). A missing file falls through to
+ * the router, which answers 404.
  * <p>
  * {@code /delay/{ms}} schedules completion on the channel's Netty {@code EventLoop} via
  * {@link ResponseBuilder#executor()} and returns a {@link CompletableFuture}, avoiding per-request
@@ -51,11 +54,9 @@ import org.tinystruct.system.annotation.Action;
 public class Benchmark extends AbstractApplication {
 
     private static final String TEXT_PLAIN = "text/plain; charset=UTF-8";
-    private static final String TEXT_HTML = "text/html; charset=UTF-8";
     private static final String APPLICATION_JSON = "application/json; charset=UTF-8";
     private static final String APPLICATION_OCTET_STREAM = "application/octet-stream";
     private static final String DEFAULT_DATASET_PATH = "/data/dataset.json";
-    private static final String DEFAULT_STATIC_DIR = "/data/static";
 
     private record Item(
             int id,
@@ -69,7 +70,6 @@ public class Benchmark extends AbstractApplication {
             int ratingCount) {}
 
     private volatile List<Item> dataset = Collections.emptyList();
-    private volatile Path staticDir = Path.of(DEFAULT_STATIC_DIR).toAbsolutePath().normalize();
 
     @Override
     public void init() {
@@ -80,7 +80,6 @@ public class Benchmark extends AbstractApplication {
         // otherwise create and cache a new instance per request.
         this.setSharedInstance(true);
         this.dataset = loadDataset();
-        this.staticDir = resolveStaticDir();
     }
 
     @Override
@@ -109,6 +108,15 @@ public class Benchmark extends AbstractApplication {
             response.addHeader(Header.CONTENT_TYPE.name(), TEXT_PLAIN);
         }
         return Long.toString(total);
+    }
+
+    /**
+     * The HTTP/2 baseline ({@code baseline-h2} on the h2 port, {@code baseline-h2c} on the h2c
+     * port): the same sum as {@code /baseline11}.
+     */
+    @Action(value = "baseline2", description = "Sum of the integer query parameters and the body (HTTP/2 profiles)")
+    public String baseline2(Request<?, ?> request, Response<?, ?> response) {
+        return baseline(request, response);
     }
 
     @Action(value = "pipeline", description = "Fixed response for the pipelining profile")
@@ -201,17 +209,15 @@ public class Benchmark extends AbstractApplication {
 
         String result;
         try {
-            // Interim: StrictStruct is a copy of tinystruct's strict check. Once a tinystruct
-            // release has Builder/Builders.parseStrict(text, maxDepth), call that instead.
-            StrictStruct.validate(text, first, MAX_JSON_DEPTH);
+            // parseStrict checks the text against RFC 8259 before building, and bounds the depth.
             if (first == '{') {
                 Builder doc = new Builder();
-                doc.parse(text);
+                doc.parseStrict(text, MAX_JSON_DEPTH);
                 reorderBuilder(doc, k);
                 result = doc.toString();
             } else {
                 Builders doc = new Builders();
-                doc.parse(text);
+                doc.parseStrict(text, MAX_JSON_DEPTH);
                 reorderBuilders(doc, k);
                 result = doc.toString();
             }
@@ -341,7 +347,7 @@ public class Benchmark extends AbstractApplication {
      * Echo the raw request body byte-for-byte (Content-Length or chunked, including empty bodies).
      */
     @Action(value = "echo", description = "Echo the raw request body byte-for-byte")
-    public byte[] echo(Request<?, ?> request, Response<?, ?> response) throws ApplicationException {
+    public ByteBuffer echo(Request<?, ?> request, Response<?, ?> response) throws ApplicationException {
         byte[] body = new byte[0];
         // Request.stream() is tinystruct's body stream on every server; null when run from the CLI.
         if (request != null && request.stream() instanceof InputStream in) {
@@ -356,7 +362,9 @@ public class Benchmark extends AbstractApplication {
         if (response != null) { // null when run from the CLI
             response.addHeader(Header.CONTENT_TYPE.name(), APPLICATION_OCTET_STREAM);
         }
-        return body;
+        // A ByteBuffer is wrapped into the response as is (Unpooled.wrappedBuffer), without the
+        // copy into a new buffer that a byte[] result gets.
+        return ByteBuffer.wrap(body);
     }
 
     /**
@@ -384,145 +392,6 @@ public class Benchmark extends AbstractApplication {
             throw new ApplicationException("Delay interrupted", e);
         }
         return body;
-    }
-
-    /**
-     * Serve a static file from {@code /data/static} (or {@code STATIC_DIR}) directly from disk on
-     * every request so replaced files are immediately reflected. Uses pre-compressed {@code .gz} or
-     * {@code .br} twins when present on disk and accepted by the client (preferring {@code .gz}).
-     */
-    @Action(value = "static", description = "Serve a file from /data/static with optional pre-compressed twin")
-    public byte[] staticFile(String name, Request<?, ?> request, Response<?, ?> response) throws ApplicationException {
-        // A NUL (from %00) would make Path.resolve throw and turn into a 500.
-        if (name == null || name.isEmpty() || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0
-                || name.indexOf('\0') >= 0 || name.contains("..")) {
-            throw new ApplicationException("Not found", 404);
-        }
-        Path base = this.staticDir;
-        Path file;
-        try {
-            file = base.resolve(name).normalize();
-        } catch (InvalidPathException e) {
-            throw new ApplicationException("Not found", 404);
-        }
-        if (!file.startsWith(base) || !Files.isRegularFile(file)) {
-            throw new ApplicationException("Not found", 404);
-        }
-
-        // gzip first, then br, whichever the client accepts and has a twin on disk.
-        Path send = file;
-        String encoding = null;
-        String acceptEncoding = request instanceof RequestBuilder rb ? rb.header("Accept-Encoding") : null;
-        if (acceptEncoding != null && !acceptEncoding.isEmpty()) {
-            Path twin;
-            if (acceptsEncoding(acceptEncoding, "gzip") && Files.isRegularFile(twin = base.resolve(name + ".gz"))) {
-                send = twin;
-                encoding = "gzip";
-            } else if (acceptsEncoding(acceptEncoding, "br") && Files.isRegularFile(twin = base.resolve(name + ".br"))) {
-                send = twin;
-                encoding = "br";
-            }
-        }
-
-        byte[] content;
-        try {
-            content = Files.readAllBytes(send);
-        } catch (IOException e) {
-            throw new ApplicationException("Not found", 404);
-        }
-
-        if (response != null) { // null when run from the CLI
-            response.addHeader(Header.CONTENT_TYPE.name(), contentTypeFor(name));
-            if (encoding != null) {
-                response.addHeader("Content-Encoding", encoding);
-            }
-            // The body depends on Accept-Encoding, so caches must key on it.
-            response.addHeader("Vary", "Accept-Encoding");
-        }
-        return content;
-    }
-
-    /**
-     * Whether {@code ae} (an {@code Accept-Encoding} value) accepts {@code coding} or {@code *}
-     * with a q-value above 0 (RFC 9110 section 12.5.3): {@code gzip;q=0} refuses gzip, and an
-     * explicit entry wins over {@code *}. One index scan, no allocation: it runs per request.
-     */
-    private static boolean acceptsEncoding(String ae, String coding) {
-        int len = ae.length();
-        int clen = coding.length();
-        boolean wildcard = false;
-        int i = 0;
-        while (i < len) {
-            while (i < len && (ae.charAt(i) == ' ' || ae.charAt(i) == '\t' || ae.charAt(i) == ',')) i++;
-            int tokStart = i;
-            while (i < len && ae.charAt(i) != ',' && ae.charAt(i) != ';'
-                    && ae.charAt(i) != ' ' && ae.charAt(i) != '\t') i++;
-            int tokEnd = i;
-            boolean zero = false;
-            // parameters up to the next ',': only q matters
-            while (i < len && ae.charAt(i) != ',') {
-                char c = ae.charAt(i);
-                if ((c == 'q' || c == 'Q') && i > 0 && (ae.charAt(i - 1) == ';' || ae.charAt(i - 1) == ' ')) {
-                    int j = i + 1;
-                    while (j < len && ae.charAt(j) == ' ') j++;
-                    if (j < len && ae.charAt(j) == '=') {
-                        j++;
-                        while (j < len && ae.charAt(j) == ' ') j++;
-                        zero = isZeroQ(ae, j, len);
-                    }
-                }
-                i++;
-            }
-            int tlen = tokEnd - tokStart;
-            if (tlen == clen && ae.regionMatches(true, tokStart, coding, 0, clen)) {
-                return !zero;
-            }
-            if (tlen == 1 && ae.charAt(tokStart) == '*') {
-                wildcard = !zero;
-            }
-        }
-        return wildcard;
-    }
-
-    /** Whether the q-value starting at {@code j} is 0 ({@code 0}, {@code 0.}, {@code 0.000}). */
-    private static boolean isZeroQ(String s, int j, int len) {
-        if (j >= len || s.charAt(j) != '0') {
-            return false;
-        }
-        j++;
-        if (j < len && s.charAt(j) == '.') {
-            j++;
-            while (j < len && s.charAt(j) == '0') j++;
-        }
-        return j >= len || s.charAt(j) == ',' || s.charAt(j) == ';' || s.charAt(j) == ' ' || s.charAt(j) == '\t';
-    }
-
-    private static Path resolveStaticDir() {
-        String configured = System.getProperty("static.dir");
-        if (configured == null || configured.isEmpty()) {
-            configured = System.getenv("STATIC_DIR");
-        }
-        return Path.of((configured != null && !configured.isEmpty()) ? configured : DEFAULT_STATIC_DIR)
-                .toAbsolutePath()
-                .normalize();
-    }
-
-    private static String contentTypeFor(String name) {
-        int dot = name.lastIndexOf('.');
-        if (dot < 0) {
-            return APPLICATION_OCTET_STREAM;
-        }
-        return switch (name.substring(dot + 1).toLowerCase()) {
-            case "css" -> "text/css";
-            case "js" -> "application/javascript";
-            case "html", "htm" -> TEXT_HTML;
-            case "json" -> "application/json";
-            case "svg" -> "image/svg+xml";
-            case "webp" -> "image/webp";
-            case "woff2" -> "font/woff2";
-            case "txt" -> TEXT_PLAIN;
-            default -> APPLICATION_OCTET_STREAM;
-        };
     }
 
     private static List<Item> loadDataset() {
