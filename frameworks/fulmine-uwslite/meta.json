@@ -19,6 +19,7 @@
   "tests": [
     "baseline",
     "limited-conn",
+    "uneven-con",
     "async",
     "latency-10k",
     "latency-1m",
