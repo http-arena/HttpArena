@@ -16,7 +16,7 @@ require __DIR__ . '/vendor/autoload.php';
 $workers = (int) $argv[1];
 $cpus = pcntl_getcpuaffinity();
 if (isset($argv[2])) {
-    // Interleave CPU IDs so the supervisors get the last two logical CPUs.
+    // Each supervisor shares its CPU set with its pinned workers.
     $cpus = array_column(array_chunk($cpus, 2), (int) $argv[2]);
     if (!pcntl_setcpuaffinity(getmypid(), $cpus)) {
         throw new RuntimeException('Cannot set the cluster CPU mask.');
@@ -25,7 +25,7 @@ if (isset($argv[2])) {
 }
 $pinWorkers = $workers === count($cpus);
 $parentCpu = null;
-if ($pinWorkers && $workers > 1 && (getenv('THESIS_WORKERS') ?: '') === '') {
+if (!isset($argv[2]) && $pinWorkers && $workers > 1 && (getenv('THESIS_WORKERS') ?: '') === '') {
     $parentCpu = $cpus[--$workers];
 }
 $tlsDirectories = [8081 => '/certs'];
