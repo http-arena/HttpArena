@@ -29,6 +29,40 @@ use const Thesis\Http\Server\Router\ROUTE_MATCH;
 
 require __DIR__ . '/vendor/autoload.php';
 
+function reorderArrays(array|stdClass $value, int $k): array|stdClass
+{
+    if ($value instanceof stdClass) {
+        foreach ($value as $key => $child) {
+            if (is_array($child) || $child instanceof stdClass) {
+                $value->{$key} = reorderArrays($child, $k);
+            }
+        }
+
+        return $value;
+    }
+
+    $length = count($value);
+
+    if ($length === 0) {
+        return [];
+    }
+
+    // Read backwards from the end of the rotated prefix, wrapping at index zero.
+    $index = $k % $length;
+    $result = [];
+
+    for ($i = 0; $i < $length; ++$i) {
+        if ($index === 0) {
+            $index = $length;
+        }
+
+        $child = $value[--$index];
+        $result[] = is_array($child) || $child instanceof stdClass ? reorderArrays($child, $k) : $child;
+    }
+
+    return $result;
+}
+
 /** @var list<array{price: int, quantity: int, ...}> */
 $dataset = json_decode(
     json: exceptionally(static fn() => file_get_contents('/data/dataset.json')),
@@ -72,6 +106,25 @@ $router = new Router([
         return Response::text((string) $ms);
     }),
     Route::get('/pipeline', static fn() => Response::text('ok')),
+    Route::post('/json', static function (Request $request) {
+        $k = filter_var($request->query['k'] ?? null, FILTER_VALIDATE_INT);
+
+        if ($k === false || $k < 0 || $k > 999_999_999) {
+            return new Response(status: Status::BAD_REQUEST);
+        }
+
+        try {
+            $document = $request->body->readJson(associative: false);
+
+            if (!is_array($document) && !$document instanceof stdClass) {
+                return new Response(status: Status::BAD_REQUEST);
+            }
+
+            return Response::json(reorderArrays($document, $k));
+        } catch (JsonException | OverflowException) {
+            return new Response(status: Status::BAD_REQUEST);
+        }
+    }),
     Route::get('/json/{count}', Pipeline::wrap(
         handler: static function (Request $request, Context $context) use ($dataset) {
             $count = filter_var($context->get(ROUTE_MATCH)?->param('count'), FILTER_VALIDATE_INT);
