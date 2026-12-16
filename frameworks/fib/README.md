@@ -9,7 +9,7 @@ binding.
 ## Stack
 
 - **Language:** Go 1.27.3 (fib's own `go.mod` requires it)
-- **Framework:** fib v1.13.0: `http` (with its `Router`), `http3`, `grpc`, `tls` and `middleware/compress`
+- **Framework:** fib v1.13.1-0.20261216124634-33274446d9d4 (main): `http` (with its `Router`), `http3`, `grpc`, `tls` and `middleware/compress`
   packages, no dependencies beyond the standard library. `pgx` for `/async-db`, and
   `google.golang.org/protobuf` for the gRPC messages
 - **Build:** `golang:1.27.3-alpine`, static binary on `scratch`
@@ -57,9 +57,13 @@ respond through, whatever the protocol.
   decompresses a gzip or deflate `Content-Encoding` body, and answers 200. The buffered body
   and the decoded body are each capped at 4 MiB; a larger one answers 413. At most 32 `/parse`
   requests parse at once; more answer 503. For the suite's 4 GiB box the entry also caps request
-  headers at 1 KiB, streams a body past 8 KiB, times a response out at 2 s, keeps HTTP/2's
+  headers at 1 KiB, streams a body past 8 KiB, times an HTTP/1.1-only listener's response out
+  at 2 s (8081, 9000; the h2-capable configs have no WriteTimeout, because fib's h2 server
+  arms a per-stream timer for it), keeps HTTP/2's
   reset and control-frame budgets at 8/8 and 16/16 and its continuation frames at 8, and bounds
-  the server's pending and per-connection send queues at 256 MiB and 1 MiB. The engine reads
+  the server's pending and per-connection send queues at 256 MiB and 1 MiB (1 MiB on the
+  h2c engine too: an h2 round corks its responses before the flusher writes them, and a
+  64 KiB cap closed healthy 32-stream JSON bursts with ErrSendQueueFull). The engine reads
   with 4 KiB buffers (2 KiB starts), a quarter of fib's default per-connection floor, and a
   plaintext 8080 sockets get an 8 KiB kernel receive buffer, and a plaintext HTTP/1 `/echo`
   connection carries an 8 KiB send-queue cap and a 4 KiB socket send

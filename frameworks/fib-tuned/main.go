@@ -755,7 +755,13 @@ func httpConfig(h1Only bool) fibhttp.Config {
 	c.MaxContinuationFrames = 8
 	c.StreamResetBurst, c.StreamResetRate = 8, 8
 	c.ControlFrameBurst, c.ControlFrameRate = 16, 16
-	c.WriteTimeout = 2 * time.Second
+	// fib's h2 server arms a per-stream timer while WriteTimeout is set; on
+	// gpu51 that cost baseline-h2 about 19% and grpc about 8%. Keep the write
+	// timeout on the HTTP/1.1-only listener configs (8081, 9000) and leave the
+	// h2-capable configs (8080, 8443, 8082) without it.
+	if h1Only {
+		c.WriteTimeout = 2 * time.Second
+	}
 	c.SetStreamRequestBodyAtHeader(streamAtHeader)
 	return c
 }
@@ -767,7 +773,6 @@ func http3Config(tlsConfig *tls.Config) http3.Config {
 	c.StreamRequestBody = true
 	c.StreamRequestBodyThreshold = streamThreshold
 	c.MaxStreamedBodyBytes = c.MaxBodyBytes
-	c.WriteTimeout = 5 * time.Second
 	c.SetStreamRequestBodyAtHeader(streamAtHeader)
 	return c
 }
@@ -804,7 +809,10 @@ func run(ctx context.Context) error {
 	bindings := []fib.Binding{{Addr: ":8080", Handler: plaintextReceiver{plain}}}
 	h2cConfig := fib.DefaultConfig()
 	h2cConfig.MaxPendingBytes = 64 << 20
-	h2cConfig.MaxWriteQueueBytes = 64 << 10
+	// 1 MiB like the main engines: fib corks an h2 rounds responses before
+	// the flusher writes them, so a 32-stream JSON burst can hold ~300 KiB, and a
+	// 64 KiB cap closed those healthy connections with ErrSendQueueFull.
+	h2cConfig.MaxWriteQueueBytes = 1 << 20
 	h2cConfig.MaxConns = 2048
 	h2cEngine, err := fib.New(h2cConfig, fib.Binding{Addr: ":8082", Handler: fibhttp.NewHandlerWithConfig(httpConfig(false), handler)})
 	if err != nil {
