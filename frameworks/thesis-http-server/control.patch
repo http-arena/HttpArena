@@ -55,3 +55,9 @@ index 6e9fe7a4..1da3bf7e 100644
          $this->pacer = new Pacer(perTick: 16);
      }
  
+diff --git a/vendor/thesis/cluster/src/Cluster.php b/vendor/thesis/cluster/src/Cluster.php
+--- a/vendor/thesis/cluster/src/Cluster.php
++++ b/vendor/thesis/cluster/src/Cluster.php
+@@ -186 +186 @@
+-                    $server = listen($bind->ip, $bind->port, $this->backlog, noDelay: $this->noDelay);
++                    $server = listen($bind->ip, $bind->port, $this->backlog, reusePort: true, noDelay: $this->noDelay);

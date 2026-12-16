@@ -15,6 +15,14 @@ require __DIR__ . '/vendor/autoload.php';
 
 $workers = (int) $argv[1];
 $cpus = pcntl_getcpuaffinity();
+if (isset($argv[2])) {
+    // Interleave CPU IDs so the supervisors get the last two logical CPUs.
+    $cpus = array_column(array_chunk($cpus, 2), (int) $argv[2]);
+    if (!pcntl_setcpuaffinity(getmypid(), $cpus)) {
+        throw new RuntimeException('Cannot set the cluster CPU mask.');
+    }
+    $workers = count($cpus);
+}
 $pinWorkers = $workers === count($cpus);
 $parentCpu = null;
 if ($pinWorkers && $workers > 1 && (getenv('THESIS_WORKERS') ?: '') === '') {
