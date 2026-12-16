@@ -29,6 +29,9 @@ import io.github.wycst.wastnet.socket.tcp.NioConfig;
  * others'. Only one port carries load at a time, so each one keeps a full worker pool.
  */
 public final class Main {
+ 
+    // Just triggering Docker rebuild for each modification (pulling remote snapshots in real-time)
+    static final String version = "2";	
 
     // Just triggering Docker rebuild for each modification (pulling remote snapshots in real-time)
     static final String version = "0";
