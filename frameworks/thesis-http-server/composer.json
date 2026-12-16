@@ -11,5 +11,10 @@
     "thesis/io": "^0.1@dev",
     "thesis/net": "^0.1@dev",
     "thesis/time": "^0.4.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "HttpArena\\": "src/"
+    }
   }
 }
