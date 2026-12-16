@@ -28,11 +28,6 @@ use const Thesis\Http\Server\Router\ROUTE_MATCH;
 
 require __DIR__ . '/vendor/autoload.php';
 
-// Let the supervisors accept connections promptly when workers saturate their CPUs.
-if (!proc_nice(5)) {
-    throw new RuntimeException('Cannot lower the worker scheduling priority.');
-}
-
 $worker = Worker::connect();
 
 /** @var list<array{price: int, quantity: int, ...}> */

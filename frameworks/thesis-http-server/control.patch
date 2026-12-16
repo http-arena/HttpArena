@@ -61,3 +61,46 @@ diff --git a/vendor/thesis/cluster/src/Cluster.php b/vendor/thesis/cluster/src/C
 @@ -186 +186 @@
 -                    $server = listen($bind->ip, $bind->port, $this->backlog, noDelay: $this->noDelay);
 +                    $server = listen($bind->ip, $bind->port, $this->backlog, reusePort: true, noDelay: $this->noDelay);
+--- a/vendor/thesis/net/src/Server.php
++++ b/vendor/thesis/net/src/Server.php
+@@ -86,0 +87,11 @@
++        $client = $this->acceptStream();
++
++        return $client === null ? null : Socket::create($client, unix: $this->address instanceof UnixAddress);
++    }
++
++    /**
++     * @internal
++     * @return resource|null The caller owns the accepted stream.
++     */
++    public function acceptStream(): mixed
++    {
+@@ -95 +106 @@
+-                return Socket::create($client, unix: $this->address instanceof UnixAddress);
++                return $client;
+--- a/vendor/thesis/net/src/SocketChannel.php
++++ b/vendor/thesis/net/src/SocketChannel.php
+@@ -63,0 +64,9 @@
++        $this->sendStream($socket);
++    }
++
++    /**
++     * @internal
++     * @param resource|Socket $socket An untouched TCP stream or socket.
++     */
++    public function sendStream(mixed $socket): void
++    {
+@@ -68 +77 @@
+-            $client = $socket->streamForTransfer();
++            $client = $socket instanceof Socket ? $socket->streamForTransfer() : $socket;
+--- a/vendor/thesis/cluster/src/Cluster.php
++++ b/vendor/thesis/cluster/src/Cluster.php
+@@ -308 +308 @@
+-                $client = $server->accept();
++                $client = $server->acceptStream();
+@@ -321 +321 @@
+-                    $channel->send($client);
++                    $channel->sendStream($client);
+@@ -323 +323 @@
+-                    $client->close();
++                    @fclose($client);
