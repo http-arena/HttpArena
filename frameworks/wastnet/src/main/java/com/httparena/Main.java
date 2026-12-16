@@ -31,7 +31,7 @@ import io.github.wycst.wastnet.socket.tcp.NioConfig;
 public final class Main {
  
     // Just triggering Docker rebuild for each modification (pulling remote snapshots in real-time)
-    static final String version = "2";	
+    static final String version = "3";
 
     // Just triggering Docker rebuild for each modification (pulling remote snapshots in real-time)
     static final String version = "0";
