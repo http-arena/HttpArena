@@ -1,0 +1,26 @@
+{
+  "display_name": "rapis",
+  "language": "Python",
+  "type": "emerging",
+  "mode": "standard",
+  "completeness": {
+    "routing": true,
+    "middleware": true,
+    "request": true,
+    "response": false
+  },
+  "engine": "Granian",
+  "description": "Rapis is an async Python framework on Granian's RSGI interface. It binds typed handler parameters and serializes JSON with msgspec.",
+  "repo": "https://github.com/sheptalo/rapis",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "uneven-con",
+    "async",
+    "latency-10k",
+    "latency-1m",
+    "json"
+  ],
+  "maintainers": ["sheptalo"]
+}
