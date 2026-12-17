@@ -33,7 +33,7 @@ end
 
 ## Latency
 
-wrk prints average and maximum latency but no percentiles unless run with `--latency`. The harness records wrk's **maximum** latency in the p99 column for these two profiles, so read it as a worst case rather than a percentile.
+The harness runs wrk with `--latency`, which prints the latency distribution wrk records for every request, and takes the p99 column from its 99% line. The flag adds no work to the run: wrk keeps the histogram either way, and only prints it with the flag.
 
 ## Parameters
 
