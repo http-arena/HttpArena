@@ -33,9 +33,6 @@ public final class Main {
     // Just triggering Docker rebuild for each modification (pulling remote snapshots in real-time)
     static final String version = "3";
 
-    // Just triggering Docker rebuild for each modification (pulling remote snapshots in real-time)
-    static final String version = "0";
-
     private static final String CERT_FILE = "/certs/server.crt";
     private static final String KEY_FILE = "/certs/server.key";
     private static final String STATIC_DIR = "/data/static";
