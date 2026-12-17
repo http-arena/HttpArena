@@ -1312,7 +1312,7 @@
     "dir": "honig",
     "description": "A Honig server generated from an OpenAPI description, served by hyper (HTTP/1.1 and HTTP/2) with one tokio runtime and one set of listeners per core. async-db and fortunes run SQL that cornucopia generates into typed Rust, through a deadpool-postgres pool per core; fortunes renders an Askama template.",
     "repo": "https://github.com/AlphaJack/honig",
-    "type": "emerging",
+    "type": "experimental",
     "engine": "hyper",
     "mode": "standard",
     "completeness": {
@@ -1326,7 +1326,7 @@
         "dir": "honig-gateway",
         "description": "The Honig server from frameworks/honig behind stock nginx. Gateway: nginx terminates TLS with h2 (and h3 for gateway-h3) on :8443, serves /static/* from disk with the precompressed .gz sidecars, and proxies the rest to Honig on :8080 over pooled HTTP/1.1 keepalive. Production stack: nginx auth_request against the shared authsvc on every /api/* call; the server answers the API that openapi-gateway.json describes, with cache-aside in process (moka, 1 s item TTL, 30 s user TTL) over deadpool-postgres, and invalidates on writes.",
         "repo": "https://github.com/AlphaJack/honig",
-        "type": "emerging",
+        "type": "experimental",
         "engine": "hyper",
         "mode": "standard",
         "completeness": {
@@ -2251,7 +2251,7 @@
   },
   "plod": {
     "dir": "plod",
-    "description": "Plod: a REST framework for Goose, a memory-safe systems language with no heap allocator or garbage collector, with routes, scopes, middleware, and extractors in the manner of Actix, over goose-http's io_uring loop, one worker per CPU. JSON is serialized per request with plod::format_fields, through Goose's standard json writer, and compressed through plod::compressed at default levels; static files come through plod::cached_files, from a per-worker memory cache checked against the disk, with their .br and .gz siblings; /async-db runs on goose-postgres's async pool, /fortunes renders its page through goose-template, a Handlebars engine in Goose that escapes HTML by default, and production-stack's cache-aside is in process. HTTP/3 is goose-http's own QUIC, written in Goose over goose-tls's handshake and libcrypto's packet protection, with QPACK's static table, on UDP 8443 beside h2. The gateway profiles put stock nginx in front of it, with nginx's own HTTP/3 for gateway-h3.",
+    "description": "Plod: a REST framework for Goose, a memory-safe systems language with no heap allocator or garbage collector, with routes, scopes, middleware, and extractors in the manner of Actix, over goose-http's io_uring loop, one worker per CPU. JSON is serialized per request with plod::format_fields, through Goose's standard json writer, and compressed through plod::compressed at default levels; static files come through plod::cached_files, from a memory cache the workers share, checked against the disk, with their .br and .gz siblings; /async-db runs on goose-postgres's async pool, /fortunes renders its page through goose-template, a Handlebars engine in Goose that escapes HTML by default, and production-stack's cache-aside is in process. HTTP/3 is goose-http's own QUIC, written in Goose over goose-tls's handshake and libcrypto's packet protection, with QPACK's static table, on UDP 8443 beside h2. The gateway profiles put stock nginx in front of it, with nginx's own HTTP/3 for gateway-h3.",
     "repo": "https://github.com/kaitk/plod",
     "type": "experimental",
     "engine": "goose-http",
