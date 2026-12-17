@@ -3285,6 +3285,14 @@
       "response": true
     }
   },
+  "velvet": {
+    "dir": "velvet",
+    "description": "Bare-metal formally proved Velvet (.vlv) HTTP/1.1 engine on Linux io_uring (COOP_TASKRUN|SINGLE_ISSUER|DEFER_TASKRUN, sparse direct fixed files, registered ring fd, IOU_PBUF_RING_MMAP multishot RECV, IOSQE_CQE_SKIP_SUCCESS, L2-resident 128 B TX slabs). One shared-nothing SO_REUSEPORT worker pinned 1:1 to each allowed CPU from sched_getaffinity. Compiles to a ~26 KB static zero-libc x86_64 ELF64 binary on scratch.",
+    "repo": "https://github.com/velvet-lang/velvet-releases",
+    "type": "engine",
+    "engine": "io_uring",
+    "website": "https://velvetcuriosity.com"
+  },
   "vertx-graalvm": {
     "dir": "vertx-graalvm",
     "description": "The vertx entry on Oracle GraalVM 25 in JIT mode: the same code and JVM flags, run on HotSpot with the Graal compiler (libgraal, the distribution default) in place of C2. Eclipse Vert.x 5 with vertx-web on Netty's epoll transport, one Vert.x instance with its own SO_REUSEPORT listener per core. Routing and query/path params through the Router API, JsonObject serialization, gzip through the server compression option, TLS through BoringSSL (netty-tcnative).",
