@@ -5,10 +5,53 @@
     "ws": {
       "tool": "autobahn-testsuite",
       "version": "25.10.1",
-      "passed": 244,
+      "passed": 237,
       "total": 244,
       "non_strict": 4,
-      "failed": []
+      "failed": [
+        {
+          "id": "1.1.6",
+          "test": "Send text message message with payload of length 65535.",
+          "expected": "Receive echo'ed text message (with payload as sent). Clean close with normal code.",
+          "got": "Actual events differ from any expected. / close: The close code should have been 1000 or empty"
+        },
+        {
+          "id": "1.1.7",
+          "test": "Send text message message with payload of length 65536.",
+          "expected": "Receive echo'ed text message (with payload as sent). Clean close with normal code.",
+          "got": "Actual events differ from any expected. / close: The close code should have been 1000 or empty"
+        },
+        {
+          "id": "1.1.8",
+          "test": "Send text message message with payload of length 65536. Sent out data in chops of 997 octets.",
+          "expected": "Receive echo'ed text message (with payload as sent). Clean close with normal code.",
+          "got": "Actual events differ from any expected. / close: The close code should have been 1000 or empty"
+        },
+        {
+          "id": "1.2.6",
+          "test": "Send binary message message with payload of length 65535.",
+          "expected": "Receive echo'ed binary message (with payload as sent). Clean close with normal code.",
+          "got": "Actual events differ from any expected. / close: The close code should have been 1000 or empty"
+        },
+        {
+          "id": "1.2.7",
+          "test": "Send binary message message with payload of length 65536.",
+          "expected": "Receive echo'ed binary message (with payload as sent). Clean close with normal code.",
+          "got": "Actual events differ from any expected. / close: The close code should have been 1000 or empty"
+        },
+        {
+          "id": "1.2.8",
+          "test": "Send binary message message with payload of length 65536. Sent out data in chops of 997 octets.",
+          "expected": "Receive echo'ed binary message (with payload as sent). Clean close with normal code.",
+          "got": "Actual events differ from any expected. / close: The close code should have been 1000 or empty"
+        },
+        {
+          "id": "10.1.1",
+          "test": "Send text message with payload of length 65536 auto-fragmented with <b>autoFragmentSize = 1300</b>.",
+          "expected": "Receive echo'ed text message (with payload as sent and transmitted frame counts as expected). Clean close with normal code.",
+          "got": "Actual events differ from any expected. / close: The close code should have been 1000 or empty"
+        }
+      ]
     }
   }
 }
