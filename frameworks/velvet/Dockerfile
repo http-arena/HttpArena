@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1.7
 #
 # velvet — Bare-metal formally proved Velvet (.vlv) Linux io_uring HTTP/1.1 engine.
-# Multishot RECV + IOU_PBUF_RING_MMAP + direct fixed files + L2-resident 128 B TX.
-# Compiled directly to a ~26 KB static zero-libc x86_64 ELF64 binary on `scratch`.
+# Multishot RECV + IOU_PBUF_RING_MMAP + direct fixed files + ring-native IORING_OP_TIMEOUT + L2 128 B TX.
+# Compiled directly to a ~29 KB static zero-libc x86_64 ELF64 binary on `scratch`.
 
 FROM debian:12-slim AS build
-ARG VELVET_VERSION=0.2.0
-ARG VELVET_SHA256=8bc2de486c4f7e07600f57ecc23d45312d5293a2aedd21c2316a387d7f84ef3f
+ARG VELVET_VERSION=0.3.0
+ARG VELVET_SHA256=36720305a81654031b4a7886f366d4456dd6aabddb277f59c2607e49fc36e467
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl \
