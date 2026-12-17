@@ -192,6 +192,47 @@ async fn ws_echo(ws: WebSocketUpgrade) -> Result<Response> {
     }))
 }
 
+/// `/static/*`: the files the harness mounts at /data/static.
+///
+/// Read per request on purpose. The profile rewrites a file partway through
+/// and checks the next response carries the new bytes, so a copy taken at
+/// startup fails it.
+async fn static_file(req: Request) -> Result<Response> {
+    let path = req.uri().path();
+    let name = path.strip_prefix("/static/").unwrap_or("");
+
+    // One flat directory. Anything with a separator or a dot-dot in it is not
+    // a file we serve, and refusing here keeps the join below honest.
+    if name.is_empty() || name.contains('/') || name.contains('\\') || name.contains("..") {
+        return Err(toxi_core::Error::NotFound("no such file".into()));
+    }
+
+    let root = std::env::var("STATIC_DIR").unwrap_or_else(|_| "/data/static".to_string());
+    let bytes = match tokio::fs::read(std::path::Path::new(&root).join(name)).await {
+        Ok(bytes) => bytes,
+        Err(_) => return Err(toxi_core::Error::NotFound("no such file".into())),
+    };
+
+    let content_type = match name.rsplit('.').next().unwrap_or("") {
+        "css" => "text/css",
+        "js" => "application/javascript",
+        "json" => "application/json",
+        "html" => "text/html",
+        "svg" => "image/svg+xml",
+        "webp" => "image/webp",
+        "woff2" => "font/woff2",
+        "txt" => "text/plain",
+        _ => "application/octet-stream",
+    };
+
+    let res = http::Response::builder()
+        .status(200)
+        .header(http::header::CONTENT_TYPE, content_type)
+        .body(toxi::types::Body::from(bytes::Bytes::from(bytes)))
+        .unwrap();
+    Ok(Response::new(res))
+}
+
 fn load_dataset() -> Vec<Item> {
     let path = std::env::var("DATASET_PATH").unwrap_or_else(|_| "/data/dataset.json".to_string());
     let data = std::fs::read_to_string(&path).expect("dataset readable");
@@ -212,6 +253,7 @@ async fn main() -> Result<()> {
     router.get("/ws", ws_echo);
     // Same arithmetic as /baseline11; the h2 profiles ask for it by this name.
     router.get("/baseline2", baseline_get);
+    router.get("/static/*file", static_file);
 
     // TLS profiles (json-tls, 8gbit) serve the same router on 8081 with
     // HTTP/1.1 only. Paths default to the harness mounts and accept
@@ -252,6 +294,16 @@ async fn main() -> Result<()> {
                 .await
         });
     }
+
+    let h2c_router = router.clone();
+    tokio::spawn(async move {
+        let addr: std::net::SocketAddr = "0.0.0.0:8082".parse().unwrap();
+        println!("toxi-arena h2c listening on {addr}");
+        Server::new(h2c_router)
+            .with_http_version(toxi::HttpVersion::Auto)
+            .listen(addr)
+            .await
+    });
 
     let addr: std::net::SocketAddr = "0.0.0.0:8080".parse().unwrap();
     println!("toxi-arena listening on {addr}");
