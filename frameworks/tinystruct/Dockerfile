@@ -8,7 +8,7 @@ COPY src ./src
 # package compiles to target/classes and copies tinystruct, the Netty module and their jars into lib/
 RUN mvn -B -q package -DskipTests
 
-FROM eclipse-temurin:25-jre
+FROM eclipse-temurin:27-jre
 WORKDIR /app
 COPY --from=build /app/target/classes ./target/classes
 COPY --from=build /app/lib ./lib
