@@ -1,0 +1,19 @@
+{
+  "display_name": "velvet",
+  "language": "Velvet",
+  "type": "engine",
+  "engine": "io_uring",
+  "description": "Bare-metal formally proved Velvet (.vlv) HTTP/1.1 engine on Linux io_uring (COOP_TASKRUN|SINGLE_ISSUER|DEFER_TASKRUN, sparse direct fixed files, registered ring fd, IOU_PBUF_RING_MMAP multishot RECV, IOSQE_CQE_SKIP_SUCCESS, L2-resident 128 B TX slabs). One shared-nothing SO_REUSEPORT worker pinned 1:1 to each allowed CPU from sched_getaffinity. Compiles to a ~26 KB static zero-libc x86_64 ELF64 binary on scratch.",
+  "repo": "https://github.com/velvet-lang/velvet-releases",
+  "website": "https://velvetcuriosity.com",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "latency-1m",
+    "latency-10k"
+  ],
+  "maintainers": [
+    "noideatemporary"
+  ]
+}
