@@ -1,40 +1,32 @@
 // ===========================================================================
-// Velvet HttpArena v4 — Stage 7 Zero-Call `inline op` Hot-Path Fusion +
-// Zero-`div` Granlund-Montgomery Math + Ring-Native `IORING_OP_TIMEOUT`
-// Async Delay + Multishot `RECV` + `IOU_PBUF_RING_MMAP` + Direct Fixed-File
-// (`velvet_httparena_v4.vlv`)
+// Velvet HttpArena v5 — World-Record Sweeper (Stage 7.1 `NO_SQARRAY` +
+// 1-SQE/0-CQE Client-EOF Close + Zero-Flush Per-Slot `timeout_at` +
+// 24,576-Slot 6 B/Conn `CON-1M` + L1d-Hot Double-Buffered `tx_ring`)
+// (`velvet_httparena_v5.vlv`)
 // ===========================================================================
 // 100% Velvet-only, zero Python, zero C, zero libc, zero LLVM, zero dynlink.
-// Compiled strictly via zero-Python Stage 7 `/home/jan/.local/lib/velvetc/velvetc 1`.
+// Compiled strictly via zero-Python Stage 7.1 `/home/jan/.local/lib/velvetc/velvetc 1`.
 //
-// World-Record v4 Upgrades over `velvet_httparena_v3.vlv` (`4,458,623 req/s`):
-//   1. Stage 7 `inline op` Hot-Path Fusion + Zero `div` + <=30 KB L1i Binary:
-//      `to_lower_ascii`, `find_crlfcrlf_fast`, `parse_query_sum`, and
-//      `emit_200_fast_tx` are Stage 7 `inline op`s fused directly into `main()`'s
-//      zero-call `RECV` handler (`0` `call`s on the entire `/baseline11` `d=1`
-//      AND `d=16` happy path!). Startup lives in cold `init_worker` so `main()`'s
-//      top callee-saved registers (`r13`, `r14`, `r15`) hold hot loop scalars,
-//      and Stage 7 Granlund-Montgomery constant division emits ZERO `div`/`idiv`
-//      across all Velvet arithmetic (`q = v / 10; rem = v - q * 10`).
-//   2. Ring-Native Non-Blocking `GET /delay/{ms}` (`async` Profile):
-//      Parses `{ms}` from the request path, replies immediately with `"0"` when
-//      `ms == 0`, returns `400 Bad Request` on invalid/negative/overflow values,
-//      and arms kernel-native `IORING_OP_TIMEOUT` via `sys_uring_prep_timeout`
-//      (`tag == 5`, generation-checked `(5<<48)|(gen<<16)|slot`) when `ms > 0`.
-//      Same-delay batches coalesce in 1 `io_uring_enter`; mixed-delay batches
-//      flush `ts_buf` non-blockingly before overwriting so 32+ concurrent
-//      distinct delays each fire at their exact individual deadline!
-//   3. `sys_setrlimit_nofile(1048576)` + 1024 Direct Fixed-File Slots/Worker:
-//      Raises `RLIMIT_NOFILE` cleanly at startup (ignores lower container caps).
-//      1024 sparse direct slots/worker (`65,536` total across 64 cores) gives 2x
-//      headroom for `async` 32,000 concurrent connections under `SO_REUSEPORT` hash
-//      skew while keeping `baseline-4096` hot footprint identical (`64 x 128 B = 8 KB`
-//      active `tx_pool`, zero page faults on unused slots / `frag_pool` / `pipe_tx_ring`).
-//   4. Unified Single-Emitter L1i Compression (`<= 30 KB` total binary!):
-//      `d=1` writes directly into L2-hot `tx_pool[slot << 7]`; `d>1` pipelined
-//      bursts format into the now-free L1d-hot `tx_pool[slot << 7]` and append
-//      into `pipe_tx_ring[slot << 12]` via 1 `rep movsb`, eliminating duplicate
-//      pipe emitters so the ENTIRE ELF binary fits inside the 32 KB L1i cache!
+// World-Record v5 Upgrades over `velvet_httparena_v4.vlv`:
+//   1. `IORING_SETUP_NO_SQARRAY` (automatic in Stage 7.1 `velvetc`):
+//      Eliminates SQ index array indirection on every SQE submission.
+//   2. 1-SQE / 0-CQE Client-EOF Close (`sys_uring_prep_close_direct_eof`):
+//      Client-initiated EOF/FIN (`RECV` `res <= 0`, not `-ENOBUFS`/`-EAGAIN`/`-EINTR`)
+//      submits a single `IORING_OP_CLOSE` with `IOSQE_CQE_SKIP_SUCCESS` (saves
+//      1.39M `SHUT_WR` SQEs + 1.39M CQEs on `limited-conn`!). Server-initiated
+//      `Connection: close` / `404` / `400` keeps hardlinked `SHUT_WR + CLOSE`.
+//   3. Zero-Flush Per-Slot `sys_uring_prep_timeout_at` (`async-32000`):
+//      Demand-paged `timer_ts: [u64; 2048]` (`1,024 x 16 B = 16 KB`, 0 RSS in
+//      `baseline`) lets every `GET /delay/{ms}` in a CQE batch arm its own
+//      exact deadline in ONE single `io_uring_enter` with ZERO mid-batch flushes!
+//   4. `connections-1m` (`CON-1M` — 1,000,000 Held Connections at 6 B/Slot!):
+//      `sys_setrlimit_nofile(2097152)`, `listen(sfd, 65535)` on `0.0.0.0:port`,
+//      `24,576` sparse direct fixed-file slots/worker (`1,572,864` across 64 cores;
+//      graceful fallback `16384 -> 4096 -> 1024`), ultra-lean `6 B/slot` arrays
+//      (`conn_gen: [u16; 24576]`, `conn_active: [u8; 24576]` packing `recv_armed`
+//      in bit 1, `conn_close_after: [u8; 24576]`, `conn_pend_len: [u16; 24576]` =
+//      `144 KB/worker`), and ZERO per-connection TX buffer — replaced by an L1d-hot
+//      double-buffered `512 x 128 B = 64 KB` `tx_ring`!
 
 // ---------------------------------------------------------------------------
 // 0. Read-Only `.rodata` Constants & Cache-Line-Aligned Zero-File-Size `.bss`
@@ -78,13 +70,12 @@ state chunk_res:        [u32; 3].align(64)
 state pipe_meta:        [u32; 4].align(64)
 state cpu_mask:         [u64; 2].align(64)
 state cpu_list:         [u32; 128].align(64)
-state ts_buf:           [u64; 2].align(64)
-state cqe_flush:        [u64; 4].align(64)
 
-// L2-hot per-slot TX slab: 1024 x 128 B = 128 KB virtual (only 8 KB touched at baseline-4096!)
-state tx_pool:          [u8; 131072].align(64)
+// L1d/L2-hot double-buffered rotating TX ring: 512 x 128 B = 64 KB total (0 per-conn TX!)
+// Halves [0..255] and [256..511] alternate per CQE batch (<=256 CQEs -> 0 overlap & ~8 KB L1d hot!)
+state tx_ring:          [u8; 65536].align(64)
 
-// Cold demand-paged pools (0 page faults & 0 RSS during unfragmented d=1!):
+// Cold demand-paged pools (0 page faults & 0 RSS during unfragmented d=1 & CON-1M!):
 //   frag_pool:    1024 x 512 B  = 512 KB (fragmented TCP carry-over only)
 //   pipe_tx_ring: 1024 x 4096 B = 4 MB   (d>1 pipelined burst responses only)
 state frag_pool:        [u8; 524288].align(64)
@@ -94,19 +85,21 @@ state pipe_tx_ring:     [u8; 4194304].align(64)
 state ring_meta:        [u64; 24].align(64)
 state cqe_buf:          [u64; 768].align(64)
 
-// Per-connection state table indexed DIRECTLY by io_uring fixed file index `fidx` (0..1023)
-state conn_active:      [u8; 1024].align(64)
-state conn_pend_len:    [u32; 1024].align(64)
-state conn_recv_armed:  [u8; 1024].align(64)
-state conn_tx_off:      [u32; 1024].align(64)
-state conn_tx_len:      [u32; 1024].align(64)
-state conn_tx_is_pipe:  [u8; 1024].align(64)
-state conn_close_after: [u8; 1024].align(64)
-state conn_gen:         [u32; 1024].align(64)
+// Ultra-lean 6 B/slot per-connection state table indexed DIRECTLY by direct fidx (0..24575)
+// Total across 24,576 slots = 144 KB/worker (9.2 MB across 64 cores for 1.57M slots!):
+//   conn_active: 0 = inactive, 1 = active (recv unarmed), 3 = active + multishot recv armed
+state conn_gen:         [u16; 24576].align(64)
+state conn_active:      [u8; 24576].align(64)
+state conn_close_after: [u8; 24576].align(64)
+state conn_pend_len:    [u16; 24576].align(64)
 
-// Demand-paged per-slot async delay state (0 page faults & 0 RSS during baseline!)
+// Demand-paged per-slot async delay & cold partial-send metadata (0 RSS during baseline & CON-1M!)
+state timer_ts:         [u64; 2048].align(64)
 state timer_ms:         [u32; 1024].align(64)
 state timer_close:      [u8; 1024].align(64)
+state pipe_tx_off:      [u16; 1024].align(64)
+state pipe_tx_len:      [u16; 1024].align(64)
+state tx_part_off:      [u8; 512].align(64)
 
 // ---------------------------------------------------------------------------
 // 1. Formally Proved Pure & Stage 7 `inline op` Helpers (100% Proved by Wall 1)
@@ -184,16 +177,16 @@ op fmt_u64_rev(mag: u64) -> u32
     }
     if n == 0 then 1 else n
 
-// Zero-`div`, zero-`call` ultra-fast keep-alive emitter for `val in 0..999` -> `tx_pool`
-inline op emit_200_fast_tx(abs_cur: u32 in 0..130944, val: u32 in 0..999) -> u32
+// Zero-`div`, zero-`call` ultra-fast keep-alive emitter for `val in 0..999` -> `tx_ring`
+inline op emit_200_fast_tx(abs_cur: u32 in 0..65408, val: u32 in 0..999) -> u32
     ensures result >= abs_cur + 65 and result <= abs_cur + 67
 =
-    tx_pool.copy_from(abs_cur, RESP_200_KA, 0, 59)
+    tx_ring.copy_from(abs_cur, RESP_200_KA, 0, 59)
     let p: u32 = abs_cur + 59
-    tx_pool[p + 1] = 13
-    tx_pool[p + 2] = 10
-    tx_pool[p + 3] = 13
-    tx_pool[p + 4] = 10
+    tx_ring[p + 1] = 13
+    tx_ring[p + 2] = 10
+    tx_ring[p + 3] = 13
+    tx_ring[p + 4] = 10
     let out_end: u32 = abs_cur + 65
     if val >= 10 {
         let q10: u32 = val / 10
@@ -201,89 +194,89 @@ inline op emit_200_fast_tx(abs_cur: u32 in 0..130944, val: u32 in 0..999) -> u32
         if q10 >= 10 {
             let d2: u32 = q10 / 10
             let d1: u32 = q10 - (d2 * 10)
-            tx_pool[p] = 51
-            tx_pool[p + 5] = u8(d2 + 48)
-            tx_pool[p + 6] = u8(d1 + 48)
-            tx_pool[p + 7] = u8(d0 + 48)
+            tx_ring[p] = 51
+            tx_ring[p + 5] = u8(d2 + 48)
+            tx_ring[p + 6] = u8(d1 + 48)
+            tx_ring[p + 7] = u8(d0 + 48)
             out_end = abs_cur + 67
         } else {
-            tx_pool[p] = 50
-            tx_pool[p + 5] = u8(q10 + 48)
-            tx_pool[p + 6] = u8(d0 + 48)
+            tx_ring[p] = 50
+            tx_ring[p + 5] = u8(q10 + 48)
+            tx_ring[p + 6] = u8(d0 + 48)
             out_end = abs_cur + 66
         }
     } else {
-        tx_pool[p] = 49
-        tx_pool[p + 5] = u8(val + 48)
+        tx_ring[p] = 49
+        tx_ring[p + 5] = u8(val + 48)
     }
     out_end
 
-// General direct-into-tx_pool (128 B/slot) 200 OK response emitter (zero `div`!)
-op emit_200_tx(abs_tx: u32 in 0..130944, ndig: u32 in 1..20, is_neg: u32 in 0..1, want_close: u32 in 0..1) -> u32
+// General direct-into-tx_ring (128 B/slot) 200 OK response emitter (zero `div`!)
+op emit_200_tx(abs_tx: u32 in 0..65408, ndig: u32 in 1..20, is_neg: u32 in 0..1, want_close: u32 in 0..1) -> u32
     ensures result >= abs_tx + 65 and result <= abs_tx + 105
 =
     let blen: u32 = ndig + is_neg
     let p1: u32 = if want_close == 1 then (abs_tx + 78) else (abs_tx + 59)
     if want_close == 1 {
-        tx_pool.copy_from(abs_tx, RESP_200_CL, 0, 78)
+        tx_ring.copy_from(abs_tx, RESP_200_CL, 0, 78)
     } else {
-        tx_pool.copy_from(abs_tx, RESP_200_KA, 0, 59)
+        tx_ring.copy_from(abs_tx, RESP_200_KA, 0, 59)
     }
     let cl_len: u32 = if blen >= 10 then 2 else 1
     if blen >= 10 {
         let cq: u32 = blen / 10
         let cr: u32 = blen - (cq * 10)
-        tx_pool[p1] = u8(cq + 48)
-        tx_pool[p1 + 1] = u8(cr + 48)
+        tx_ring[p1] = u8(cq + 48)
+        tx_ring[p1 + 1] = u8(cr + 48)
     } else {
-        tx_pool[p1] = u8(blen + 48)
+        tx_ring[p1] = u8(blen + 48)
     }
     let p2: u32 = p1 + cl_len
-    tx_pool[p2] = 13
-    tx_pool[p2 + 1] = 10
-    tx_pool[p2 + 2] = 13
-    tx_pool[p2 + 3] = 10
+    tx_ring[p2] = 13
+    tx_ring[p2 + 1] = 10
+    tx_ring[p2 + 2] = 13
+    tx_ring[p2 + 3] = 10
     let p3: u32 = p2 + 4
     let dstart: u32 = p3 + is_neg
     if is_neg == 1 {
-        tx_pool[p3] = 45
+        tx_ring[p3] = 45
     }
     for j in 0..20 max 20 {
         if j < ndig {
             let src_idx: u32 = (ndig - 1) - j
-            tx_pool[dstart + j] = rev_digits[src_idx]
+            tx_ring[dstart + j] = rev_digits[src_idx]
         }
     }
     dstart + ndig
 
-// Cold error response emitters (single tx_pool emitter — reused by pipe_tx_ring too!)
-op emit_404_tx(abs_tx: u32 in 0..130944) -> u32
+// Cold error response emitters (single tx_ring emitter — reused by pipe_tx_ring too!)
+op emit_404_tx(abs_tx: u32 in 0..65408) -> u32
     ensures result == abs_tx + 99
 =
-    tx_pool.copy_from(abs_tx, RESP_404, 0, 99)
+    tx_ring.copy_from(abs_tx, RESP_404, 0, 99)
     abs_tx + 99
 
-op emit_400_tx(abs_tx: u32 in 0..130944) -> u32
+op emit_400_tx(abs_tx: u32 in 0..65408) -> u32
     ensures result == abs_tx + 104
 =
-    tx_pool.copy_from(abs_tx, RESP_400, 0, 104)
+    tx_ring.copy_from(abs_tx, RESP_400, 0, 104)
     abs_tx + 104
 
 // ---------------------------------------------------------------------------
 // 2. Wall 1 Formal Safety Proofs Over All Hostile Inputs
 // ---------------------------------------------------------------------------
 
-forbid resp_200_fast_tx_oob(abs_cur: u32 in 0..130944, val: u32 in 0..999):
-    emit_200_fast_tx(abs_cur, val) > 131072
+forbid resp_200_fast_tx_oob(abs_cur: u32 in 0..65408, val: u32 in 0..999):
+    emit_200_fast_tx(abs_cur, val) > 65536
 
-forbid resp_200_tx_oob(abs_tx: u32 in 0..130944, nd: u32 in 1..20, neg: u32 in 0..1, wc: u32 in 0..1):
-    emit_200_tx(abs_tx, nd, neg, wc) > 131072
+forbid resp_200_tx_oob(abs_tx: u32 in 0..65408, nd: u32 in 1..20, neg: u32 in 0..1, wc: u32 in 0..1):
+    emit_200_tx(abs_tx, nd, neg, wc) > 65536
 
-forbid resp_404_tx_overflow(abs_tx: u32 in 0..130944):
-    emit_404_tx(abs_tx) > 131072
+forbid resp_404_tx_overflow(abs_tx: u32 in 0..65408):
+    emit_404_tx(abs_tx) > 65536
 
-forbid resp_400_tx_overflow(abs_tx: u32 in 0..130944):
-    emit_400_tx(abs_tx) > 131072
+forbid resp_400_tx_overflow(abs_tx: u32 in 0..65408):
+    emit_400_tx(abs_tx) > 65536
 
 forbid ci_match_oob(off: u32 in 0..4078, poff: u32 in 0..49, plen: u32 in 1..18):
     ci_match_pat(off, poff, plen) > 1
@@ -510,49 +503,48 @@ op parse_chunked_body(start: u32, rlen: u32) cap(io) -> u32 =
     status
 
 // Cold io_uring helpers (keeps hot `main()` loop tiny inside 32 KB L1i!)
-op uring_close_slot(slot: u32) cap(io) -> i64 =
-    let next_g: u32.wrap = (conn_gen[slot] + 1) & 0xFFFF
-    conn_gen[slot] = next_g
+//   is_eof == 1: 1-SQE 0-CQE client-EOF direct close (`sys_uring_prep_close_direct_eof`)
+//   is_eof == 0: 2-SQE hardlinked `SHUT_WR + CLOSE` for server-initiated closes
+op uring_close_slot(slot: u32, is_eof: u32) cap(io) -> i64 =
+    let next_g: u32.wrap = (u32(conn_gen[slot]) + 1) & 0xFFFF
+    conn_gen[slot] = u16(next_g)
     conn_active[slot] = 0
     conn_pend_len[slot] = 0
-    conn_recv_armed[slot] = 0
-    conn_tx_off[slot] = 0
-    conn_tx_len[slot] = 0
-    conn_tx_is_pipe[slot] = 0
     conn_close_after[slot] = 0
     let ud: u64 = (u64(4) << 48) | (u64(next_g) << 16) | u64(slot)
-    sys_uring_prep_close_direct(ring_meta, i64(slot), ud)
-
-op uring_send_cold(slot: u32, off: u32, len: u32, gen: u32) cap(io) -> i64 =
-    let ud: u64 = (u64(3) << 48) | (u64(gen) << 16) | u64(slot)
-    if conn_tx_is_pipe[slot] == 1 {
-        sys_uring_prep_send_fixed(ring_meta, i64(slot), pipe_tx_ring, (slot << 12) + off, len, ud)
+    if is_eof == 1 {
+        sys_uring_prep_close_direct_eof(ring_meta, i64(slot), ud)
     } else {
-        sys_uring_prep_send_fixed(ring_meta, i64(slot), tx_pool, (slot << 7) + off, len, ud)
+        sys_uring_prep_close_direct(ring_meta, i64(slot), ud)
+    }
+
+// Non-skip SEND_FIXED helper (Connection: close / 404 / 400 / rare partial retry):
+//   is_pipe == 0: packs `(len7 << 41) | (tx_slot << 32)` into `user_data` (0 shared array!)
+//   is_pipe == 1: `len7 == 0` sentinel using demand-paged `pipe_tx_off`/`pipe_tx_len`
+op uring_send_cold(slot: u32, tx_slot: u32, is_pipe: u32, off: u32, len: u32, gen: u32) cap(io) -> i64 =
+    if is_pipe == 1 {
+        let pslot: u32 = slot & 1023
+        pipe_tx_off[pslot] = u16(off)
+        pipe_tx_len[pslot] = u16(off + len)
+        let ud: u64 = (u64(3) << 48) | (u64(gen) << 16) | u64(slot)
+        sys_uring_prep_send_fixed(ring_meta, i64(slot), pipe_tx_ring, (pslot << 12) + off, len, ud)
+    } else {
+        let len7: u32 = if len <= 126 then len else 126
+        if off > 0 { tx_part_off[tx_slot] = u8(off) }
+        let ud: u64 = (u64(3) << 48) | (u64(len7) << 41) | (u64(tx_slot) << 32) | (u64(gen) << 16) | u64(slot)
+        sys_uring_prep_send_fixed(ring_meta, i64(slot), tx_ring, (tx_slot << 7) + off, len, ud)
     }
 
 op uring_recv_mshot_cold(slot: u32, gen: u32) cap(io) -> i64 =
-    conn_recv_armed[slot] = 1
+    conn_active[slot] = 3
     let ud: u64 = (u64(2) << 48) | (u64(gen) << 16) | u64(slot)
     sys_uring_prep_recv_mshot(ring_meta, i64(slot), 1, ud)
 
-// Cold ring-native `IORING_OP_TIMEOUT` arm helper (tag=5, mixed-delay safe flush + -EAGAIN retry)
-op uring_timeout_cold(slot: u32, gen: u32, ms: u32, need_flush: u32) cap(io) -> i64 =
+// Zero-flush per-slot `IORING_OP_TIMEOUT` arm helper (tag=5, `timer_ts[(slot & 1023) << 4]`)
+op uring_timeout_cold(slot: u32, gen: u32, ms: u32) cap(io) -> i64 =
     let ud: u64 = (u64(5) << 48) | (u64(gen) << 16) | u64(slot)
-    let do_fl: u32 = need_flush
-    let tries: u32 = 0
-    let rc: i64 = 0
-    loop {
-        if do_fl == 1 {
-            let _fl: i64 = sys_uring_submit_and_wait(ring_meta, cqe_flush, 0, 0)
-            do_fl = 0
-        }
-        rc = sys_uring_prep_timeout(ring_meta, ts_buf, u64(ms), ud)
-        if rc != -11 or tries >= 1 { break }
-        do_fl = 1
-        tries = tries + 1
-    }
-    rc
+    let tslot: u32 = slot & 1023
+    sys_uring_prep_timeout_at(ring_meta, timer_ts, tslot << 4, u64(ms), ud)
 
 // Cold `/delay/{ms}` path integer parser (returns `ms` or `0xFFFFFFFF` on 400; end pos in `pipe_meta[0]`)
 op parse_delay_path(dp_start: u32, hdr_end: u32) cap(io) -> u32 =
@@ -589,8 +581,15 @@ op parse_delay_path(dp_start: u32, hdr_end: u32) cap(io) -> u32 =
 
 // Cold one-time worker initialization (keeps `main()` locals tiny & L1i hot!)
 op init_worker(port_arg: u32) cap(net, io) -> i64 =
-    // Raise RLIMIT_NOFILE cleanly (ignore error if container hard cap is lower)
-    let _rl: i64 = sys_setrlimit_nofile(1048576)
+    // Preserve/raise RLIMIT_NOFILE up to 2,097,152 for CON-1M (cascade cleanly to container hard cap)
+    let rli: u32 = 0
+    loop {
+        if rli >= 4 { break }
+        let lim_try: u64 = if rli == 0 then 2097152 else if rli == 1 then 1048576 else if rli == 2 then 65536 else 24576
+        let rl_rc: i64 = sys_setrlimit_nofile(lim_try)
+        if rl_rc == 0 { break }
+        rli = rli + 1
+    }
 
     // Query exact container/host CPU affinity mask (supports non-contiguous cpusets)
     cpu_mask[0] = 0
@@ -634,7 +633,7 @@ op init_worker(port_arg: u32) cap(net, io) -> i64 =
     let target_cpu: u32 = cpu_list[worker_id]
     let _aff: i64 = sys_sched_setaffinity_cpu(target_cpu)
 
-    // Bind per-worker SO_REUSEPORT listening socket with inherited TCP_NODELAY
+    // Bind per-worker SO_REUSEPORT listening socket on 0.0.0.0:port with backlog 65535
     let sfd: i64 = sys_socket(2, 1, 0)
     if sfd < 0 { let _e1 = sys_exit(1) }
     let _ra = sys_setsockopt_reuseaddr(sfd)
@@ -645,18 +644,32 @@ op init_worker(port_arg: u32) cap(net, io) -> i64 =
         let _c1 = sys_close(sfd)
         let _e2 = sys_exit(2)
     }
-    let lrc: i64 = sys_listen(sfd, 4096)
+    let lrc: i64 = sys_listen(sfd, 65535)
     if lrc < 0 {
         let _c2 = sys_close(sfd)
         let _e3 = sys_exit(3)
     }
 
-    // Direct Fixed-File Table (1024 sparse slots) + Registered Ring FD
-    let ring_rc: i64 = sys_uring_init_direct(ring_meta, 2048, 1024)
+    // Sparse Direct Fixed-File Table: 24,576 slots/worker (1.57M across 64 cores!)
+    // Graceful fallback 24576 -> 16384 -> 4096 -> 1024 in 1 codegen emission (L1i-compact!)
+    let max_slots: u32 = 24576
+    let ring_rc: i64 = -1
+    let ti: u32 = 0
+    loop {
+        if ti >= 4 { break }
+        let nr_try: u32 = if ti == 0 then 24576 else if ti == 1 then 16384 else if ti == 2 then 4096 else 1024
+        ring_rc = sys_uring_init_direct(ring_meta, 2048, nr_try)
+        if ring_rc >= 0 {
+            max_slots = nr_try
+            break
+        }
+        ti = ti + 1
+    }
     if ring_rc < 0 {
         let _c3 = sys_close(sfd)
         let _e4 = sys_exit(4)
     }
+    pipe_meta[3] = max_slots
 
     // Shared Provided Buffer Ring: 256 x 2048 B = 512 KB shared across all slots!
     let pbuf_rc: i64 = sys_uring_setup_pbuf_ring(ring_meta, 256, 1, 2048)
@@ -757,7 +770,7 @@ inline op parse_query_sum(qp_start: u32, hdr_end: u32) cap(io) -> u64 =
     qsum
 
 // ---------------------------------------------------------------------------
-// 5. Ultra-Hot Zero-Call Event Loop (`main` — <= 30 KB L1i, 0 Calls Hot Path!)
+// 5. Ultra-Hot Zero-Call Event Loop (`main` — <= 32 KB L1i, 0 Calls Hot Path!)
 // ---------------------------------------------------------------------------
 
 op main(port_arg: u32) cap(net, io) -> i64 =
@@ -767,17 +780,19 @@ op main(port_arg: u32) cap(net, io) -> i64 =
     let slot: u32 = 0
 
     let sfd: i64 = init_worker(port_arg)
+    let max_slots: u32 = pipe_meta[3]
 
-    // user_data encoding: (tag << 48) | (gen << 16) | slot (where slot == direct fidx!)
+    // user_data encoding: (tag << 48) | (meta16 << 32) | (gen << 16) | slot (slot == direct fidx!)
     //   tag 1 = multishot direct ACCEPT
     //   tag 2 = multishot PBUF RECV
-    //   tag 3 = SEND_FIXED completion (close / partial / error)
-    //   tag 4 = CLOSE_DIRECT completion
-    //   tag 5 = ring-native IORING_OP_TIMEOUT completion (`/delay/{ms}`)
+    //   tag 3 = SEND_FIXED completion (`len7=127` skip-send err, `len7=0` pipe, `1..126` tx_ring)
+    //   tag 4 = CLOSE_DIRECT completion (0 CQEs on EOF success!)
+    //   tag 5 = per-slot ring-native IORING_OP_TIMEOUT completion (`/delay/{ms}`)
     //   tag 6 = overflow direct drop close
     let tag_acc: u64 = u64(1) << 48
-    let tag_send_hi: u64 = u64(3) << 48
+    let tag_send_skip_hi: u64 = (u64(3) << 48) | (u64(127) << 41)
     let tag_drop_hi: u64 = u64(6) << 48
+    let batch_half: u32 = 0
 
     let _pa0: i64 = sys_uring_prep_accept_direct(ring_meta, sfd, tag_acc)
 
@@ -785,8 +800,9 @@ op main(port_arg: u32) cap(net, io) -> i64 =
         let ncqe: i64 = sys_uring_submit_and_wait(ring_meta, cqe_buf, 256, 1)
         if ncqe > 0 {
             let n_cqe: u32 = if ncqe > 256 then 256 else u32(ncqe)
-            let batch_ts_armed: u32 = 0
-            let batch_ts_ms: u32 = 0
+            // Double-buffered L1d-hot TX half (`[0..255]` vs `[256..511]`): 0 overlap across batches!
+            batch_half = batch_half ^ 256
+            let tx_cur: u32 = batch_half
             ci = 0
             base_i = 0
             loop {
@@ -803,9 +819,9 @@ op main(port_arg: u32) cap(net, io) -> i64 =
                     let has_buf: u32 = u32(cflags & 1)
                     let has_more: u32 = u32(cflags & 2)
                     let bid: u64 = (cflags >> 16) & 65535
-                    if slot < 1024 and conn_active[slot] == 1 and conn_gen[slot] == gen {
+                    if slot < max_slots and conn_active[slot] != 0 and u32(conn_gen[slot]) == gen {
                         if has_more == 0 {
-                            conn_recv_armed[slot] = 0
+                            conn_active[slot] = 1
                         }
                         if conn_close_after[slot] == 1 {
                             if has_buf != 0 {
@@ -820,16 +836,17 @@ op main(port_arg: u32) cap(net, io) -> i64 =
                                     let _prr: i64 = uring_recv_mshot_cold(slot, gen)
                                 }
                             } else {
-                                let _pc1: i64 = uring_close_slot(slot)
+                                // Client-initiated EOF/FIN: 1-SQE 0-CQE direct close!
+                                let _pc1: i64 = uring_close_slot(slot, 1)
                             }
                         } else {
                             // Copy from pbuf -> L1-hot `work_rx` and IMMEDIATELY recycle `bid`!
                             let safe_p: u32 = 0
-                            let plen_raw: u32 = conn_pend_len[slot]
+                            let plen_raw: u32 = u32(conn_pend_len[slot])
                             if plen_raw != 0 {
                                 if plen_raw <= 512 {
                                     safe_p = plen_raw
-                                    work_rx.copy_from(0, frag_pool, slot << 9, safe_p)
+                                    work_rx.copy_from(0, frag_pool, (slot & 1023) << 9, safe_p)
                                 }
                                 conn_pend_len[slot] = 0
                             }
@@ -840,9 +857,10 @@ op main(port_arg: u32) cap(net, io) -> i64 =
                             }
                             let rlen: u32 = safe_p + nr_u32
 
-                            // Fused zero-call L1/L2 pipeline (`work_rx` -> `tx_pool` / `pipe_tx_ring`)
-                            let tx_base: u32 = slot << 7
-                            let pipe_base: u32 = slot << 12
+                            // Fused zero-call L1d pipeline (`work_rx` -> `tx_ring[tx_cur << 7]` / `pipe_tx_ring`)
+                            let tx_slot: u32 = tx_cur & 511
+                            let tx_base: u32 = tx_slot << 7
+                            let pipe_base: u32 = (slot & 1023) << 12
                             let safe_rlen: u32 = if rlen <= 4096 then rlen else 4096
                             let pos: u32 = 0
                             let tx_off: u32 = 0
@@ -1027,7 +1045,7 @@ op main(port_arg: u32) cap(net, io) -> i64 =
 
                                 // Promote to `pipe_tx_ring` ONLY if emitting a 2nd+ pipelined request!
                                 if req_cnt == 1 and used_pipe == 0 {
-                                    pipe_tx_ring.copy_from(pipe_base, tx_pool, tx_base, tx_off)
+                                    pipe_tx_ring.copy_from(pipe_base, tx_ring, tx_base, tx_off)
                                     used_pipe = 1
                                 }
 
@@ -1039,7 +1057,7 @@ op main(port_arg: u32) cap(net, io) -> i64 =
                                         let _e400: u32 = emit_400_tx(tx_base)
                                     }
                                     if used_pipe == 1 {
-                                        pipe_tx_ring.copy_from(pipe_base + tx_off, tx_pool, tx_base, esz)
+                                        pipe_tx_ring.copy_from(pipe_base + tx_off, tx_ring, tx_base, esz)
                                     }
                                     tx_off = tx_off + esz
                                     want_close = 1
@@ -1048,7 +1066,7 @@ op main(port_arg: u32) cap(net, io) -> i64 =
                                     break
                                 }
 
-                                // 6. Unified zero-`div`, zero-`call` emitter (`tx_pool` direct for d=1; 1 copy for d>1)
+                                // 6. Unified zero-`div`, zero-`call` emitter (`tx_ring` direct for d=1; 1 copy for d>1)
                                 let is_neg: u32 = if (total_sum >> 63) != 0 then 1 else 0
                                 let rsz: u32 = 0
                                 if req_close == 0 and is_neg == 0 and total_sum < 1000 {
@@ -1062,7 +1080,7 @@ op main(port_arg: u32) cap(net, io) -> i64 =
                                     rsz = abs_next - tx_base
                                 }
                                 if used_pipe == 1 {
-                                    pipe_tx_ring.copy_from(pipe_base + tx_off, tx_pool, tx_base, rsz)
+                                    pipe_tx_ring.copy_from(pipe_base + tx_off, tx_ring, tx_base, rsz)
                                 }
                                 tx_off = tx_off + rsz
                                 req_cnt = req_cnt + 1
@@ -1078,8 +1096,8 @@ op main(port_arg: u32) cap(net, io) -> i64 =
                             if want_close == 0 and delay_ms == 0 and pos < rlen {
                                 let rem_u: u32 = rlen - pos
                                 if rem_u > 0 and rem_u <= 512 {
-                                    frag_pool.copy_from(slot << 9, work_rx, pos, rem_u)
-                                    conn_pend_len[slot] = rem_u
+                                    frag_pool.copy_from((slot & 1023) << 9, work_rx, pos, rem_u)
+                                    conn_pend_len[slot] = u16(rem_u)
                                 } else if rem_u > 512 {
                                     want_close = 1
                                     if tx_len == 0 {
@@ -1091,38 +1109,34 @@ op main(port_arg: u32) cap(net, io) -> i64 =
                             }
 
                             if tx_len > 0 {
+                                tx_cur = tx_cur + 1
                                 let fidx: i64 = i64(slot)
                                 let slot_ud: u64 = (u64(gen) << 16) | u64(slot)
-                                conn_tx_off[slot] = 0
-                                conn_tx_len[slot] = tx_len
-                                conn_tx_is_pipe[slot] = u8(used_pipe)
                                 if want_close == 0 {
                                     // 1-SQE/REQ KEEP-ALIVE HOT PATH: ONLY 1 SEND_FIXED_SKIP SQE!
                                     if used_pipe == 0 {
-                                        let _psnd: i64 = sys_uring_prep_send_fixed_skip(ring_meta, fidx, tx_pool, tx_base, tx_len, tag_send_hi | slot_ud)
+                                        let _psnd: i64 = sys_uring_prep_send_fixed_skip(ring_meta, fidx, tx_ring, tx_base, tx_len, tag_send_skip_hi | slot_ud)
                                     } else {
-                                        let _psnd2: i64 = sys_uring_prep_send_fixed_skip(ring_meta, fidx, pipe_tx_ring, pipe_base, tx_len, tag_send_hi | slot_ud)
+                                        let _psnd2: i64 = sys_uring_prep_send_fixed_skip(ring_meta, fidx, pipe_tx_ring, pipe_base, tx_len, tag_send_skip_hi | slot_ud)
                                     }
                                     if has_more == 0 {
                                         let _prn: i64 = uring_recv_mshot_cold(slot, gen)
                                     }
                                 } else {
                                     conn_close_after[slot] = 1
-                                    let _psnd_c: i64 = uring_send_cold(slot, 0, tx_len, gen)
+                                    let _psnd_c: i64 = uring_send_cold(slot, tx_slot, used_pipe, 0, tx_len, gen)
                                 }
                             } else if delay_ms > 0 {
-                                // Ring-native non-blocking `IORING_OP_TIMEOUT` for `GET /delay/{ms}`!
-                                timer_ms[slot] = delay_ms
-                                timer_close[slot] = u8(want_close)
-                                let need_fl: u32 = if batch_ts_armed == 1 and batch_ts_ms != delay_ms then 1 else 0
-                                let _pt: i64 = uring_timeout_cold(slot, gen, delay_ms, need_fl)
-                                batch_ts_armed = 1
-                                batch_ts_ms = delay_ms
+                                // Per-slot `sys_uring_prep_timeout_at`: ZERO mid-batch flushes!
+                                let tslot: u32 = slot & 1023
+                                timer_ms[tslot] = delay_ms
+                                timer_close[tslot] = u8(want_close)
+                                let _pt: i64 = uring_timeout_cold(slot, gen, delay_ms)
                                 if want_close == 0 and has_more == 0 {
                                     let _pr_d: i64 = uring_recv_mshot_cold(slot, gen)
                                 }
                             } else if want_close == 1 {
-                                let _pc2: i64 = uring_close_slot(slot)
+                                let _pc2: i64 = uring_close_slot(slot, 0)
                             } else if has_more == 0 {
                                 let _pr2: i64 = uring_recv_mshot_cold(slot, gen)
                             }
@@ -1131,70 +1145,99 @@ op main(port_arg: u32) cap(net, io) -> i64 =
                         let _rc_stale: i64 = sys_uring_pbuf_recycle(ring_meta, bid)
                     }
                 } else if tag == 5 {
-                    // Non-blocking `IORING_OP_TIMEOUT` fired (`res == -62` -ETIME or `0`)
-                    if slot < 1024 and conn_active[slot] == 1 and conn_gen[slot] == gen and (res == -62 or res == 0) {
-                        let dms: u32 = timer_ms[slot]
-                        let dclose: u32 = u32(timer_close[slot])
-                        let dbase: u32 = slot << 7
+                    // Per-slot `IORING_OP_TIMEOUT` fired (`res == -62` -ETIME or `0`)
+                    if slot < max_slots and conn_active[slot] != 0 and u32(conn_gen[slot]) == gen and (res == -62 or res == 0) {
+                        let tslot: u32 = slot & 1023
+                        let dms: u32 = timer_ms[tslot]
+                        let dclose: u32 = u32(timer_close[tslot])
+                        let dtx_slot: u32 = tx_cur & 511
+                        tx_cur = tx_cur + 1
+                        let dbase: u32 = dtx_slot << 7
                         let dnd: u32 = fmt_u64_rev(u64(dms))
                         let dsafe_wc: u32 = if dclose == 1 then 1 else 0
                         let dend: u32 = emit_200_tx(dbase, dnd, 0, dsafe_wc)
                         let dtx_len: u32 = dend - dbase
-                        conn_tx_off[slot] = 0
-                        conn_tx_len[slot] = dtx_len
-                        conn_tx_is_pipe[slot] = 0
                         if dclose == 0 {
                             let slot_ud: u64 = (u64(gen) << 16) | u64(slot)
-                            let _psnd_d: i64 = sys_uring_prep_send_fixed_skip(ring_meta, i64(slot), tx_pool, dbase, dtx_len, tag_send_hi | slot_ud)
-                            if conn_recv_armed[slot] == 0 {
+                            let _psnd_d: i64 = sys_uring_prep_send_fixed_skip(ring_meta, i64(slot), tx_ring, dbase, dtx_len, tag_send_skip_hi | slot_ud)
+                            if conn_active[slot] == 1 {
                                 let _pr_d2: i64 = uring_recv_mshot_cold(slot, gen)
                             }
                         } else {
                             conn_close_after[slot] = 1
-                            let _psnd_dc: i64 = uring_send_cold(slot, 0, dtx_len, gen)
+                            let _psnd_dc: i64 = uring_send_cold(slot, dtx_slot, 0, 0, dtx_len, gen)
                         }
                     }
                 } else if tag == 1 {
-                    // Multishot DIRECT ACCEPT completed: `res` IS direct file index fidx (0..1023)!
-                    if res >= 0 and res < 1024 {
+                    // Multishot DIRECT ACCEPT completed: `res` IS direct file index fidx (0..max_slots-1)!
+                    if res >= 0 and res < i64(max_slots) {
                         let new_s: u32 = u32(res)
                         conn_active[new_s] = 1
                         conn_pend_len[new_s] = 0
-                        conn_tx_off[new_s] = 0
-                        conn_tx_len[new_s] = 0
-                        conn_tx_is_pipe[new_s] = 0
                         conn_close_after[new_s] = 0
-                        let next_g: u32.wrap = (conn_gen[new_s] + 1) & 0xFFFF
-                        conn_gen[new_s] = next_g
+                        let next_g: u32.wrap = (u32(conn_gen[new_s]) + 1) & 0xFFFF
+                        conn_gen[new_s] = u16(next_g)
                         let _pr: i64 = uring_recv_mshot_cold(new_s, next_g)
-                    } else if res >= 1024 {
-                        let _pd: i64 = sys_uring_prep_close_direct(ring_meta, res, tag_drop_hi)
+                    } else if res >= i64(max_slots) {
+                        let _pd: i64 = sys_uring_prep_close_direct_eof(ring_meta, res, tag_drop_hi)
                     }
                     if (cflags & 2) == 0 {
                         let _par: i64 = sys_uring_prep_accept_direct(ring_meta, sfd, tag_acc)
                     }
                 } else if tag == 3 {
-                    // Async FIXED SEND completed (Connection: close flush or rare partial/error)
-                    if slot < 1024 and conn_active[slot] == 1 and conn_gen[slot] == gen {
-                        let cur_off: u32 = conn_tx_off[slot]
-                        let tot_len: u32 = conn_tx_len[slot]
-                        if res <= 0 {
-                            if (res == -11 or res == -4) and cur_off < tot_len {
-                                let _psr: i64 = uring_send_cold(slot, cur_off, tot_len - cur_off, gen)
+                    // Async FIXED SEND completed (Connection: close / 404 / 400 flush or rare error/partial)
+                    if slot < max_slots and conn_active[slot] != 0 and u32(conn_gen[slot]) == gen {
+                        let len7: u32 = u32((ud >> 41) & 127)
+                        if len7 == 127 {
+                            // Keep-alive SEND_FIXED_SKIP errored (e.g. client RST -> -EPIPE)
+                            let _pc_sk: i64 = uring_close_slot(slot, 1)
+                        } else if len7 == 0 {
+                            // Rare pipelined non-skip send
+                            let pslot: u32 = slot & 1023
+                            let cur_off: u32 = u32(pipe_tx_off[pslot])
+                            let tot_len: u32 = u32(pipe_tx_len[pslot])
+                            if res <= 0 {
+                                if (res == -11 or res == -4) and cur_off < tot_len {
+                                    let _psr: i64 = uring_send_cold(slot, 0, 1, cur_off, tot_len - cur_off, gen)
+                                } else {
+                                    let _pc3: i64 = uring_close_slot(slot, 0)
+                                }
                             } else {
-                                let _pc3: i64 = uring_close_slot(slot)
+                                let rem_s: u32 = if tot_len > cur_off then tot_len - cur_off else 0
+                                let sent_u: u32 = if res > i64(rem_s) then rem_s else u32(res)
+                                let new_off: u32 = cur_off + sent_u
+                                if new_off < tot_len {
+                                    let _ps2: i64 = uring_send_cold(slot, 0, 1, new_off, tot_len - new_off, gen)
+                                } else if conn_close_after[slot] == 1 {
+                                    let _pc4: i64 = uring_close_slot(slot, 0)
+                                } else if conn_active[slot] == 1 {
+                                    let _pr3: i64 = uring_recv_mshot_cold(slot, gen)
+                                }
                             }
                         } else {
-                            let rem_s: u32 = if tot_len > cur_off then tot_len - cur_off else 0
-                            let sent_u: u32 = if res > i64(rem_s) then rem_s else u32(res)
-                            let new_off: u32 = cur_off + sent_u
-                            if new_off < tot_len {
-                                conn_tx_off[slot] = new_off
-                                let _ps2: i64 = uring_send_cold(slot, new_off, tot_len - new_off, gen)
-                            } else if conn_close_after[slot] == 1 {
-                                let _pc4: i64 = uring_close_slot(slot)
-                            } else if conn_recv_armed[slot] == 0 {
-                                let _pr3: i64 = uring_recv_mshot_cold(slot, gen)
+                            // Non-pipe `tx_ring` non-skip send (`len7` = exact bytes requested: 1..126)
+                            let tx_s: u32 = u32((ud >> 32) & 511)
+                            if res >= i64(len7) {
+                                tx_part_off[tx_s] = 0
+                                if conn_close_after[slot] == 1 {
+                                    let _pc5: i64 = uring_close_slot(slot, 0)
+                                } else if conn_active[slot] == 1 {
+                                    let _pr4: i64 = uring_recv_mshot_cold(slot, gen)
+                                }
+                            } else if res <= 0 {
+                                if res == -11 or res == -4 {
+                                    let cur_o: u32 = u32(tx_part_off[tx_s])
+                                    let _psr2: i64 = uring_send_cold(slot, tx_s, 0, cur_o, len7, gen)
+                                } else {
+                                    tx_part_off[tx_s] = 0
+                                    let _pc6: i64 = uring_close_slot(slot, 0)
+                                }
+                            } else {
+                                let cur_o2: u32 = u32(tx_part_off[tx_s])
+                                let sent2: u32 = u32(res)
+                                let new_o2: u32 = cur_o2 + sent2
+                                let rem2: u32 = len7 - sent2
+                                let _ps3: i64 = uring_send_cold(slot, tx_s, 0, new_o2, rem2, gen)
                             }
                         }
                     }

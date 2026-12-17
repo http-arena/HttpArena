@@ -3,7 +3,7 @@
   "language": "Velvet",
   "type": "engine",
   "engine": "io_uring",
-  "description": "Bare-metal formally proved Velvet (.vlv) HTTP/1.1 engine on Linux io_uring (COOP_TASKRUN|SINGLE_ISSUER|DEFER_TASKRUN, sparse direct fixed files, registered ring fd, IOU_PBUF_RING_MMAP multishot RECV, IOSQE_CQE_SKIP_SUCCESS, ring-native IORING_OP_TIMEOUT for /delay/{ms}, L2-resident 128 B TX slabs). One shared-nothing SO_REUSEPORT worker pinned 1:1 to each allowed CPU from sched_getaffinity. Compiles via Stage 7 inlining & Granlund-Montgomery reciprocal div to a ~29 KB static zero-libc x86_64 ELF64 binary on scratch.",
+  "description": "Bare-metal formally proved Velvet (.vlv) HTTP/1.1 engine on Linux io_uring (COOP_TASKRUN|SINGLE_ISSUER|DEFER_TASKRUN|NO_SQARRAY, sparse direct fixed files up to 1.57M slots, registered ring fd, IOU_PBUF_RING_MMAP multishot RECV, 1-SQE/0-CQE client-EOF close, per-slot IORING_OP_TIMEOUT, 6 B/conn CON-1M state + rotating L1d TX ring). One shared-nothing SO_REUSEPORT worker pinned 1:1 to each allowed CPU from sched_getaffinity. Compiles to a ~31 KB static zero-libc x86_64 ELF64 binary on scratch.",
   "repo": "https://github.com/velvet-lang/velvet-releases",
   "website": "https://velvetcuriosity.com",
   "enabled": true,
@@ -11,6 +11,7 @@
     "baseline",
     "limited-conn",
     "async",
+    "connections-1m",
     "latency-1m",
     "latency-10k"
   ],
