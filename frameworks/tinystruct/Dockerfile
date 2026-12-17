@@ -15,5 +15,5 @@ COPY --from=build /app/lib ./lib
 COPY entrypoint.sh ./entrypoint.sh
 RUN sed -i 's/\r$//' entrypoint.sh && chmod +x entrypoint.sh \
     && java -cp "target/classes:lib/*" org.tinystruct.system.Dispatcher --version >/dev/null
-EXPOSE 8080 8081
+EXPOSE 8080 8081 8082 8443
 ENTRYPOINT ["./entrypoint.sh"]

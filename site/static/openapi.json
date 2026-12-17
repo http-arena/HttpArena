@@ -274,9 +274,8 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "type": "integer",
-                  "format": "int32",
-                  "example": 55
+                  "type": "string",
+                  "example": "55"
                 }
               }
             }
@@ -336,9 +335,8 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "type": "integer",
-                  "format": "int32",
-                  "example": 75
+                  "type": "string",
+                  "example": "75"
                 }
               }
             }
@@ -384,9 +382,8 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "type": "integer",
-                  "format": "int32",
-                  "example": 10
+                  "type": "string",
+                  "example": "10"
                 }
               }
             }
@@ -919,9 +916,8 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "type": "integer",
-                  "format": "int32",
-                  "example": 2
+                  "type": "string",
+                  "example": "2"
                 }
               }
             }

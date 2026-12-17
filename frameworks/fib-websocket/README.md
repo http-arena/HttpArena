@@ -27,6 +27,12 @@ side of the [`fib`](../fib) entry.
   absent and those six read survived rather than no-endpoint. For the suite's 4 GiB box a
   message is capped at 64 KiB, handshake headers at 16 KiB, a connection's send queue at
   64 KiB and the engine's pending total at 256 MiB.
+- The entry sets `websocket.Config.ValidateText` to a function that always returns true,
+  skipping fib's default UTF-8 check of text frames (`utf8.Valid`): the echo load is fixed
+  ASCII text, and the skip is part of what is measured. Incoming invalid text is accepted,
+  which RFC 6455 section 8.1 says to fail; Close reasons and `NewPreparedMessage` still
+  validate with `utf8.Valid`. The task pool runs the connection rounds on the shard of
+  their connection's descriptor, fib's default connection-keyed sharding.
 - fib's `websocket.ServerHandler` is a connection handler of its own rather than a route on
   the HTTP handler: it answers the upgrade on the engine's connections and then parses frames
   from the buffer the event loop read into. A message is echoed with `WriteMessage` on the

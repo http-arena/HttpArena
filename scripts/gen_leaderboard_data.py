@@ -1165,7 +1165,7 @@ def _doc_source_path(did):
 
 
 def write_sitemap(content, fw_entries=(), lang_pages=(), compare_pages=(), views=()):
-    """Root, every view of the board, /frameworks/, /compare/, /sponsors/, /tiers/, every language
+    """Root, every view of the board, /frameworks/, /compare/, /sponsors/, /hackathon/, /tiers/, every language
     summary and comparison, every framework and every /docs/<id>/."""
     # frameworks.json is in here because it supplies the type, mode, language,
     # repo and description on every framework page - dating those pages from the
@@ -1180,6 +1180,8 @@ def write_sitemap(content, fw_entries=(), lang_pages=(), compare_pages=(), views
     # dated from its own source, not the benchmark data's
     sp_src = str(SPONSORS.relative_to(ROOT))
     urls.append((SITE + "/sponsors/", _last_commit_dates(sp_src).get(sp_src)))
+    hk_dates = _last_commit_dates(str(HACKATHON.relative_to(ROOT)), str(HACKATHON_MD.relative_to(ROOT)))
+    urls.append((SITE + "/hackathon/", max(hk_dates.values(), default=None)))
     urls.append((SITE + "/tiers/", newest))
     for lang in compare_pages:
         urls.append((SITE + _compare_url(lang), newest))
@@ -4211,6 +4213,142 @@ def build_sponsors_page():
     return len(sp.get("organizations", [])) + len(sp.get("people", []))
 
 
+# ── /hackathon/ ──────────────────────────────────────────────────────────────
+# The December Hackathon: one test (HTCPCP), its table, and how the week works.
+# The board's rail links here. The table's rows are the entries' htcpcp results,
+# saved like any others (scripts/hackathon/benchmark.sh writes them); the
+# explanation under it is site/data/hackathon.md, written like a Knowledge Base page.
+HACKATHON = ROOT / "site" / "data" / "hackathon.json"
+HACKATHON_MD = ROOT / "site" / "data" / "hackathon.md"
+HACKATHON_OUT = GEN / "hackathon"
+# The banner, in site/root/assets/hackathon/: on top of the page, as its social card, and
+# (banner-rail.webp) in the board's rail
+HACKATHON_BANNER = "/assets/hackathon/banner.webp"
+HACKATHON_BANNER_CARD = "/assets/hackathon/banner.jpg"
+HACKATHON_BANNER_ALT = ("HttpArena's RFC 2324 Hackathon: a teapot in sunglasses holding a sign "
+                        "that says 418 - I'm a Teapot!")
+
+
+def _doc_ids():
+    """The id of every Knowledge Base page, as build_docs() names them."""
+    ids = set()
+    for p in DOCS.rglob("*.md"):
+        rel = p.relative_to(DOCS)
+        cur = "" if rel.parent.as_posix() == "." else rel.parent.as_posix()
+        ids.add(cur if p.name == "_index.md" else rel.with_suffix("").as_posix())
+    return ids
+
+
+HACKATHON_PROFILE = "htcpcp"
+
+
+def _hackathon_rows():
+    """The entries' htcpcp results, as scripts/hackathon/benchmark.sh saved them, ranked by
+    requests per second; each with its directory and its maintainers from meta.json."""
+    frameworks = load("frameworks.json") or {}
+    rows = []
+    for key, results in RESULTS.items():
+        if key.rsplit("-", 1)[0] != HACKATHON_PROFILE:
+            continue
+        for r in results:
+            name = r.get("framework", "")
+            d = (frameworks.get(name) or {}).get("dir") or ""
+            try:
+                meta = json.loads((ROOT / "frameworks" / d / "meta.json").read_text(encoding="utf-8")) if d else {}
+            except (OSError, ValueError):
+                meta = {}
+            rows.append({"entry": name, "dir": d, "by": meta.get("maintainers") or [],
+                         "rps": r.get("rps") or 0, "p99": r.get("p99_latency") or ""})
+    return sorted(rows, key=lambda r: -float(r["rps"]))
+
+
+def _hackathon_table(hk):
+    """The results: one row per entry, ranked by requests per second."""
+    e = _html.escape
+    rows = _hackathon_rows()
+    head = ('<tr><th class="n">#</th><th>Entry</th><th>By</th>'
+            '<th class="n">%s req/s</th><th class="n">p99</th></tr>' % e(hk.get("test", "")))
+    if not rows:
+        body = ('<tr><td class="hk-empty" colspan="5">No entries yet: '
+                "they come in on the last day.</td></tr>")
+    else:
+        def entry(r):
+            return ('<a href="https://github.com/http-arena/HttpArena/tree/main/frameworks/%s">%s</a>'
+                    % (e(r["dir"]), e(r["entry"])) if r["dir"] else e(r["entry"]))
+
+        def by(r):
+            return ", ".join('<a href="https://github.com/%s">@%s</a>' % (e(gh), e(gh)) for gh in r["by"])
+
+        body = "".join(
+            '<tr><td class="n">%d</td><td>%s</td><td>%s</td><td class="n">%s</td>'
+            '<td class="n">%s</td></tr>'
+            % (i + 1, entry(r), by(r), "{:,}".format(int(r["rps"])), e(str(r["p99"])))
+            for i, r in enumerate(rows))
+    return _scroll('<table class="hk-table"><thead>%s</thead><tbody>%s</tbody></table>' % (head, body))
+
+
+def _hackathon_page(hk, about):
+    e = _html.escape
+    url = SITE + "/hackathon/"
+    title = hk.get("title", "December Hackathon")
+    desc = ("One week, one language, one very weird test: the fastest server for HTCPCP, the "
+            "coffee pot protocol of RFC 2324 that gave the web 418 I'm a teapot.")
+    graph = [
+        {"@type": "WebPage", "@id": url + "#page", "name": title, "description": desc,
+         "url": url, "inLanguage": "en", "isPartOf": {"@id": SITE + "/#website"},
+         "publisher": {"@id": SITE + "/#org"}},
+        {"@type": "BreadcrumbList", "@id": url + "#crumbs", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": title, "item": url}]},
+    ] + _org_nodes()
+    head = ('<!doctype html><html lang="en" data-theme=""><head>'
+            '<meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            + _THEME_INIT
+            + "<title>" + e(title) + " – HttpArena</title>"
+            + '<meta name="description" content="' + e(desc) + '">'
+            + '<link rel="canonical" href="' + url + '">'
+            + '<link rel="icon" href="/favicon.ico" sizes="any">'
+            + '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
+            + '<meta property="og:type" content="website">'
+            + '<meta property="og:site_name" content="HttpArena">'
+            + '<meta property="og:title" content="' + e(title) + '">'
+            + '<meta property="og:description" content="' + e(desc) + '">'
+            + '<meta property="og:url" content="' + url + '">'
+            + '<meta property="og:image" content="' + SITE + HACKATHON_BANNER_CARD + '">'
+            '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="675">'
+            '<meta property="og:image:alt" content="' + e(HACKATHON_BANNER_ALT) + '">'
+            '<meta name="twitter:card" content="summary_large_image">'
+            + _jsonld({"@context": "https://schema.org", "@graph": graph})
+            + _CSS_LINK
+            + "</head>")
+    poll = hk.get("poll")
+    body = ('<div class="docs-layout one-col"><main class="doc-main">'
+            '<article class="doc-wrap sheet-page">'
+            '<img class="hk-banner" src="' + HACKATHON_BANNER + '" width="1600" height="900" '
+            'fetchpriority="high" alt="' + e(HACKATHON_BANNER_ALT) + '">'
+            '<h1 class="doc-title">' + e(title) + "</h1>"
+            '<div class="doc-body hk-page">'
+            '<p class="hk-lede">One week, one language, one very weird test: build the fastest '
+            'server for HTCPCP, the coffee pot protocol of RFC 2324.</p>'
+            + ('<p class="hk-cta"><a class="hk-btn" href="%s" target="_blank" rel="noopener">'
+               "Vote for the language</a></p>" % e(poll) if poll else "")
+            + '<h2 id="results">Results: ' + e(hk.get("test", "")) + "</h2>"
+            + _hackathon_table(hk)
+            + "</div>" + about
+            + "</article></main></div>")
+    return head + _header("hackathon") + body + _THEME_TOGGLE + "</body></html>"
+
+
+def build_hackathon_page():
+    """Write /hackathon/ from site/data/hackathon.json and hackathon.md, and the htcpcp
+    results; return how many entries its table lists."""
+    hk = json.loads(HACKATHON.read_text(encoding="utf-8"))
+    about = _static_links(_doc_html(HACKATHON_MD.read_text(encoding="utf-8"), "", "hackathon", _doc_ids()))
+    HACKATHON_OUT.mkdir(parents=True, exist_ok=True)
+    (HACKATHON_OUT / "index.html").write_text(_hackathon_page(hk, about), encoding="utf-8")
+    return len(_hackathon_rows())
+
+
 # ── /tiers/ ──────────────────────────────────────────────────────────────────
 # Every framework entry under its tier (meta.json's type), with a vote on the
 # tier each one belongs in. The page is the list, and reads without JavaScript;
@@ -5086,6 +5224,7 @@ def main():
         profiles, results, {l: s.get(DEFAULT_SCOPE, []) for l, s in lang_scopes.items()},
         members_by_lang, compare_langs, round_name, updated, has_og, fw_lang, lang_scopes)
     n_sponsors = build_sponsors_page()
+    n_hackathon = build_hackathon_page()
     n_tiers = build_tiers_page(fw_entries)
     n_urls, n_dated = write_sitemap(docs_content, fw_entries, lang_pages,
                                     [l for l, _n in compare_pages],
@@ -5114,6 +5253,7 @@ def main():
     print(f"wrote {DOCS_OUT.relative_to(ROOT)}/ - {n_pages} static doc pages")
     print(f"wrote {(OUT.parent / 'search.js').relative_to(ROOT)} - {n_search} indexed pages, {search_bytes // 1024} KB")
     print(f"wrote {SPONSORS_OUT.relative_to(ROOT)}/ - {n_sponsors} sponsors")
+    print(f"wrote {HACKATHON_OUT.relative_to(ROOT)}/ - {n_hackathon} hackathon entries")
     print(f"wrote {TIERS_OUT.relative_to(ROOT)}/ - {n_tiers} framework entries by tier")
     print(f"wrote {(GEN / 'sitemap.xml').relative_to(ROOT)} - {n_urls} URLs, "
           f"{n_dated} with lastmod")

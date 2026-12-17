@@ -72,5 +72,5 @@ fn init_totals() Array[Total] {
         ctx.res.send("encode error", 500, "text/plain; charset=utf-8")
         return
     }
-    ctx.res.send(resp_buf.view(0, resp_buf.length), 200, "application/json")
+    ctx.res.send(resp_buf, 200, "application/json")
 }
