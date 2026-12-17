@@ -250,12 +250,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/async.git",
-                "reference": "4095c5ec79ad01b79de11063d45e91f5ffec80f6"
+                "reference": "b20f2880f1a9ab1498597c4d275aee930e13158c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/async/zipball/4095c5ec79ad01b79de11063d45e91f5ffec80f6",
-                "reference": "4095c5ec79ad01b79de11063d45e91f5ffec80f6",
+                "url": "https://api.github.com/repos/thesis-php/async/zipball/b20f2880f1a9ab1498597c4d275aee930e13158c",
+                "reference": "b20f2880f1a9ab1498597c4d275aee930e13158c",
                 "shasum": ""
             },
             "require": {
@@ -277,7 +277,12 @@
             "autoload": {
                 "files": [
                     "src/Internal/internal.php",
-                    "src/api.php"
+                    "src/async.php",
+                    "src/combinators.php",
+                    "src/observation.php",
+                    "src/signal.php",
+                    "src/testing.php",
+                    "src/time.php"
                 ],
                 "psr-4": {
                     "Thesis\\Async\\": "src/"
@@ -340,8 +345,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-13T15:55:08+00:00",
-            "published-time": "2026-12-13T15:57:18+00:00"
+            "time": "2026-12-17T00:38:13+00:00",
+            "published-time": "2026-12-17T00:41:59+00:00"
         },
         {
             "name": "thesis/dispatcher",
@@ -557,12 +562,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/http.git",
-                "reference": "80b39f11c7d3bbf669088472e6fe2ce7f0ac6c04"
+                "reference": "4af017b9f1ac91aafc18fe47aa4e1aaff05f13fd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/http/zipball/80b39f11c7d3bbf669088472e6fe2ce7f0ac6c04",
-                "reference": "80b39f11c7d3bbf669088472e6fe2ce7f0ac6c04",
+                "url": "https://api.github.com/repos/thesis-php/http/zipball/4af017b9f1ac91aafc18fe47aa4e1aaff05f13fd",
+                "reference": "4af017b9f1ac91aafc18fe47aa4e1aaff05f13fd",
                 "shasum": ""
             },
             "require": {
@@ -647,8 +652,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-13T15:43:26+00:00",
-            "published-time": "2026-12-13T15:44:51+00:00"
+            "time": "2026-12-17T00:06:53+00:00",
+            "published-time": "2026-12-17T00:24:32+00:00"
         },
         {
             "name": "thesis/http-server",
@@ -656,12 +661,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/http-server.git",
-                "reference": "5ce2d56552a5fcbb747fd62dd3465e990e41a912"
+                "reference": "1afad1c2ef9c4eb0a9992b93f91c89b0e4b0c22a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/http-server/zipball/5ce2d56552a5fcbb747fd62dd3465e990e41a912",
-                "reference": "5ce2d56552a5fcbb747fd62dd3465e990e41a912",
+                "url": "https://api.github.com/repos/thesis-php/http-server/zipball/1afad1c2ef9c4eb0a9992b93f91c89b0e4b0c22a",
+                "reference": "1afad1c2ef9c4eb0a9992b93f91c89b0e4b0c22a",
                 "shasum": ""
             },
             "require": {
@@ -753,8 +758,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-13T15:55:08+00:00",
-            "published-time": "2026-12-13T15:57:18+00:00"
+            "time": "2026-12-17T00:17:46+00:00",
+            "published-time": "2026-12-17T00:24:33+00:00"
         },
         {
             "name": "thesis/io",
@@ -762,12 +767,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/io.git",
-                "reference": "587518763943f6a834797282f1a5ecf7e76dd669"
+                "reference": "8193a00fe7191ff8dc79e3d840bcfb4a225f3f7d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/io/zipball/587518763943f6a834797282f1a5ecf7e76dd669",
-                "reference": "587518763943f6a834797282f1a5ecf7e76dd669",
+                "url": "https://api.github.com/repos/thesis-php/io/zipball/8193a00fe7191ff8dc79e3d840bcfb4a225f3f7d",
+                "reference": "8193a00fe7191ff8dc79e3d840bcfb4a225f3f7d",
                 "shasum": ""
             },
             "require": {
@@ -845,8 +850,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-11T22:27:03+00:00",
-            "published-time": "2026-12-11T22:54:21+00:00"
+            "time": "2026-12-17T00:38:13+00:00",
+            "published-time": "2026-12-17T00:41:58+00:00"
         },
         {
             "name": "thesis/net",
@@ -854,12 +859,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/thesis-php/net.git",
-                "reference": "52b5441d3e75e07346faf7209108efee30224080"
+                "reference": "27e65197ff21950d70acd510b2ced34479d7612a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thesis-php/net/zipball/52b5441d3e75e07346faf7209108efee30224080",
-                "reference": "52b5441d3e75e07346faf7209108efee30224080",
+                "url": "https://api.github.com/repos/thesis-php/net/zipball/27e65197ff21950d70acd510b2ced34479d7612a",
+                "reference": "27e65197ff21950d70acd510b2ced34479d7612a",
                 "shasum": ""
             },
             "require": {
@@ -873,7 +878,7 @@
             },
             "suggest": {
                 "ext-intl": "To resolve internationalized host names (Пример.test)",
-                "ext-sockets": "To report why a connection failed (refused, unreachable) instead of a generic message"
+                "ext-sockets": "To report TCP connection errors and discard queued output on aborted transfers"
             },
             "default-branch": true,
             "type": "library",
@@ -884,8 +889,7 @@
             },
             "autoload": {
                 "files": [
-                    "src/Internal/internal.php",
-                    "src/api.php"
+                    "src/Internal/internal.php"
                 ],
                 "psr-4": {
                     "Thesis\\Net\\": "src/"
@@ -945,8 +949,8 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-13T15:43:26+00:00",
-            "published-time": "2026-12-13T15:44:51+00:00"
+            "time": "2026-12-17T00:04:56+00:00",
+            "published-time": "2026-12-17T00:24:33+00:00"
         },
         {
             "name": "thesis/source-location",
