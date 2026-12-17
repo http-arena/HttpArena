@@ -90,11 +90,7 @@ pub(crate) mod public_baseline_get {
             Self::Ok(body)
         }
     }
-    pub(crate) type HandlerRequest = ::honig::HandlerRequest<
-        Params,
-        (),
-        super::Operation,
-    >;
+    pub(crate) type Request = ::honig::HandlerRequest<Params, (), super::Operation>;
     impl DecodeRequest for Params {
         fn decode_request(
             incoming: DecoderInput<'_>,
@@ -129,7 +125,7 @@ pub(crate) mod public_baseline_get {
 /// See also: Implementation Guidelines (<https://http-arena.com/docs/test-profiles/gateway/production-stack/implementation/>)
 pub(crate) mod public_json_get {
     use ::honig::__private::{
-        DecodeRequest, DecoderInput, EncodeResponse, JsonText, Shape, Style,
+        DecodeRequest, DecoderInput, EncodeResponse, Explode, JsonText, Shape, Style,
         body_response, decode_query, from_param, json_encode_unchecked, path_param,
     };
     use ::honig::http;
@@ -170,11 +166,7 @@ pub(crate) mod public_json_get {
             Self::Ok(body)
         }
     }
-    pub(crate) type HandlerRequest = ::honig::HandlerRequest<
-        Params,
-        (),
-        super::Operation,
-    >;
+    pub(crate) type Request = ::honig::HandlerRequest<Params, (), super::Operation>;
     impl DecodeRequest for Params {
         fn decode_request(
             incoming: DecoderInput<'_>,
@@ -189,7 +181,7 @@ pub(crate) mod public_json_get {
                             "/query/m",
                             Style::Form,
                             Shape::Primitive,
-                            true,
+                            Explode(true),
                         )?
                         .or_else(|| Some(serde_json::Value::from(1i64))),
                     "/query/m",
@@ -317,7 +309,7 @@ pub(crate) mod api_items_get {
         }
     }
     pub(crate) type Security<A> = <A as super::Schemes>::BearerAuth;
-    pub(crate) type HandlerRequest<A> = ::honig::HandlerRequest<
+    pub(crate) type Request<A> = ::honig::HandlerRequest<
         Params,
         Security<A>,
         super::Operation,
@@ -457,7 +449,7 @@ pub(crate) mod api_items_post {
         }
     }
     pub(crate) type Security<A> = <A as super::Schemes>::BearerAuth;
-    pub(crate) type HandlerRequest<A> = ::honig::HandlerRequest<
+    pub(crate) type Request<A> = ::honig::HandlerRequest<
         Params,
         Security<A>,
         super::Operation,
@@ -518,7 +510,7 @@ pub(crate) mod api_me_get {
     pub(crate) const PATH: &str = "/api/me";
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub(crate) struct Params {
-        /// The `sub` claim of the verified JWT, set by the edge from authsvc's answer.
+        /// The `sub` claim of the verified JWT, set by the edge from authsvc's answer
         pub(crate) x_user_id: i32,
     }
     #[derive(Debug, Clone, PartialEq, Eq)]
@@ -591,7 +583,7 @@ pub(crate) mod api_me_get {
         }
     }
     pub(crate) type Security<A> = <A as super::Schemes>::BearerAuth;
-    pub(crate) type HandlerRequest<A> = ::honig::HandlerRequest<
+    pub(crate) type Request<A> = ::honig::HandlerRequest<
         Params,
         Security<A>,
         super::Operation,

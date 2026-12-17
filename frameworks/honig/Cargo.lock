@@ -652,9 +652,9 @@ dependencies = [
 
 [[package]]
 name = "honig"
-version = "0.0.6"
+version = "0.0.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a3776b97967152066bb94d8575bca4e643cb084fd7b26e3e60961ecb35caad08"
+checksum = "ef7568d16cb5c234bf8bd5cf3307508f3cc38d55f65dffaa3221dfbf682c1da3"
 dependencies = [
  "bytes",
  "corvus-regex-ecma262",
@@ -662,9 +662,11 @@ dependencies = [
  "form_urlencoded",
  "futures-core",
  "futures-util",
+ "getrandom 0.4.4",
  "gloo-timers",
  "http",
  "http-body",
+ "hyper",
  "icu_properties",
  "idna",
  "itoa",
@@ -674,6 +676,7 @@ dependencies = [
  "pin-project-lite",
  "serde",
  "serde_json",
+ "sha1_smol",
  "simdutf8",
  "sonic-rs",
  "tower-layer",
@@ -1436,6 +1439,12 @@ dependencies = [
  "serde_core",
  "zmij",
 ]
+
+[[package]]
+name = "sha1_smol"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbfa15b3dddfee50a0fff136974b3e1bde555604ba463834a7eb7deb6417705d"
 
 [[package]]
 name = "sha2"

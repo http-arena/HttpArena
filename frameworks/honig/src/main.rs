@@ -5,6 +5,7 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use honig::websocket::{Close, HyperUpgrades};
 use honig::{ApiError, Rejection};
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::service::TowerToHyperService;
@@ -14,10 +15,11 @@ use tower_http::compression::CompressionLayer;
 use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
 
 mod api;
-mod gateway;
+mod gateway_api;
 mod stack;
 mod store;
 
+use api::channels::EchoServerMessage;
 use api::{operations as ops, types};
 
 struct Arena {
@@ -31,58 +33,43 @@ fn load_dataset<T: serde::de::DeserializeOwned>() -> Vec<T> {
 }
 
 impl api::Api for Arc<Arena> {
-    async fn async_db_get(
-        &self,
-        req: ops::async_db_get::HandlerRequest,
-    ) -> Result<ops::async_db_get::Response, ApiError> {
+    async fn async_db_get(&self, req: ops::async_db_get::Request) -> Result<ops::async_db_get::Response, ApiError> {
         let limit = i64::from(req.params.limit.get());
         let items = store::items(req.params.min, req.params.max, limit).await.ok_or_else(store::database_failed)?;
         Ok(ops::async_db_get::Response::Ok(items))
     }
 
-    async fn fortunes_get(
-        &self,
-        _: ops::fortunes_get::HandlerRequest,
-    ) -> Result<ops::fortunes_get::Response, ApiError> {
+    async fn fortunes_get(&self, _: ops::fortunes_get::Request) -> Result<ops::fortunes_get::Response, ApiError> {
         let page = store::fortunes().await.ok_or_else(store::database_failed)?;
         Ok(ops::fortunes_get::Response::Ok(page))
     }
 
-    async fn baseline_get(
-        &self,
-        req: ops::baseline_get::HandlerRequest,
-    ) -> Result<ops::baseline_get::Response, ApiError> {
+    async fn baseline_get(&self, req: ops::baseline_get::Request) -> Result<ops::baseline_get::Response, ApiError> {
         Ok(ops::baseline_get::Response::Ok((req.params.a + req.params.b).to_string()))
     }
 
-    async fn baseline_post(
-        &self,
-        req: ops::baseline_post::HandlerRequest,
-    ) -> Result<ops::baseline_post::Response, ApiError> {
+    async fn baseline_post(&self, req: ops::baseline_post::Request) -> Result<ops::baseline_post::Response, ApiError> {
         let Ok(body) = req.params.body.trim().parse::<i32>() else {
             return Err(Rejection::invalid("/body", "is not an integer").into());
         };
         Ok(ops::baseline_post::Response::Ok((req.params.a + req.params.b + body).to_string()))
     }
 
-    async fn baseline2_get(
-        &self,
-        req: ops::baseline2_get::HandlerRequest,
-    ) -> Result<ops::baseline2_get::Response, ApiError> {
+    async fn baseline2_get(&self, req: ops::baseline2_get::Request) -> Result<ops::baseline2_get::Response, ApiError> {
         Ok(ops::baseline2_get::Response::Ok((req.params.a + req.params.b).to_string()))
     }
 
-    async fn delay_get(&self, req: ops::delay_get::HandlerRequest) -> Result<ops::delay_get::Response, ApiError> {
+    async fn delay_get(&self, req: ops::delay_get::Request) -> Result<ops::delay_get::Response, ApiError> {
         let ms = req.params.ms.get();
         tokio::time::sleep(std::time::Duration::from_millis(u64::from(ms.unsigned_abs()))).await;
         Ok(ops::delay_get::Response::Ok(ms.to_string()))
     }
 
-    async fn echo_post(&self, req: ops::echo_post::HandlerRequest) -> Result<ops::echo_post::Response, ApiError> {
+    async fn echo_post(&self, req: ops::echo_post::Request) -> Result<ops::echo_post::Response, ApiError> {
         Ok(ops::echo_post::Response::Ok(req.params.body.unwrap_or_default()))
     }
 
-    async fn static_get(&self, req: ops::static_get::HandlerRequest) -> Result<ops::static_get::Response, ApiError> {
+    async fn static_get(&self, req: ops::static_get::Request) -> Result<ops::static_get::Response, ApiError> {
         let name = req.params.filename.as_str();
         let path = format!("{STATIC_DIR}/{name}");
         let content_type = media_type(name);
@@ -108,7 +95,7 @@ impl api::Api for Arc<Arena> {
         }
     }
 
-    async fn json_get(&self, req: ops::json_get::HandlerRequest) -> Result<ops::json_get::Response, ApiError> {
+    async fn json_get(&self, req: ops::json_get::Request) -> Result<ops::json_get::Response, ApiError> {
         let count = req.params.count.get();
         let m = i64::from(req.params.m);
         let items = self
@@ -133,7 +120,7 @@ impl api::Api for Arc<Arena> {
         Ok(ops::json_get::Response::Ok { body: types::JsonResponse::new(items, count), content_encoding: None })
     }
 
-    async fn json_post(&self, req: ops::json_post::HandlerRequest) -> Result<ops::json_post::Response, ApiError> {
+    async fn json_post(&self, req: ops::json_post::Request) -> Result<ops::json_post::Response, ApiError> {
         let k = req.params.k.get().unsigned_abs() as usize;
         let mut body = req.params.body;
         match &mut body {
@@ -143,26 +130,23 @@ impl api::Api for Arc<Arena> {
         Ok(ops::json_post::Response::Ok(body))
     }
 
-    async fn parse_post(&self, _: ops::parse_post::HandlerRequest) -> Result<ops::parse_post::Response, ApiError> {
+    async fn parse_post(&self, _: ops::parse_post::Request) -> Result<ops::parse_post::Response, ApiError> {
         Ok(ops::parse_post::Response::Ok)
     }
 
-    async fn spec_get(&self, _: ops::spec_get::HandlerRequest) -> Result<ops::spec_get::Response, ApiError> {
+    async fn spec_get(&self, _: ops::spec_get::Request) -> Result<ops::spec_get::Response, ApiError> {
         Ok(ops::spec_get::Response::Ok(types::SpecGetOk::from_static("spec ok").expect("spec ok is 7 characters")))
     }
 
-    async fn spec_head(&self, _: ops::spec_head::HandlerRequest) -> Result<ops::spec_head::Response, ApiError> {
+    async fn spec_head(&self, _: ops::spec_head::Request) -> Result<ops::spec_head::Response, ApiError> {
         Ok(ops::spec_head::Response::Ok)
     }
 
-    async fn spec_options(
-        &self,
-        _: ops::spec_options::HandlerRequest,
-    ) -> Result<ops::spec_options::Response, ApiError> {
+    async fn spec_options(&self, _: ops::spec_options::Request) -> Result<ops::spec_options::Response, ApiError> {
         Ok(ops::spec_options::Response::ok(Some("GET, HEAD, POST, OPTIONS".to_owned())))
     }
 
-    async fn spec_post(&self, req: ops::spec_post::HandlerRequest) -> Result<ops::spec_post::Response, ApiError> {
+    async fn spec_post(&self, req: ops::spec_post::Request) -> Result<ops::spec_post::Response, ApiError> {
         let body = match req.params.body {
             Some(ops::spec_post::Body::OctetStream(blob) | ops::spec_post::Body::Any(blob)) => blob,
             None => honig::Blob::default(),
@@ -173,16 +157,34 @@ impl api::Api for Arc<Arena> {
 
     async fn spec_headers_get(
         &self,
-        req: ops::spec_headers_get::HandlerRequest,
+        req: ops::spec_headers_get::Request,
     ) -> Result<ops::spec_headers_get::Response, ApiError> {
         Ok(ops::spec_headers_get::Response::Ok(header_lines(req.context.headers())))
     }
 
     async fn spec_headers_post(
         &self,
-        req: ops::spec_headers_post::HandlerRequest,
+        req: ops::spec_headers_post::Request,
     ) -> Result<ops::spec_headers_post::Response, ApiError> {
         Ok(ops::spec_headers_post::Response::Ok(header_lines(req.context.headers())))
+    }
+
+    type EchoSocket = ();
+
+    async fn echo_socket(&self, _: ops::echo_socket::Request) -> Result<(), ApiError> {
+        Ok(())
+    }
+
+    async fn echo_text(&self, (): &mut (), message: String) -> Result<EchoServerMessage, Close<EchoServerMessage>> {
+        Ok(EchoServerMessage::Text(message))
+    }
+
+    async fn echo_binary(
+        &self,
+        (): &mut (),
+        message: honig::Bytes,
+    ) -> Result<EchoServerMessage, Close<EchoServerMessage>> {
+        Ok(EchoServerMessage::Binary(message))
     }
 }
 
@@ -312,10 +314,10 @@ where
             match tls {
                 Some(acceptor) => {
                     let Ok(stream) = acceptor.accept(socket).await else { return };
-                    let _ = HTTP1.serve_connection(TokioIo::new(stream), service).await;
+                    let _ = HTTP1.serve_connection(TokioIo::new(stream), service).with_upgrades().await;
                 }
                 None => {
-                    let _ = HTTP1.serve_connection(TokioIo::new(socket), service).await;
+                    let _ = HTTP1.serve_connection(TokioIo::new(socket), service).with_upgrades().await;
                 }
             }
         });
@@ -397,12 +399,12 @@ fn main() {
     let workers = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
     store::configure(workers);
     let plain: SocketAddr = "[::]:8080".parse().unwrap();
-    // The production stack's server answers the `gateway` module, behind the edge that terminates TLS.
+    // The production stack's server answers the `gateway_api` module, behind the edge that terminates TLS.
     if std::env::var("HONIG_API").as_deref() == Ok("gateway") {
         let dataset = load_dataset();
         let service = tower::ServiceBuilder::new()
             .layer(compression())
-            .service(gateway::Server::new(stack::Stack::new(dataset)).into_service());
+            .service(gateway_api::Server::new(stack::Stack::new(dataset)).into_service());
         let service = TowerToHyperService::new(service);
         per_core(workers, move || serve_http1(reuseport_listener(plain), None, service.clone()));
         return;
@@ -410,7 +412,10 @@ fn main() {
     let arena = Arc::new(Arena { dataset: load_dataset() });
     // /parse takes small documents: 64 KiB keeps 32,768 of them in memory at once.
     let server = api::Server::new(arena).max_body_bytes_for(ops::Operation::ParsePost, 64 << 10);
-    let api = tower::ServiceBuilder::new().layer(compression()).service(server.into_service());
+    // After `101 Switching Protocols` hyper hands over the connection: `HyperUpgrades` gives its bytes to the socket.
+    let api = tower::ServiceBuilder::new()
+        .layer(compression())
+        .service(HyperUpgrades::new(server.into_service(), TokioExecutor::new()));
     let tls = tls_config(b"http/1.1").map(|config| TlsAcceptor::from(Arc::new(config)));
     let h2 = tls_config(b"h2").map(|config| TlsAcceptor::from(Arc::new(config)));
     per_core(workers, move || {

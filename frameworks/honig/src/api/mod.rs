@@ -14,7 +14,7 @@
 //!
 //! TLS certificates are mounted at `/certs/server.crt` and `/certs/server.key`. The dataset is mounted at `/data/dataset.json` and the static files at `/data/static/`.
 //!
-//! **gRPC** and **WebSocket** endpoints cannot be fully modeled in OpenAPI 3.0; their contracts are described in the operation descriptions and linked documentation.
+//! The **gRPC** call is described in protobuf, in [`requests/benchmark.proto`](https://github.com/http-arena/HttpArena/blob/main/requests/benchmark.proto), and the **WebSocket** echo is described in AsyncAPI, in the [WebSocket spec](/asyncapi.json).
 //!
 //! Gateway and production-stack endpoints are documented in the separate [gateway spec](/openapi-gateway.json).
 //!
@@ -60,11 +60,12 @@
     reason = "a binary keeps the functions of a library"
 )]
 pub(crate) use ::honig::{
-    ApiError, Blob, BuildError, ClientError, HandlerRequest, Operation, Rejection,
-    Request, Response, SatisfiedSecurity, ServerUrl, Set, Unset, http,
+    ApiError, Blob, BuildError, Bytes, ClientError, HandlerRequest, Operation, Rejection,
+    Request, Response, SatisfiedSecurity, ServerUrl, Set, Unset, http, websocket,
 };
 pub(crate) mod types;
 pub(crate) mod operations;
+pub(crate) mod channels;
 pub(crate) mod server;
 pub(crate) use server::{
     Api, Context, OperationRequest, RejectedRequest, Server, Problem,

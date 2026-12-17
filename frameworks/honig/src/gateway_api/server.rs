@@ -26,7 +26,7 @@ pub(crate) trait Api: Send + Sync + Sized + 'static {
     /// See also: Implementation Guidelines (<https://http-arena.com/docs/test-profiles/gateway/production-stack/implementation/>)
     fn public_baseline_get(
         &self,
-        req: ops::public_baseline_get::HandlerRequest,
+        req: ops::public_baseline_get::Request,
     ) -> impl Future<
         Output = Result<ops::public_baseline_get::Response, ApiError>,
     > + Send;
@@ -35,7 +35,7 @@ pub(crate) trait Api: Send + Sync + Sized + 'static {
     /// See also: Implementation Guidelines (<https://http-arena.com/docs/test-profiles/gateway/production-stack/implementation/>)
     fn public_json_get(
         &self,
-        req: ops::public_json_get::HandlerRequest,
+        req: ops::public_json_get::Request,
     ) -> impl Future<Output = Result<ops::public_json_get::Response, ApiError>> + Send;
     /// JWT-authenticated item read, 50% of the read workload (IDs 1-10,000). The edge proxy verifies the `Authorization: Bearer` token via authsvc before forwarding the request; the framework receives a trusted `X-User-Id` header and must **not** perform its own JWT verification.
     ///
@@ -50,7 +50,7 @@ pub(crate) trait Api: Send + Sync + Sized + 'static {
     /// See also: Implementation Guidelines (<https://http-arena.com/docs/test-profiles/gateway/production-stack/implementation/>)
     fn api_items_get(
         &self,
-        req: ops::api_items_get::HandlerRequest<Self>,
+        req: ops::api_items_get::Request<Self>,
     ) -> impl Future<Output = Result<ops::api_items_get::Response, ApiError>> + Send;
     /// JWT-authenticated item update - the write workload, round-robin over IDs 1-20, which are also read so the cache churns. Parses `name`, `price` and `quantity` from the JSON body, runs `UPDATE items SET ... WHERE id = $1` in Postgres, then **invalidates cache key `item:{id}`** in every tier it uses, so the next read is a `MISS`. Returns `204 No Content` on success.
     ///
@@ -61,7 +61,7 @@ pub(crate) trait Api: Send + Sync + Sized + 'static {
     /// See also: Implementation Guidelines (<https://http-arena.com/docs/test-profiles/gateway/production-stack/implementation/>)
     fn api_items_post(
         &self,
-        req: ops::api_items_post::HandlerRequest<Self>,
+        req: ops::api_items_post::Request<Self>,
     ) -> impl Future<Output = Result<ops::api_items_post::Response, ApiError>> + Send;
     /// JWT-authenticated user profile read, 10% of the read workload. The edge proxy sets `X-User-Id` from the verified JWT `sub` claim; the framework reads this header and performs a cache-aside lookup on `user:{id}` (TTL ≤ 30 seconds) against the `users` table. The benchmark token belongs to user 42.
     ///
@@ -70,7 +70,7 @@ pub(crate) trait Api: Send + Sync + Sized + 'static {
     /// See also: Implementation Guidelines (<https://http-arena.com/docs/test-profiles/gateway/production-stack/implementation/>)
     fn api_me_get(
         &self,
-        req: ops::api_me_get::HandlerRequest<Self>,
+        req: ops::api_me_get::Request<Self>,
     ) -> impl Future<Output = Result<ops::api_me_get::Response, ApiError>> + Send;
 }
 use super::operations::Operation;
