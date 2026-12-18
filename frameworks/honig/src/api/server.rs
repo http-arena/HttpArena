@@ -4,8 +4,8 @@
     reason = "a binary serves part of the API: its webhooks and callbacks may go unused"
 )]
 use ::honig::__private::{
-    self, Arrived, BoxFuture, Call, Node, OperationSpec, Operations, Routed, Sealed,
-    Spans, Verdict, allowed_methods, find_method, node, normalize_path, problem_error,
+    self, Arrived, Call, Node, OperationSpec, Operations, Routed, Sealed, Spans, Verdict,
+    allowed_methods, find_method, node, normalize_path, problem_error,
 };
 use super::operations as ops;
 use ::honig::ApiError;
@@ -462,14 +462,14 @@ impl<A: Api> Operations for Routes<A> {
         _: &'static str,
         _: &'r str,
         _: &'r ::honig::Request,
-    ) -> BoxFuture<'r, Result<Verdict<()>, ::honig::ApiError>> {
+    ) -> ::honig::BoxFuture<'r, Result<Verdict<()>, ::honig::ApiError>> {
         Box::pin(std::future::ready(Ok(None)))
     }
     fn call(
         self: ::std::sync::Arc<Self>,
         req: ::honig::Request,
         call: OpCall<A>,
-    ) -> BoxFuture<'static, ::honig::Response> {
+    ) -> ::honig::BoxFuture<'static, ::honig::Response> {
         dispatch(self, req, call)
     }
 }
@@ -477,7 +477,7 @@ fn dispatch<A: Api>(
     routes: std::sync::Arc<Routes<A>>,
     req: ::honig::Request,
     call: OpCall<A>,
-) -> BoxFuture<'static, ::honig::Response> {
+) -> ::honig::BoxFuture<'static, ::honig::Response> {
     match call.operation() {
         Operation::BaselineGet => {
             Box::pin(call.serve(routes, Routes::api, req, baseline_get))
@@ -547,7 +547,7 @@ async fn echo_socket<A: Api>(
     )
 }
 type OpCall<A> = Call<
-    Option<::honig::SatisfiedSecurity<<Routes<A> as Operations>::Value>>,
+    Option<::honig::SecurityRequirement<<Routes<A> as Operations>::Value>>,
     Operation,
 >;
 static BASELINE_GET_OP: OperationSpec = OperationSpec {

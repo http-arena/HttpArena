@@ -5,7 +5,8 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use honig::websocket::{Close, HyperUpgrades};
+use honig::websocket::Close;
+use honig::websocket::hyper::Handoff;
 use honig::{ApiError, Rejection};
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::service::TowerToHyperService;
@@ -81,14 +82,14 @@ impl api::Api for Arc<Arena> {
                 && let Ok(bytes) = tokio::fs::read(format!("{path}.{suffix}")).await
             {
                 return Ok(ops::static_get::Response::ok(
-                    honig::Blob::from(bytes).with_media(content_type),
+                    honig::Blob::from(bytes).with_media_type(content_type),
                     Some(encoding),
                 ));
             }
         }
         match tokio::fs::read(&path).await {
             Ok(bytes) => {
-                Ok(ops::static_get::Response::ok(honig::Blob::from(bytes).with_media(content_type), None))
+                Ok(ops::static_get::Response::ok(honig::Blob::from(bytes).with_media_type(content_type), None))
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(ops::static_get::Response::NotFound),
             Err(e) => Err(e.into()),
@@ -405,10 +406,10 @@ fn main() {
     let arena = Arc::new(Arena { dataset: load_dataset() });
     // /parse takes small documents: 64 KiB keeps 32,768 of them in memory at once.
     let server = api::Server::new(arena).max_body_bytes_for(ops::Operation::ParsePost, 64 << 10);
-    // After `101 Switching Protocols` hyper hands over the connection: `HyperUpgrades` gives its bytes to the socket.
+    // After `101 Switching Protocols` hyper hands off the connection: `Handoff` gives its bytes to the socket.
     let api = tower::ServiceBuilder::new()
         .layer(compression())
-        .service(HyperUpgrades::new(server.into_service(), TokioExecutor::new()));
+        .service(Handoff::new(server.into_service(), TokioExecutor::new()));
     let tls = tls_config(b"http/1.1").map(|config| TlsAcceptor::from(Arc::new(config)));
     let h2 = tls_config(b"h2").map(|config| TlsAcceptor::from(Arc::new(config)));
     per_core(workers, move || {

@@ -60,8 +60,9 @@
     reason = "a binary keeps the functions of a library"
 )]
 pub(crate) use ::honig::{
-    ApiError, Blob, BuildError, Bytes, ClientError, HandlerRequest, Operation, Rejection,
-    Request, Response, SatisfiedSecurity, ServerUrl, Set, Unset, http, websocket,
+    ApiError, Blob, BoxFuture, BuildError, Bytes, ClientError, HandlerRequest, Operation,
+    Rejection, Request, Response, SecurityRequirement, ServerUrl, Set, Unset, http,
+    websocket,
 };
 pub(crate) mod types;
 pub(crate) mod operations;

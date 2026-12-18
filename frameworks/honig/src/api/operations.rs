@@ -654,7 +654,7 @@ pub(crate) mod echo_post {
             let DecoderInput { request: req, body, stream, .. } = incoming;
             check_media(Message::content_type(req), &["application/octet-stream"])?;
             Ok(Self {
-                body: if body.is_empty() && !stream.is_some()
+                body: if body.is_empty() && !stream.is_present()
                     && Message::header(req, "content-type").is_none()
                 {
                     None
@@ -1397,7 +1397,7 @@ pub(crate) mod spec_post {
                 &["application/octet-stream", "*/*"],
             )?;
             Ok(Self {
-                body: if body.is_empty() && !stream.is_some()
+                body: if body.is_empty() && !stream.is_present()
                     && Message::header(req, "content-type").is_none()
                 {
                     None
@@ -1776,7 +1776,7 @@ pub(crate) mod spec_headers_post {
                 &["application/octet-stream", "*/*"],
             )?;
             Ok(Self {
-                body: if body.is_empty() && !stream.is_some()
+                body: if body.is_empty() && !stream.is_present()
                     && Message::header(req, "content-type").is_none()
                 {
                     None
