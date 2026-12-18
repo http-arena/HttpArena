@@ -202,8 +202,12 @@ async fn spec_headers(headers: HeaderMap, _: Bytes) -> Media {
     Media::new("text/plain", body)
 }
 
+/// The arena's checks need only each answer's `Content-Type`, its framing and, for json-comp,
+/// its `Content-Encoding`; HTTP adds `Date`. No browser loads these answers as a page, so the
+/// entry sends no security headers and no default `Cache-Control`.
 fn app() -> App {
-    App::new(Routes::new()).api(url::api).per_core()
+    let policy = corten::security::Policy::new().without_security_headers().without_default_cache_control();
+    App::new(Routes::new()).api(url::api).policy(policy).per_core()
 }
 
 /// The certificate HttpArena mounts for the profiles over TLS, when it is there.

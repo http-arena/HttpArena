@@ -17,6 +17,9 @@ import (
 // 400, and a handshake for another path gets 404.
 func run(ctx context.Context) error {
 	config := websocket.DefaultConfig()
+	// The echo load is fixed ASCII text: skip the UTF-8 check of text frames,
+	// which the library defaults to utf8.Valid.
+	config.ValidateText = func([]byte) bool { return true }
 	config.Path = "/ws"
 	config.MaxMessageBytes = 64 << 10
 	config.HTTP.MaxHeaderBytes = 16 << 10

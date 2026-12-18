@@ -24,12 +24,12 @@ wrk_build_args() {
 
     case "$endpoint" in
         static-tls)
-            cmd+=(-t "$THREADS" -c "$conns" -d "$duration"
+            cmd+=(-t "$THREADS" -c "$conns" -d "$duration" --latency
                   -s "$REQUESTS_DIR/static-rotate.lua"
                   "https://localhost:$H1TLS_PORT")
             ;;
         json-tls)
-            cmd+=(-t "$THREADS" -c "$conns" -d "$duration"
+            cmd+=(-t "$THREADS" -c "$conns" -d "$duration" --latency
                   -s "$REQUESTS_DIR/json-tls-rotate.lua"
                   "https://localhost:$H1TLS_PORT")
             ;;
@@ -63,11 +63,14 @@ wrk_parse() {
     echo "rps=$(echo "$output" | grep -oP 'Requests/sec:\s+\K[\d.]+' | cut -d. -f1 || echo 0)"
 
     # "Latency   3.70ms    8.37ms 279.91ms   96.41%" — avg=$2, stdev=$3, max=$4.
-    # wrk exposes no percentiles without --latency, so use max ($4) as the tail.
     local lat
     lat=$(echo "$output" | grep "Latency" | head -1)
     echo "avg_lat=$(echo "$lat" | awk '{print $2}')"
-    echo "p99_lat=$(echo "$lat" | awk '{print $4}')"
+    # "     99%    4.13ms", printed under "Latency Distribution" with --latency.
+    # wrk records every request in its histogram with or without the flag, which
+    # only prints it. Without that line p99 stays empty: max is one request, not
+    # a percentile, as h2load_parse decides for h2load.
+    echo "p99_lat=$(echo "$output" | awk '$1 == "99%" {print $2; exit}')"
 
     echo "reconnects=0"
     echo "bandwidth=$(echo "$output" | grep -oP 'Transfer/sec:\s+\K\S+' | head -1 || echo 0)"

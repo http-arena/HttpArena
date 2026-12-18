@@ -71,7 +71,7 @@
             "description": "Sum of `a` and `b`",
             "content": {
               "text/plain": {
-                "schema": { "type": "integer", "format": "int32", "example": 55 }
+                "schema": { "type": "string", "example": "55" }
               }
             }
           }

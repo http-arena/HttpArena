@@ -45,10 +45,14 @@ The entry opts into HttpArena's `/resilience` suite (`"resilience": true` in `me
 `POST /parse` parses JSON, form and multipart bodies with Go's standard facilities and
 decompresses a gzip or deflate `Content-Encoding` body, for the suite's parser-differential
 attacks. The buffered and the decoded body are each capped at 4 MiB; a larger one answers 413.
-The resilience limits are `fib`'s (4 KiB headers, 4 KiB read buffers, 8 KiB streamed threshold
-and buffer, a 32 KiB plaintext HTTP/1 echo send cap, 2 s write timeout, the HTTP/2
-reset/control-frame budgets and 8 continuation frames), with each prefork child's pending send
-budget at 64 MiB and its h2c engine capped at 2048 connections; at most 32 `/parse` requests
+The resilience limits are `fib`'s (1 KiB headers, 4 KiB read buffers, 8 KiB streamed threshold
+and buffer, an 8 KiB plaintext HTTP/1 echo send cap and 4 KiB socket send buffer, a 2 s write
+ timeout on the HTTP/1.1-only TLS listeners (8081, 9000; the h2-capable configs have none,
+ since fib's h2 server arms a per-stream timer for WriteTimeout), the HTTP/2
+reset/control-frame budgets and 8 continuation frames), with the plaintext 8080 sockets also
+limited to an 8 KiB kernel receive buffer, each prefork child's pending send
+budget at 64 MiB and its h2c engine capped at 2048 connections (1 MiB per-connection send
+queue like the main engine; 64 KiB closed healthy 32-stream JSON bursts); at most 32 `/parse` requests
 parse at once per child. A plaintext HTTP/1 GET of a static file larger than 32 KiB without
 encoding, range or condition goes by sendfile and is reset after 100 ms, as in `fib`.
 

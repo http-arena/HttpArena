@@ -7,11 +7,11 @@ use valk.sync
         sync.delay(ms, fn() {
             resp_buf.clear()
             resp_buf.write_uint_ascii(ms)
-            pending.send(resp_buf.view(0, resp_buf.length), 200, "text/plain")
+            pending.send(resp_buf, 200, "text/plain")
         })
         return
     }
     resp_buf.clear()
     resp_buf.write_uint_ascii(ms)
-    ctx.res.send(resp_buf.view(0, resp_buf.length), 200, "text/plain")
+    ctx.res.send(resp_buf, 200, "text/plain")
 }
