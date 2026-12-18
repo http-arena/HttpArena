@@ -5,7 +5,7 @@ JAVA_OPTS=(
   -server
   -Xms4g
   -Xmx6g
-  -XX:+UseZGC
+  -XX:+UseG1GC
   -XX:+AlwaysPreTouch
   --enable-native-access=ALL-UNNAMED
   -Dio.netty.leakDetection.level=disabled

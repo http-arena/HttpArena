@@ -25,7 +25,7 @@ cp leaderboard/data.js "$out/data.js"
 if [ -d leaderboard/rounds ]; then cp -r leaderboard/rounds "$out/rounds"; fi       # archived rounds, loaded by the board on ?round=<id>
 cp leaderboard/search.js "$out/search.js"                                   # plain-text Knowledge Base index for the board's page search
 if [ "$logs" = 1 ]; then cp -r static/logs "$out/logs"; fi                  # run logs, served at /logs/
-for f in openapi.json openapi-gateway.json; do [ -f "static/$f" ] && cp "static/$f" "$out/$f"; done   # OpenAPI specs linked from the docs
+for f in openapi.json openapi-gateway.json asyncapi.json; do [ -f "static/$f" ] && cp "static/$f" "$out/$f"; done   # OpenAPI and AsyncAPI specs linked from the docs
 cp -r root/. "$out/"                                                        # 404.html, robots.txt, favicon.ico/.svg, and the /leaderboard/ -> / redirect
 cp -r generated/docs "$out/docs"                                            # pre-rendered Knowledge Base pages (real /docs/<id>/ URLs) + docs.css
 cp generated/sitemap.xml "$out/sitemap.xml"                                 # root + every /docs/<id>/ (generated, replaces the old static one)

@@ -3,7 +3,7 @@
   "info": {
     "title": "HTTP Arena API",
     "version": "2.0.0",
-    "description": "Endpoint contract for HTTP Arena benchmark implementations.\n\nEach path is used by one or more test profiles. Frameworks must implement the endpoints for every profile they subscribe to in `meta.json`, following the **Standard** or **Tuned** rules documented per operation (plus the **Engine** or **Infrastructure** rules where an entry is of that kind). The validation script (`validate.sh`) runs these endpoints against a live server before any benchmark results are accepted. Most parameters it sends are drawn at random on every run, so a response prepared in advance cannot pass.\n\nAll numeric fields are integers - no floats. JSON responses use lowercase field names. Endpoints that query Postgres return HTTP 200 with an empty list rather than an error when no rows match or the database is unavailable.\n\n**Port mapping:**\n- `8080` - HTTP/1.1 plaintext (baseline, limited-conn, async, json-comp, async-db, fortunes, the latency profiles and the WebSocket profiles) and cleartext HTTP/2 for gRPC (unary-grpc)\n- `8081` - HTTP/1.1 + TLS, ALPN `http/1.1` (json-tls, static-tls, 8gbit)\n- `8082` - HTTP/2 cleartext with prior knowledge (baseline-h2c, json-h2c)\n- `8443` - HTTP/2 + TLS over TCP (baseline-h2, static-h2, unary-grpc-tls) and HTTP/3 over QUIC on UDP (baseline-h3, static-h3)\n- `9000` - opt-in TLS hardening listener (`\"tls_check\": true` in `meta.json`), HTTP/1.1 + TLS with its own certificate directory `/certs-tls`. Validation only, nothing is measured.\n\nTLS certificates are mounted at `/certs/server.crt` and `/certs/server.key`. The dataset is mounted at `/data/dataset.json` and the static files at `/data/static/`.\n\nThe **gRPC** call is described in protobuf, in [`requests/benchmark.proto`](https://github.com/http-arena/HttpArena/blob/main/requests/benchmark.proto), and **WebSocket** endpoints cannot be fully modeled in OpenAPI 3.0: their contracts are described in the operation descriptions and linked documentation.\n\nGateway and production-stack endpoints are documented in the separate [gateway spec](/openapi-gateway.json).",
+    "description": "Endpoint contract for HTTP Arena benchmark implementations.\n\nEach path is used by one or more test profiles. Frameworks must implement the endpoints for every profile they subscribe to in `meta.json`, following the **Standard** or **Tuned** rules documented per operation (plus the **Engine** or **Infrastructure** rules where an entry is of that kind). The validation script (`validate.sh`) runs these endpoints against a live server before any benchmark results are accepted. Most parameters it sends are drawn at random on every run, so a response prepared in advance cannot pass.\n\nAll numeric fields are integers - no floats. JSON responses use lowercase field names. Endpoints that query Postgres return HTTP 200 with an empty list rather than an error when no rows match or the database is unavailable.\n\n**Port mapping:**\n- `8080` - HTTP/1.1 plaintext (baseline, limited-conn, async, json-comp, async-db, fortunes, the latency profiles and the WebSocket profiles) and cleartext HTTP/2 for gRPC (unary-grpc)\n- `8081` - HTTP/1.1 + TLS, ALPN `http/1.1` (json-tls, static-tls, 8gbit)\n- `8082` - HTTP/2 cleartext with prior knowledge (baseline-h2c, json-h2c)\n- `8443` - HTTP/2 + TLS over TCP (baseline-h2, static-h2, unary-grpc-tls) and HTTP/3 over QUIC on UDP (baseline-h3, static-h3)\n- `9000` - opt-in TLS hardening listener (`\"tls_check\": true` in `meta.json`), HTTP/1.1 + TLS with its own certificate directory `/certs-tls`. Validation only, nothing is measured.\n\nTLS certificates are mounted at `/certs/server.crt` and `/certs/server.key`. The dataset is mounted at `/data/dataset.json` and the static files at `/data/static/`.\n\nThe **gRPC** call is described in protobuf, in [`requests/benchmark.proto`](https://github.com/http-arena/HttpArena/blob/main/requests/benchmark.proto), and the **WebSocket** echo is described in AsyncAPI, in the [WebSocket spec](/asyncapi.json).\n\nGateway and production-stack endpoints are documented in the separate [gateway spec](/openapi-gateway.json).",
     "contact": {
       "name": "HTTP Arena on GitHub",
       "url": "https://github.com/MDA2AV/HttpArena"
@@ -50,12 +50,6 @@
       "name": "gRPC",
       "tags": [
         "gRPC Unary"
-      ]
-    },
-    {
-      "name": "WebSocket",
-      "tags": [
-        "WebSocket Echo"
       ]
     },
     {
@@ -198,14 +192,6 @@
       "externalDocs": {
         "description": "Test Profile",
         "url": "https://http-arena.com/docs/test-profiles/grpc/unary/"
-      }
-    },
-    {
-      "name": "WebSocket Echo",
-      "description": "WebSocket echo benchmark. Each connection upgrades via HTTP/1.1, then exchanges `\"hello\"` text frames. Three profiles share the `/ws` endpoint: **echo-ws** (one message in flight), **echo-ws-pipeline** (16 messages in flight) and **echo-ws-limited** (connection closed and re-upgraded after 10 messages). Note: the message exchange after the `101` response cannot be modeled in OpenAPI 3.0 - only the HTTP upgrade handshake is documented here.",
-      "externalDocs": {
-        "description": "Test Profile",
-        "url": "https://http-arena.com/docs/test-profiles/ws/echo/"
       }
     },
     {
@@ -921,104 +907,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/ws": {
-      "servers": [
-        {
-          "url": "http://localhost:8080",
-          "description": "HTTP/1.1 plaintext (upgraded to WebSocket)"
-        }
-      ],
-      "get": {
-        "tags": [
-          "WebSocket Echo"
-        ],
-        "summary": "WebSocket upgrade - echo server",
-        "description": "Upgrades the connection to the WebSocket protocol (RFC 6455). After the `101 Switching Protocols` response, the server echoes every received message back unchanged, with the same opcode - text frames as text, binary frames as binary. The load generator sends text frames containing `\"hello\"` (5 bytes):\n\n- **echo-ws** - one message in flight per connection (512, 4,096 and 16,384 connections)\n- **echo-ws-pipeline** - 16 messages sent back-to-back, then 16 echoes read\n- **echo-ws-limited** - 10 messages per connection, then the connection is closed and a new one upgraded (512 and 4,096 connections)\n\n`Sec-WebSocket-Accept` must be computed per connection from the client's `Sec-WebSocket-Key`. Validation also checks binary echo, several messages in a row, a clean close handshake, and that a plain `GET /ws` without upgrade headers gets a 4xx (or a closed connection) without taking the server down.\n\nOpenAPI 3.0 cannot model the WebSocket message exchange that follows the upgrade. Only the HTTP handshake is documented here.\n\nThe rules for each entry type and mode are in each profile's Implementation Guidelines: [Echo](https://http-arena.com/docs/test-profiles/ws/echo/implementation/), [Echo Pipelined](https://http-arena.com/docs/test-profiles/ws/echo-pipeline/implementation/), [Echo Short-lived](https://http-arena.com/docs/test-profiles/ws/echo-limited/implementation/).",
-        "operationId": "wsUpgrade",
-        "externalDocs": {
-          "description": "Implementation Guidelines",
-          "url": "https://http-arena.com/docs/test-profiles/ws/echo/implementation/"
-        },
-        "parameters": [
-          {
-            "name": "Upgrade",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "websocket"
-              ]
-            }
-          },
-          {
-            "name": "Connection",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "Upgrade"
-              ]
-            }
-          },
-          {
-            "name": "Sec-WebSocket-Key",
-            "in": "header",
-            "required": true,
-            "description": "Base64-encoded 16-byte random nonce",
-            "schema": {
-              "type": "string",
-              "example": "dGhlIHNhbXBsZSBub25jZQ=="
-            }
-          },
-          {
-            "name": "Sec-WebSocket-Version",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "13"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "101": {
-            "description": "Switching Protocols - WebSocket connection established. The connection switches to WebSocket framing; subsequent communication is not HTTP.",
-            "headers": {
-              "Upgrade": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "websocket"
-                  ]
-                }
-              },
-              "Connection": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "Upgrade"
-                  ]
-                }
-              },
-              "Sec-WebSocket-Accept": {
-                "description": "SHA-1 of the client nonce concatenated with the WebSocket GUID, base64-encoded",
-                "schema": {
-                  "type": "string",
-                  "example": "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Request to `/ws` without valid upgrade headers (`426 Upgrade Required` or another 4xx is equally acceptable)"
           }
         }
       }

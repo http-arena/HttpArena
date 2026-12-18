@@ -508,7 +508,7 @@
   },
   "corten": {
     "dir": "corten",
-    "description": "Corten is a server-rendered web framework running on Corten's own HTTP/1.1 connection. Uses typed routes for paths and query parameters, Json for JSON bodies and responses, and Corten's own per-request compression, with the default security headers, host and origin checks, and deadlines. The json profile's documents are read into serde_json's Value, with serde_json's float_roundtrip feature on so every fraction comes back as the same double. Both listeners use the documented per-core event loops for concurrent timers and I/O on Linux. Built with fat LTO, one codegen unit and Corten's opt-in profile-guided optimization. Training uses HttpArena's own request values (baseline POST body 20; 10 ms delays; JSON counts and multipliers; gzip, br; and 10 KiB TLS echoes), with varied baseline query values and generated data, echo bytes and JSON documents. Runs with jemalloc as in the starter image.",
+    "description": "Corten is a server-rendered web framework running on Corten's own HTTP/1.1 connection. Uses typed routes for paths and query parameters, Json for JSON bodies and responses, and Corten's own per-request compression, with the host and origin checks and deadlines, and no security headers or default Cache-Control (Policy::without_security_headers and without_default_cache_control): an answer carries what the arena checks and HTTP needs. The json profile's documents are read into serde_json's Value, with serde_json's float_roundtrip feature on so every fraction comes back as the same double. Both listeners use the documented per-core event loops for concurrent timers and I/O on Linux. Built with fat LTO, one codegen unit and Corten's opt-in profile-guided optimization. Training uses HttpArena's own request values (baseline POST body 20; 10 ms delays; JSON counts and multipliers; gzip, br; and 10 KiB TLS echoes), with varied baseline query values and generated data, echo bytes and JSON documents. Runs with jemalloc as in the starter image.",
     "repo": "https://github.com/corten-run/corten",
     "type": "experimental",
     "engine": "corten",
@@ -3045,7 +3045,7 @@
   },
   "toxi": {
     "dir": "toxi",
-    "description": "Modular Rust web framework with typed request extractors.",
+    "description": "Modular Rust web framework with typed request extractors and its own HTTP/1.1 codec.",
     "repo": "https://github.com/meshackbahati/toxi",
     "type": "experimental",
     "engine": "hyper",
@@ -3108,7 +3108,7 @@
   },
   "uio-http1": {
     "dir": "uio-http1",
-    "description": "uhttp on uio v1.11.0, pure-async HTTP/1.1 server with SO_REUSEPORT across uio's event loops, 1 MiB MaxBodyBytes, bounded per-connection MaxOutboundBuffered (32 KiB plaintext / 256 KiB TLS), and stall timeouts (10s body, 2s/5s write). Routing and path/query binding go through uhttp.ServeMux and uhttp.Request; each connection's turn parses requests with zero-copy head views (batching consecutive bodyless keep-alive pipelined requests) and dispatches handlers onto uio's elastic work-borrowing shardpool executor without a goroutine per connection. /delay suspends requests via uhttp.Defer and Go runtime timers; /echo streams bodies via Request.SpliceTo; /json serializes with encoding/json behind uhttp/middleware.CompressWith (gzip); /static streams from disk per request via ResponseWriter.SendFile and bounded write buffers, selecting pre-compressed .br/.gz siblings from Accept-Encoding. TLS on :8081 and live-rotatable TLS on :9000 run through utls (ALPN http/1.1, TLS 1.2/1.3 AEAD suites). /async-db and /fortunes share a pgxpool sized from DATABASE_MAX_CONN, with /fortunes rendered per request through a-h/templ.",
+    "description": "uhttp on uio v1.11.1, pure-async HTTP/1.1 server with SO_REUSEPORT across uio's event loops, 1 MiB MaxBodyBytes, bounded per-connection MaxOutboundBuffered (32 KiB plaintext / 256 KiB TLS), and stall timeouts (10s body, 2s/5s write). Routing and path/query binding go through uhttp.ServeMux and uhttp.Request; each connection's turn parses requests with zero-copy head views (batching consecutive bodyless keep-alive pipelined requests) and dispatches handlers onto uio's elastic work-borrowing shardpool executor without a goroutine per connection. /delay suspends requests via uhttp.Defer and Go runtime timers; /echo streams bodies via Request.SpliceTo; /json serializes with encoding/json/v2 behind uhttp/middleware.CompressWith (gzip); /static reads from disk per request (ResponseWriter.SendFile on plaintext, pooled direct read + Write on TLS so headers and body coalesce into TLS records), selecting pre-compressed .br/.gz siblings from Accept-Encoding. TLS on :8081 and live-rotatable TLS on :9000 run through utls (ALPN http/1.1, TLS 1.2/1.3 AEAD suites). /async-db and /fortunes share a pgxpool sized from DATABASE_MAX_CONN and offload blocking queries via uhttp.Defer, with /fortunes rendered per request through a-h/templ.",
     "repo": "https://github.com/urpc/uio",
     "type": "experimental",
     "engine": "uio",
@@ -3122,7 +3122,7 @@
   },
   "uio-ws": {
     "dir": "uio-ws",
-    "description": "uws WebSocket echo on uio v1.11.0: the RFC 6455 handshake and frame parser run in the connection's own I/O task on uio's edge-triggered event loops (default one per four Ps, up to eight), so each message is parsed from the buffer its task read into and echoed from that task with no goroutine per connection; a read round's replies leave coalesced in one write, and a send the socket refuses is finished by the next write turn without pausing the read. A SO_REUSEPORT listener group puts each upgrade on the loop that runs its connection. Bounded upgrade headers (8 KiB), frame/message size (64 KiB), and per-connection outbound queue (64 KiB).",
+    "description": "uws WebSocket echo on uio v1.11.1: the RFC 6455 handshake and frame parser run in the connection's own I/O task on uio's edge-triggered event loops (default one per four Ps, up to eight), so each message is parsed from the buffer its task read into and echoed from that task with no goroutine per connection; a read round's replies leave coalesced in one write, and a send the socket refuses is finished by the next write turn without pausing the read. A SO_REUSEPORT listener group puts each upgrade on the loop that runs its connection. Bounded upgrade headers (8 KiB), frame/message size (64 KiB), and per-connection outbound queue (128 KiB).",
     "repo": "https://github.com/urpc/uio",
     "type": "experimental",
     "engine": "uio",

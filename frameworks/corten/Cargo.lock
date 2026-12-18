@@ -70,13 +70,13 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "corten-macros"
-version = "0.3.0"
-source = "git+https://github.com/corten-run/corten?rev=282ab54baae279928565e5feba48da5655f1b5d2#282ab54baae279928565e5feba48da5655f1b5d2"
+version = "0.5.0"
+source = "git+https://github.com/corten-run/corten?rev=94de1cca002fc29b93875356f5049fed3e49810d#94de1cca002fc29b93875356f5049fed3e49810d"
 
 [[package]]
 name = "corten-run"
-version = "0.3.0"
-source = "git+https://github.com/corten-run/corten?rev=282ab54baae279928565e5feba48da5655f1b5d2#282ab54baae279928565e5feba48da5655f1b5d2"
+version = "0.5.0"
+source = "git+https://github.com/corten-run/corten?rev=94de1cca002fc29b93875356f5049fed3e49810d#94de1cca002fc29b93875356f5049fed3e49810d"
 dependencies = [
  "brotli",
  "bytes",
@@ -121,7 +121,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
