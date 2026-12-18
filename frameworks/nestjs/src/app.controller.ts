@@ -91,6 +91,7 @@ export class AppController {
   // `isObject(body) ? res.json(body) : res.send(String(body))`, and a Buffer is
   // an object - so a returned Buffer comes back as {"type":"Buffer","data":[...]}.
   @Post('echo')
+  @HttpCode(200)
   async echoBody(@Req() req: Request, @Res() res: Response): Promise<void> {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(Buffer.from(chunk));
