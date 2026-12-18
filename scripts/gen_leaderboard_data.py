@@ -17,6 +17,7 @@ Run after scripts/rebuild_site_data.py (or any time site/data changes):
 from __future__ import annotations
 import functools
 import json
+import math
 import os
 import re
 import shutil
@@ -1220,8 +1221,10 @@ def write_sitemap(content, fw_entries=(), lang_pages=(), compare_pages=(), views
 #     useMem=false   rescale=false   showTuned=true   q=''
 #
 # so the only client-side knob left is the type filter, which the leagues below
-# reproduce. If the board's defaults or its scoring change, change this too;
-# check-badge-parity.js diffs the two and is what should catch the drift.
+# reproduce. The one exception is the -mem set, ranked with useMem=true: the
+# board's Memory efficiency toggle, which its links turn on with mem=1. If the
+# board's defaults or its scoring change, change this too;
+# check_badge_parity.js diffs the two and is what should catch the drift.
 
 BADGE_OUT = GEN / "badge"
 
@@ -1469,7 +1472,7 @@ def _ranked(rows):
 
 
 def badge_composite(agg, profiles, meta, scope, types, show_tuned=True, lang=None,
-                    fw_lang=None):
+                    fw_lang=None, use_mem=False):
     """Composite scores for one family and one league, best first.
 
     Port of computeComposite(). `show_tuned` and `lang` are the board's two
@@ -1478,6 +1481,10 @@ def badge_composite(agg, profiles, meta, scope, types, show_tuned=True, lang=Non
     maxima below are deliberately taken over the whole league — that is what
     keeps a framework's number identical whether or not tuned entries are in
     view, and what stops the badge disagreeing with the page it links to.
+
+    `use_mem` is the board's Memory efficiency toggle (state.useMem, mem=1 in
+    its address). Unlike the two filters it is a rescore: the same rows, with a
+    bonus for memory efficiency on top of each throughput profile.
     """
     prof = {p["id"]: p for p in profiles}
     pids = [p["id"] for p in profiles
@@ -1517,6 +1524,17 @@ def badge_composite(agg, profiles, meta, scope, types, show_tuned=True, lang=Non
                 (ls.get(fw, 0.0) for fw in A["avg"].get(pid, {}) if in_league(fw)),
                 default=0.0)
 
+    # Leading memory efficiency per profile, sqrt(rps) per MiB, on the same
+    # eligibility basis as max_r. Mirrors maxME in computeComposite().
+    max_me = {}
+    if use_mem:
+        for pid in pids:
+            max_me[pid] = max(
+                (math.sqrt(rps) / A["mem"][pid][fw]
+                 for fw, rps in A["avg"].get(pid, {}).items()
+                 if in_league(fw) and rps > 0 and A["mem"][pid][fw] > 0),
+                default=0.0)
+
     rows = []
     fwset = {fw for pid in pids for fw in A["avg"].get(pid, {})}
     for fw in fwset:
@@ -1552,7 +1570,16 @@ def badge_composite(agg, profiles, meta, scope, types, show_tuned=True, lang=Non
                         if _m > 0:
                             score += ((lat_scores(pid).get(fw, 0.0) / _m) * 1000) * w
                     else:
-                        score += ((eff(pid, fw) / max_r[pid]) * 1000) * w
+                        sc = (eff(pid, fw) / max_r[pid]) * 1000
+                        # The memory bonus: up to 500 more, for the profile's
+                        # most memory-efficient entry, and none for an entry
+                        # with no memory figure. As on the board, the
+                        # fixed-rate profiles above take no bonus.
+                        if use_mem and max_me[pid] > 0:
+                            m = A["mem"][pid].get(fw, 0)
+                            if m > 0:
+                                sc += (math.sqrt(rps) / m / max_me[pid]) * 1000 * 0.5
+                        score += sc * w
         if any_result:
             rows.append((fw, score * _cmp_factor(meta, fw, scope)))
     rows.sort(key=lambda r: (-r[1], r[0]))
@@ -1577,7 +1604,7 @@ def _fw_languages(results):
     return lang
 
 
-def _badge_link(scope, types, lang=None, show_tuned=False):
+def _badge_link(scope, types, lang=None, show_tuned=False, use_mem=False):
     """Deep link to the board view the rank was taken in — the whole field, not
     the one entry. Following a badge should show what "#6 of 83" was measured
     against; filtering to the framework alone just restates the badge.
@@ -1601,6 +1628,10 @@ def _badge_link(scope, types, lang=None, show_tuned=False):
         # and engine, so q=C pulls in 73 of 78 entries and q=V pulls 33 — the
         # denominator would not survive being counted.
         parts.append("lang=" + quote(lang, safe=""))
+    if use_mem:
+        # The board sets its Memory efficiency toggle from the address alone,
+        # mem=1 on and anything else off, so only the -mem badges write it.
+        parts.append("mem=1")
     return SITE + _view_url(scope) + "#" + "&".join(parts)
 
 
@@ -1622,16 +1653,20 @@ def _badge_color(rank, total):
 def write_badges(profiles, results, meta):
     """shields.io endpoint documents, plus an index of everything written.
 
-    Path is /badge/<framework>/<family>[-<language>][-with-tuned].json:
+    Path is /badge/<framework>/<family>[-<language>][-with-tuned][-mem].json:
 
         h1.json                  rank among standard entries      (the default)
         h1-with-tuned.json       rank with tuned entries counted
         h1-rust.json             ...same, narrowed to one language
         h1-rust-with-tuned.json
+        h1-mem.json              any of these with -mem: ranked with the board's
+                                 Memory efficiency toggle on (mem=1)
 
-    Both suffixes are filters, not rescores: same scores, same order, a smaller
-    field. That is what the board does with rescale off, so a badge and the page
-    it links to never disagree about who is ahead of whom.
+    The language and tuned suffixes are filters, not rescores: same scores, same
+    order, a smaller field. That is what the board does with rescale off, so a
+    badge and the page it links to never disagree about who is ahead of whom.
+    -mem is a rescore: the same field, ranked on the composite with the memory
+    bonus, and its link opens the board with the toggle on.
 
     The default excludes tuned entries, so the number compares like-for-like
     against stock configurations. A tuned entry has no place in that field, so
@@ -1658,7 +1693,7 @@ def write_badges(profiles, results, meta):
     is_tuned = lambda fw: meta.get(fw, {}).get("mode", "standard") == "tuned"
 
     def emit(fw, scope, types, rank, total, score, lang=None, with_tuned=False,
-             alias=False):
+             alias=False, use_mem=False):
         """One endpoint document + its index entry.
 
         `alias` writes the default filename for a tuned entry, whose ranking can
@@ -1667,10 +1702,14 @@ def write_badges(profiles, results, meta):
         nonlocal written
         slug, tier = _slug(fw), meta.get(fw, {}).get("type", "emerging")
         name = scope + (f"-{_lang_slug(lang)}" if lang else "") \
-                     + ("-with-tuned" if with_tuned and not alias else "")
+                     + ("-with-tuned" if with_tuned and not alias else "") \
+                     + ("-mem" if use_mem else "")
+        # The -mem badge ranks on another score, so it says so: two badges
+        # with one label and different ranks would read as a contradiction.
+        label = "HTTP Arena " + FAMILY_LABEL[scope] + (" + memory" if use_mem else "")
         doc = {
             "schemaVersion": 1,
-            "label": "HTTP Arena " + FAMILY_LABEL[scope],
+            "label": label,
             "message": f"#{rank} of {total}" + (f" ({lang})" if lang else ""),
             "color": _badge_color(rank, total),
             "labelColor": TYPE_COLOR.get(tier, TYPE_COLOR_FALLBACK),
@@ -1683,19 +1722,21 @@ def write_badges(profiles, results, meta):
         # The maintainer should not have to assemble any of this: the index
         # carries the finished line to paste, deep-linked to the view that
         # produced the number.
-        link = _badge_link(scope, types, lang, with_tuned)
+        link = _badge_link(scope, types, lang, with_tuned, use_mem)
         shield = f"https://img.shields.io/endpoint?url={SITE}/badge/{slug}/{name}.json"
         e = index.setdefault(slug, {"framework": fw, "type": tier,
                                     "language": fw_lang.get(fw, ""),
                                     "tuned": is_tuned(fw), "scopes": {}})
         entry = {"rank": rank, "of": total, "score": round(score, 1), "link": link,
-                 "markdown": f"[![HTTP Arena {FAMILY_LABEL[scope]}]({shield})]({link})"}
+                 "markdown": f"[![{label}]({shield})]({link})"}
         key = ("withTuned" if with_tuned and not alias else "default")
         if lang:
             key = "byLanguage" + ("WithTuned" if with_tuned and not alias else "")
+        # defaultMem, withTunedMem, byLanguageMem, byLanguageWithTunedMem
+        key += "Mem" if use_mem else ""
         e["scopes"].setdefault(scope, {})[key] = entry
 
-    def publish(rows, scope, types, lang, with_tuned):
+    def publish(rows, scope, types, lang, with_tuned, use_mem):
         if len(rows) < BADGE_MIN_FIELD:
             return
         for fw, rank, total, score in _ranked(rows):
@@ -1708,20 +1749,23 @@ def write_badges(profiles, results, meta):
             # place in the tuned-inclusive one is also what its default URL
             # serves. Written twice rather than left to 404.
             if with_tuned and is_tuned(fw):
-                emit(fw, scope, types, rank, total, score, lang, True, alias=True)
-            emit(fw, scope, types, rank, total, score, lang, with_tuned)
+                emit(fw, scope, types, rank, total, score, lang, True, alias=True,
+                     use_mem=use_mem)
+            emit(fw, scope, types, rank, total, score, lang, with_tuned,
+                 use_mem=use_mem)
 
-    for scope in FAMILY_LABEL:
-        for types in LEAGUES:
-            for with_tuned in (False, True):
-                rows = badge_composite(agg, profiles, meta, scope, types,
-                                       show_tuned=with_tuned)
-                publish(rows, scope, types, None, with_tuned)
-                for lang in sorted({fw_lang.get(fw, "") for fw, _ in rows} - {""}):
-                    sub = badge_composite(agg, profiles, meta, scope, types,
-                                          show_tuned=with_tuned, lang=lang,
-                                          fw_lang=fw_lang)
-                    publish(sub, scope, types, lang, with_tuned)
+    for use_mem in (False, True):
+        for scope in FAMILY_LABEL:
+            for types in LEAGUES:
+                for with_tuned in (False, True):
+                    rows = badge_composite(agg, profiles, meta, scope, types,
+                                           show_tuned=with_tuned, use_mem=use_mem)
+                    publish(rows, scope, types, None, with_tuned, use_mem)
+                    for lang in sorted({fw_lang.get(fw, "") for fw, _ in rows} - {""}):
+                        sub = badge_composite(agg, profiles, meta, scope, types,
+                                              show_tuned=with_tuned, lang=lang,
+                                              fw_lang=fw_lang, use_mem=use_mem)
+                        publish(sub, scope, types, lang, with_tuned, use_mem)
 
     BADGE_OUT.mkdir(parents=True, exist_ok=True)
     (BADGE_OUT / "index.json").write_text(
@@ -2137,11 +2181,18 @@ def write_llms_txt(tree, content, families, fw_lang, current, round_name, profil
 # The rules are the Knowledge Base, not a copy of it. A page that states rules says whom they
 # bind in its front matter, `rules: <scope>`. Each `##` section of such a page is one rule,
 # named <page>#<the heading's id on the site>, so a review can cite it by a link that opens
-# on it. Every profile's type-rules box, Implementation Guidelines and Validation page go
-# beside them, and add-framework/reviewing/ is the procedure. site/lambda/Review.cs serves
-# the published file to agents; nothing in it is written anywhere else.
+# on it, and a section opens with its rule: that first sentence is the rule's line in an
+# entry's checklist. Every profile's type-rules box, and its Implementation Guidelines and
+# Validation page cut at their headings, go beside them, and add-framework/reviewing/ is the
+# procedure. site/lambda/Review.cs serves the published file to agents; nothing in it is
+# written anywhere else.
 
 RULE_SCOPES = ("all", "framework", "standard", "tuned", "engine", "infrastructure")
+# the sections of a profile's pages on how it is run and scored, and how to run it, rather than on
+# what the server does: the site shows them, and the review server's profile() leaves them out
+PROFILE_RUN_SECTIONS = {"parameters", "scoring", "what-it-measures", "what-is-measured",
+                        "what-this-test-measures", "checked-while-the-benchmark-runs",
+                        "running-locally", "try-it"}
 RULE_REVIEW = "add-framework/reviewing"
 RULE_META = "add-framework/meta-json"
 RULE_SPEC = "test-profiles/compliance/implementation"
@@ -2233,6 +2284,60 @@ def _rule_sections(key, title, md, url):
     return out
 
 
+def _opening_sentence(md):
+    """The sentence a rule section opens with, as plain text: code kept, links reduced to their
+    labels. "" where the section opens with a list, a table or anything else but a sentence."""
+    body = md.partition("\n")[2] if md.startswith("## ") else md
+    lines = []
+    for line in body.strip().split("\n"):
+        # a list, a table, a quote or code ends the paragraph: the docs start a list on the next line
+        if not line.strip() or re.match(r"\s*([-*+>]\s|\d+[.)]\s|\||```)", line):
+            break
+        lines.append(line.strip())
+    code = r"``.+?``|`[^`\n]*`"
+    text = re.sub(r"(%s)|(?<!!)\[((?:[^\]`]|`[^`\n]*`)+)\]\([^)\s]+\)" % code,
+                  lambda m: m.group(1) or m.group(2), " ".join(lines))
+    # outside code, a star is emphasis
+    text = re.sub(r"(%s)|\*" % code, lambda m: m.group(1) or "", text)
+    # the first full stop that ends a sentence, outside code and past "e.g." and its kind
+    masked = re.sub(code, lambda m: "x" * len(m.group(0)), text)
+    end = re.search(r"(?<!\be\.g)(?<!\bi\.e)(?<!\betc)(?<!\bvs)[.!?](?=\s|$)", masked)
+    return text[:end.end()] if end else text
+
+
+def _page_sections(page, url, md):
+    """A profile's page cut at its `##` and `###` headings, each with the anchor it has on the site;
+    the text above the first is the page's own. A section on how the profile is run or scored, and
+    one below it, is no part of the contract."""
+    out, head, level, buf, fence, run_parent = [], None, 0, [], False, False
+
+    def flush():
+        text = "\n".join(buf).strip()
+        if head is None:
+            if text:
+                out.append({"page": page, "anchor": "", "level": 0, "title": "", "url": url,
+                            "markdown": text, "contract": True})
+            return
+        anchor = _slug(head)
+        run = anchor in PROFILE_RUN_SECTIONS or (level == 3 and run_parent)
+        out.append({"page": page, "anchor": anchor, "level": level, "title": head, "url": url + "#" + anchor,
+                    "markdown": "#" * level + " " + head + ("\n\n" + text if text else ""), "contract": not run})
+
+    for line in md.split("\n"):
+        if line.startswith("```"):
+            fence = not fence
+        heading = None if fence else re.match(r"(#{2,3}) (.*)$", line)
+        if heading:
+            flush()
+            level, head, buf = len(heading.group(1)), heading.group(2).strip(), []
+            if level == 2:
+                run_parent = _slug(head) in PROFILE_RUN_SECTIONS
+            continue
+        buf.append(line)
+    flush()
+    return out
+
+
 def build_rulebook():
     """The rulebook as one document: the rule pages, every profile's rules, contract and
     validation, the review procedure, and what meta.json may hold."""
@@ -2257,6 +2362,14 @@ def build_rulebook():
             return {}, md(did, raw)
         rules = {k: md(did, v) for k, v in _attrs(box.group(1)).items() if k in dict(TYPE_RULE_LABELS) and v.strip()}
         return rules, md(did, raw[:box.start()] + raw[box.end():])
+
+    def sections(did, contract):
+        """A profile's Implementation Guidelines, the box taken out, and its Validation page, cut at
+        their headings so that a link to one section finds it; and the Validation page's link."""
+        vdid = did.rsplit("/", 1)[0] + "/validation"
+        vurl = SITE + _doc_url(vdid) if vdid in source else ""
+        return (_page_sections("implementation", SITE + _doc_url(did), contract)
+                + (_page_sections("validation", vurl, md(vdid)) if vurl else [])), vurl
 
     rule_pages, keys = [], set()
     # by whom they bind, widest first, and the implementation rules ahead of the pages beside them
@@ -2283,16 +2396,21 @@ def build_rulebook():
         unknown = [pid for pid in bound if pid not in PROFILE_DOC]
         if unknown:
             raise SystemExit(f"{p.relative_to(ROOT)}: rules_profiles names no profile: {', '.join(unknown)}")
+        index = _front(p, "rules_index") == "true"
+        rules = _rule_sections(key, title, md(did), url)
+        if not index:
+            # the rule's line in an entry's checklist; a page of reference is listed by its headings
+            for rule in rules:
+                rule["check"] = _opening_sentence(rule["markdown"])
         rule_pages.append({"key": key, "title": title, "scope": scope, "url": url, "profiles": bound,
-                           "index": _front(p, "rules_index") == "true",
-                           "rules": _rule_sections(key, title, md(did), url)})
+                           "index": index, "rules": rules})
 
     profiles = []
     for cat, rows in CATALOG:
         for pid, label, blurb, _explorer, _scored, s, es, is_ in rows:
             did = PROFILE_DOC[pid]
-            vdid = did.rsplit("/", 1)[0] + "/validation"
             rules, contract = boxed(did)
+            cut, vurl = sections(did, contract)
             profiles.append({
                 "id": pid, "label": label, "blurb": blurb, "category": cat,
                 "family": FAMILY_OF_CAT.get(cat, "h1"),
@@ -2302,23 +2420,21 @@ def build_rulebook():
                 "new": pid in NEW_TESTS,
                 "url": SITE + _doc_url(did),
                 "rules": rules,
-                "implementation": contract,
-                "validationUrl": SITE + _doc_url(vdid) if vdid in source else "",
-                "validation": md(vdid) if vdid in source else "",
+                "validationUrl": vurl,
+                "sections": cut,
             })
 
     # the /spec route the compliance suites run against: no profile of the board, but a contract
     # every entry keeps whose `spec` lists h1 or h2
     rules, contract = boxed(RULE_SPEC)
-    vdid = RULE_SPEC.rsplit("/", 1)[0] + "/validation"
+    cut, vurl = sections(RULE_SPEC, contract)
     spec = {"id": "spec", "label": "Compliance (/spec)", "blurb": "The route the protocol-compliance suites run against; nothing on it is measured.",
             "category": "Compliance", "family": "spec", "familyLabel": "Compliance",
             "scored": {"framework": False, "engine": False, "infrastructure": False}, "new": False,
             "url": SITE + _doc_url(RULE_SPEC),
             "rules": rules,
-            "implementation": contract,
-            "validationUrl": SITE + _doc_url(vdid) if vdid in source else "",
-            "validation": md(vdid) if vdid in source else ""}
+            "validationUrl": vurl,
+            "sections": cut}
 
     # the keys meta.json may hold: the first column of meta-json.md's table of fields
     meta_md = source[RULE_META][0].read_text(encoding="utf-8")
