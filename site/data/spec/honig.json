@@ -20,7 +20,7 @@
           "id": "http2/3.5/2",
           "test": "Sends invalid connection preface",
           "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-          "got": "Error: read tcp 127.0.0.1:59070->127.0.0.1:8082: read: connection reset by peer"
+          "got": "Error: read tcp 127.0.0.1:20816->127.0.0.1:8082: read: connection reset by peer"
         }
       ],
       "listeners": {
@@ -37,7 +37,7 @@
               "id": "http2/3.5/2",
               "test": "Sends invalid connection preface",
               "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-              "got": "Error: read tcp 127.0.0.1:59070->127.0.0.1:8082: read: connection reset by peer"
+              "got": "Error: read tcp 127.0.0.1:20816->127.0.0.1:8082: read: connection reset by peer"
             }
           ]
         }
