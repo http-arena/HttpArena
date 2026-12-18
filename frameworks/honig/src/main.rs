@@ -254,9 +254,6 @@ fn reuseport_listener(addr: SocketAddr) -> std::net::TcpListener {
     sock.set_only_v6(false).unwrap();
     sock.set_reuse_port(true).unwrap();
     sock.set_nonblocking(true).unwrap();
-    sock.set_tcp_nodelay(true).unwrap();
-    // A client that stops reading leaves at most 16 KiB unsent in the kernel; the write then waits and times out.
-    sock.set_tcp_notsent_lowat(16 * 1024).unwrap();
     sock.bind(&addr.into()).unwrap();
     sock.listen(4096).unwrap();
     sock.into()
@@ -275,12 +272,8 @@ fn tls_config(alpn: &[u8]) -> Option<rustls::ServerConfig> {
     Some(config)
 }
 
-/// A 16 KiB read buffer per connection keeps 32,768 connections under 512 MiB; a longer head gets 431.
-static HTTP1: std::sync::LazyLock<hyper::server::conn::http1::Builder> = std::sync::LazyLock::new(|| {
-    let mut http1 = hyper::server::conn::http1::Builder::new();
-    http1.max_buf_size(16 * 1024);
-    http1
-});
+static HTTP1: std::sync::LazyLock<hyper::server::conn::http1::Builder> =
+    std::sync::LazyLock::new(hyper::server::conn::http1::Builder::new);
 
 /// How long a write to an HTTP/1.1 client may wait for it to read before the connection closes.
 const WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
@@ -309,18 +302,19 @@ where
         let mut socket = tokio_io_timeout::TimeoutStream::new(socket);
         socket.set_write_timeout(Some(WRITE_TIMEOUT));
         let socket = Box::pin(socket);
-        let (tls, service) = (tls.clone(), service.clone());
-        tokio::spawn(async move {
-            match tls {
-                Some(acceptor) => {
+        let service = service.clone();
+        // Each kind of connection gets its own task: a held cleartext connection keeps no room for TLS state.
+        match tls.clone() {
+            Some(acceptor) => {
+                tokio::spawn(async move {
                     let Ok(stream) = acceptor.accept(socket).await else { return };
                     let _ = HTTP1.serve_connection(TokioIo::new(stream), service).with_upgrades().await;
-                }
-                None => {
-                    let _ = HTTP1.serve_connection(TokioIo::new(socket), service).with_upgrades().await;
-                }
+                });
             }
-        });
+            None => {
+                tokio::spawn(HTTP1.serve_connection(TokioIo::new(socket), service).with_upgrades());
+            }
+        }
     }
 }
 
@@ -402,9 +396,8 @@ fn main() {
     // The production stack's server answers the `gateway_api` module, behind the edge that terminates TLS.
     if std::env::var("HONIG_API").as_deref() == Ok("gateway") {
         let dataset = load_dataset();
-        let service = tower::ServiceBuilder::new()
-            .layer(compression())
-            .service(gateway_api::Server::new(stack::Stack::new(dataset)).into_service());
+        // Uncompressed: production-stack asks for no compressed API response.
+        let service = gateway_api::Server::new(stack::Stack::new(dataset)).into_service();
         let service = TowerToHyperService::new(service);
         per_core(workers, move || serve_http1(reuseport_listener(plain), None, service.clone()));
         return;

@@ -56,12 +56,11 @@ recommends.
 ## Notes
 
 - Routing, path and query parameters, body decoding and JSON encoding are Honig's generated code
-- Compression through tower-http's `CompressionLayer`, gzip at level 4, on every route but fonts and images; a static
+- Compression through tower-http's `CompressionLayer`, gzip at level 4, on every route but fonts and images, and none on the production-stack server; a static
   file with a `.br` or `.gz` beside it is sent as that file
 - The dataset is parsed once at startup
-- hyper runs with its default HTTP/1.1 settings but a 16 KiB read buffer per connection, so a request head past it gets `431`
-- An HTTP/1.1 connection closes once a write has waited 5 s for the client to read, and the kernel keeps at most 16 KiB
-  unsent per socket (`TCP_NOTSENT_LOWAT`)
+- hyper runs with its default HTTP/1.1 settings and the sockets with the kernel's
+- An HTTP/1.1 connection closes once a write has waited 5 s for the client to read
 - A failed `accept`, such as on too many open files, waits 1 s before the next
 - The SQL lives in `spec/query_async_db.sql`, `spec/query_fortunes.sql` and `spec/query_production_stack.sql`, one file per profile. `cornucopia live <url>` generates the `db/` crate from them, as `cornucopia.toml` sets; the generated crate is committed
 - Each pool holds its core's share of `DATABASE_MAX_CONN`
