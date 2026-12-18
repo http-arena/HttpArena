@@ -167,7 +167,7 @@ return static function (Request $Request, Response $Response, Router $Router) us
          return $Response->Plaintext->send('0');
       }
 
-      return $Response->defer(function (Response $Response) use ($ms): void {
+      return $Response->defer(static function (Response $Response) use ($ms): void {
          $Response->sleep($ms / 1000);
 
          $Response->Plaintext->send((string) $ms);
