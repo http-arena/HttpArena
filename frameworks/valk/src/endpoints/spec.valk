@@ -23,7 +23,7 @@ global spec_close_headers: http.Headers (http.Headers{ "Connection" => "close" }
         buf.write(value)
         buf.write_byte('\n')
     }
-    ctx.res.send(buf.view(0, buf.length), 200, "text/plain")
+    ctx.res.send(buf, 200, "text/plain")
 }
 
 fn decompress_deflate(body: local &[u8], limit: uint) String !compress.CompressError {
