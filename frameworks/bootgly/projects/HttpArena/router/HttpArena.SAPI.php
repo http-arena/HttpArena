@@ -5,15 +5,19 @@ namespace HttpArena\router;
 
 use const GET;
 use const HEAD;
+use const JSON_PRESERVE_ZERO_FRACTION;
+use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
 use const JSON_UNESCAPED_UNICODE;
 use const OPTIONS;
 use const POST;
 use function count;
 use function file_get_contents;
+use function function_exists;
 use function implode;
 use function is_array;
 use function is_numeric;
+use function is_object;
 use function json_decode;
 use function json_encode;
 use function max;
@@ -21,6 +25,7 @@ use function min;
 use function strcmp;
 use function usort;
 use Generator;
+use JsonException;
 use Throwable;
 
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Request;
@@ -45,6 +50,77 @@ $Integer = static function (Request $Request, string $name, int $default): int {
 
    return is_numeric($value) ? (int) $value : $default;
 };
+
+// # Dynamic JSON array reorder for POST /json?k=<k>:
+//   reverse every array at every depth and rotate right by k mod n,
+//   mutating decoded stdClass objects in place so empty objects ({}),
+//   case-distinct keys, and numeric-string keys ("0", "1", "2") stay objects.
+if (! function_exists(__NAMESPACE__ . '\reorderArray')) {
+   /**
+    * @param array<int, mixed> $List
+    * @return array<int, mixed>
+    */
+   function reorderArray (array $List, int $k): array
+   {
+      $n = count($List);
+      if ($n < 2) {
+         if ($n === 1) {
+            $value = $List[0];
+            if (is_array($value)) {
+               $List[0] = reorderArray($value, $k);
+            }
+            else if (is_object($value)) {
+               reorderObject($value, $k);
+            }
+         }
+
+         return $List;
+      }
+
+      $r = $k % $n;
+      $Out = [];
+      for ($i = $r - 1; $i >= 0; $i--) {
+         $value = $List[$i];
+         if (is_array($value)) {
+            $Out[] = reorderArray($value, $k);
+         }
+         else if (is_object($value)) {
+            reorderObject($value, $k);
+            $Out[] = $value;
+         }
+         else {
+            $Out[] = $value;
+         }
+      }
+      for ($i = $n - 1; $i >= $r; $i--) {
+         $value = $List[$i];
+         if (is_array($value)) {
+            $Out[] = reorderArray($value, $k);
+         }
+         else if (is_object($value)) {
+            reorderObject($value, $k);
+            $Out[] = $value;
+         }
+         else {
+            $Out[] = $value;
+         }
+      }
+
+      return $Out;
+   }
+
+   function reorderObject (object $Object, int $k): void
+   {
+      foreach ($Object as $key => $value) {
+         if (is_array($value)) {
+            $Object->{$key} = reorderArray($value, $k);
+         }
+         else if (is_object($value)) {
+            reorderObject($value, $k);
+         }
+      }
+   }
+}
 
 $Compression = new Compression;
 $Decompression = new Decompression;
@@ -136,6 +212,40 @@ return static function (Request $Request, Response $Response, Router $Router) us
 
       return $Response->Plaintext->send(implode("\n", $lines));
    }, [GET, POST]);
+
+   // # Dynamic JSON round-trip (:8080): parse arbitrary JSON document, reorder every array by k, re-serialize
+   yield $Router->route('/json', static function (Request $Request, Response $Response) use ($Integer) {
+      $k = max(0, $Integer($Request, 'k', 0));
+
+      try {
+         $Document = json_decode($Request->input, false, 512, JSON_THROW_ON_ERROR);
+      }
+      catch (JsonException) {
+         return $Response(code: 400, body: 'Bad Request');
+      }
+
+      if (is_array($Document)) {
+         $Document = reorderArray($Document, $k);
+      }
+      else if (is_object($Document)) {
+         reorderObject($Document, $k);
+      }
+      else {
+         return $Response(code: 400, body: 'Bad Request');
+      }
+
+      try {
+         $encoded = json_encode(
+            $Document,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR
+         );
+      }
+      catch (JsonException) {
+         return $Response(code: 400, body: 'Bad Request');
+      }
+
+      return $Response->JSON->send($encoded);
+   }, POST);
 
    yield $Router->route('/json/:count<int>', function (Request $Request, Response $Response) use ($Dataset, $Integer) {
       $count = max(0, min(50, (int) $this->Params->count));

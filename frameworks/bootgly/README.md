@@ -20,6 +20,7 @@ https://bootgly.com
 | `/baseline2` | GET | Sums the query parameter values (HTTP/2 on :8443 and h2c on :8082) |
 | `/baseline11` | GET | Sums the query parameter values (`baseline`, `limited-conn`, `latency-1m`, `latency-10k`, `connections-1m`, `uneven-con`) |
 | `/baseline11` | POST | Sums the query parameters + the request body (Content-Length or chunked) |
+| `/json?k={k}` | POST | Dynamic JSON round-trip on :8080: parses arbitrary JSON in object mode (`stdClass`), reverses and right-rotates every array by `k mod n`, and serializes back (`400` on invalid JSON) |
 | `/json/{count}?m=N` | GET | First `count` dataset items with `total = price × quantity × m`; gzip through the `Compression` middleware when asked |
 | `/async-db?min=X&max=Y&limit=N` | GET | Price-range query on PostgreSQL through the async `Database` response resource |
 | `/fortunes` | GET | Reads all `fortune` rows from PostgreSQL, appends the runtime row, sorts ordinally by message and renders `views/fortunes.template.php` through `Response->View` |
