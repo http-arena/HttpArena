@@ -1,12 +1,13 @@
 # syntax=docker/dockerfile:1.7
 #
-# velvet — Bare-metal formally proved Velvet (.vlv) Linux io_uring HTTP/1.1 engine.
-# NO_SQARRAY + Multishot RECV + IOU_PBUF_RING_MMAP + 1-SQE EOF close + per-slot IORING_OP_TIMEOUT + CON-1M (6 B/conn).
-# Compiled directly to a ~31 KB static zero-libc x86_64 ELF64 binary on `scratch`.
+# velvet — Bare-metal formally proved Velvet (.vlv) Linux io_uring HTTP/1.1 + pure-Velvet .secret TLS 1.3 kTLS engine.
+# Plaintext :8080: NO_SQARRAY + Multishot RECV + IOU_PBUF_RING_MMAP + 1-SQE EOF close + per-slot IORING_OP_TIMEOUT + CON-1M (6 B/conn).
+# HTTPS :8081: 100% pure-Velvet constant-time .secret RFC 8446 TLS 1.3 (X25519 + RSA-2048-PSS CRT + AES-128-GCM) + Linux kTLS + io_uring + zero-copy POST /echo prepend.
+# Compiled directly to an ~89 KB static zero-libc, zero-OpenSSL x86_64 ELF64 binary on `scratch`.
 
 FROM debian:12-slim AS build
-ARG VELVET_VERSION=0.4.0
-ARG VELVET_SHA256=064eeb0e81b63bdb80954ec65b339726da199bd4feda9c788198bff1f6555f4e
+ARG VELVET_VERSION=0.5.1
+ARG VELVET_SHA256=7c80ab3f197bbaaf0dd82d393f0df452cee85cfdcf243b0ecd8a5173af2c2b3c
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl \
@@ -23,9 +24,9 @@ RUN set -eu; \
 WORKDIR /src
 COPY server.vlv ./
 
-RUN cd /opt/velvet && ./velvetc 1 < /src/server.vlv > /velvet_http && chmod +x /velvet_http
+RUN cd /opt/velvet && ./velvetc 1 /src/server.vlv /velvet_http
 
 FROM scratch
 COPY --from=build /velvet_http /velvet_http
-EXPOSE 8080
+EXPOSE 8080 8081
 ENTRYPOINT ["/velvet_http"]
