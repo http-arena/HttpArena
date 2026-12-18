@@ -1,20 +1,21 @@
 // ===========================================================================
-// Velvet HttpArena v6 — Unified World-Record #1 Overall Engine (`:8080` + `:8081`)
-// (`velvet_httparena_v6.vlv`)
+// Velvet HttpArena v7 — Unified World-Record #1 Overall Engine (`:8080` + `:8081`)
+// (`velvet_httparena_v7.vlv`)
 // ===========================================================================
 // 100% Velvet-only, zero Python, zero C, zero libc, zero OpenSSL, zero dynlink.
-// Compiled strictly via Stage 7.4 `/home/jan/.local/lib/velvetc/velvetc 1`.
+// Compiled strictly via Stage 7.7 `/home/jan/.local/lib/velvetc/velvetc 1`.
 //
 // Dual-Pool Architecture:
-//   1. Plaintext `:8080` Pool (`run_worker_h1`): EXACT untouched `v5.vlv`
+//   1. Plaintext `:8080` Pool (`run_worker_h1`): EXACT untouched `v5/v6`
 //      `NO_SQARRAY` + `PBUF_RING` + 1-SQE EOF close + per-slot `timeout_at` +
 //      6 B/conn `CON-1M` loop (0 extra branches, 0 inner calls on hot path!).
 //   2. HTTPS `:8081` Pool (`run_worker_tls`, forked ONLY if cert & key load):
-//      Multi-core `SO_REUSEPORT` `io_uring` + Pure-Velvet `.secret` RFC 8446
-//      TLS 1.3 (`TLS_AES_128_GCM_SHA256` + X25519 + RSA-2048-PSS CRT + ALPN
-//      `http/1.1`) + Linux kTLS offload (`MAX_TLS_SLOTS = 512` conns/worker)
-//      serving `GET /json/{count}?m={m}`, `POST /echo` (fast 16 KB + large
-//      256 KB Content-Length + chunked + 100-continue), and `GET /baseline11`.
+//      Multi-core `SO_REUSEPORT` Non-Blocking `epoll` + `O_NONBLOCK` kTLS
+//      (ZERO Linux `io-wq` kernel thread punts!) + Non-Blocking RFC 8446
+//      TLS 1.3 Handshake State Machine (`10 -> 11 -> 12 -> 1`, `.secret`
+//      X25519 + RSA-2048-PSS CRT + AES-128-GCM + ALPN `http/1.1`) + Batched
+//      `MSG_NOSIGNAL` inline TX flush (100% SIGPIPE-proof!) + Userspace
+//      AES-128-GCM CI Fallback (`--no-ktls` / `-ENOENT`).
 // ===========================================================================
 
 // ---------------------------------------------------------------------------
@@ -113,6 +114,7 @@ const R_JSON:     [u8; 6]  = "/json/"
 const R_ECHO:     [u8; 5]  = "/echo"
 const R_BASE:     [u8; 11] = "/baseline11"
 const FLAG_NO_KTLS: [u8; 9] = "--no-ktls"
+const DIGITS_200: [u8; 200] = "00010203040506070809101112131415161718192021222324252627282930313233343536373839404142434445464748495051525354555657585960616263646566676869707172737475767778798081828384858687888990919293949596979899"
 
 // --- Plaintext :8080 `.bss` (exact v5.vlv layout & offsets!) ---
 state work_rx:          [u8; 4160].align(64)
@@ -182,10 +184,16 @@ state item_off:         [u32; 64].align(64)
 state item_len:         [u32; 64].align(64)
 state item_pq:          [u64; 64].align(64)
 
-// --- HTTPS :8081 Multi-Connection io_uring + kTLS `.bss` (0 RSS unless touched!) ---
+// --- HTTPS :8081 Non-Blocking `epoll` + `O_NONBLOCK` kTLS `.bss` (0 RSS unless touched!) ---
 state hs_ring_meta:     [u64; 24].align(64)
 state hs_cqe_buf:       [u64; 16].align(64)
 state tv_buf:           [u64; 2].align(64)
+state tls_ep_ctx:       [u64; 4].align(64)
+state ep_ev_buf:        [u8; 4096].align(64)
+state tls_hs_sec:       [u8; 65536].align(64)
+state tls_ep_mask:      [u8; 512].align(64)
+state tls_tx_inflight:  [u8; 512].align(64)
+state tx_sub_list:      [u16; 1024].align(64)
 state tls_hdr_tmp:      [u8; 128].align(64)
 state tls_hdr_out:      [u32; 8].align(64)
 state tls_fd:           [u32; 512].align(64)
@@ -281,6 +289,39 @@ op tls_prepend_off(s: u32 in 0..511, body_start: u32 in 4..16256, hlen: u32 in 1
     ensures result >= s * 16384 and result + hlen <= (s * 16384) + 16384
 =
     ((s * 16384) + 128 + body_start) - hlen
+
+op epoll_ev_off(idx: u32 in 0..255) -> u32
+    ensures result <= 3060
+=
+    idx * 12
+
+op tls_hs_sec_base(s: u32 in 0..511) -> u32
+    ensures result <= 65408
+=
+    s * 128
+
+op is_eagain(ret: i64) -> u32
+    ensures result <= 1
+=
+    if ret == -11 then 1 else 0
+
+inline op read_ep_events(idx: u32 in 0..255) -> u32 =
+    let o: u32 = epoll_ev_off(idx)
+    u32(ep_ev_buf[o])
+        | (u32(ep_ev_buf[o + 1]) << 8)
+        | (u32(ep_ev_buf[o + 2]) << 16)
+        | (u32(ep_ev_buf[o + 3]) << 24)
+
+inline op read_ep_data(idx: u32 in 0..255) -> u64 =
+    let o: u32 = epoll_ev_off(idx) + 4
+    u64(ep_ev_buf[o])
+        | (u64(ep_ev_buf[o + 1]) << 8)
+        | (u64(ep_ev_buf[o + 2]) << 16)
+        | (u64(ep_ev_buf[o + 3]) << 24)
+        | (u64(ep_ev_buf[o + 4]) << 32)
+        | (u64(ep_ev_buf[o + 5]) << 40)
+        | (u64(ep_ev_buf[o + 6]) << 48)
+        | (u64(ep_ev_buf[o + 7]) << 56)
 
 op b64_val_safe(c: u8) -> u8
     ensures result <= 65
@@ -465,6 +506,15 @@ forbid tls_prepend_oob(s: u32 in 0..511, body_start: u32 in 4..16256, hlen: u32 
 
 forbid b64_oob(c: u8):
     b64_val_safe(c) > 65
+
+forbid epoll_ev_off_oob(idx: u32 in 0..255):
+    epoll_ev_off(idx) + 12 > 4096
+
+forbid tls_hs_sec_oob(s: u32 in 0..511):
+    tls_hs_sec_base(s) + 128 > 65536
+
+forbid is_eagain_oob(ret: i64):
+    is_eagain(ret) > 1
 
 // ---------------------------------------------------------------------------
 // 3. Exact `v5.vlv` Plaintext `:8080` Cold Helpers & Zero-Call Event Loop
@@ -2424,51 +2474,41 @@ op hash_transcript() cap(io) -> u32 =
     sha_in.copy_from(0, transcript, 0, tl)
     sha256_run(tl)
 
-op tls13_handshake_and_ktls(cfd: i64) cap(io) -> u32 =
-    let _nd: i64 = sys_setsockopt_nodelay(cfd)
-    // Guard against slow/broken TLS probes: 2s SO_RCVTIMEO + SO_SNDTIMEO during handshake
-    tv_buf[0] = 2; tv_buf[1] = 0
-    let _tr1: i64 = sys_setsockopt_buf(cfd, 1, 20, tv_buf, 0, 16)
-    let _ts1: i64 = sys_setsockopt_buf(cfd, 1, 21, tv_buf, 0, 16)
-
+// Non-Blocking TLS 1.3 Step 1: Process complete ClientHello in `hs_rec[0..5+rlen]`.
+// Returns: >= 100 = ServerFlight byte length copied into `tls_tx_buf[s<<14..]`;
+//          1 = protocol_version alert (7B in `tls_tx_buf[s<<14..]`);
+//          2 = handshake_failure alert (7B in `tls_tx_buf[s<<14..]`);
+//          0 = fatal error (close slot immediately).
+op tls13_step_client_hello(s: u32, rlen: u32) cap(io) -> u32 =
+    let tbase: u32 = s << 14
     meta[6] = 0; meta[7] = 0; meta[8] = 0
-    let ok: u32 = 1; let rlen: u32 = 0; let ch_len: u32 = 0; let sid_len: u32 = 0
+    let ok: u32 = 1; let alert_kind: u32 = 0
+    let ch_len: u32 = 0; let sid_len: u32 = 0
     let has_1301: u32 = 0; let has_tls13: u32 = 0; let has_x25519: u32 = 0; let has_alpn: u32 = 0
 
-    if read_exact_hs(cfd, 0, 5) == 0 {
-        ok = 0
-    } else if hs_rec[0] != 0x16 {
-        let _al: u32 = send_alert_hs(cfd, 1); ok = 0
+    if hs_rec[5] != 0x01 {
+        alert_kind = 2; ok = 0
     } else {
-        rlen = read_be16_hs(3)
-        if rlen < 42 or rlen > 8000 {
-            let _al: u32 = send_alert_hs(cfd, 0); ok = 0
-        } else if read_exact_hs(cfd, 5, rlen) == 0 {
-            ok = 0
-        } else if hs_rec[5] != 0x01 {
-            let _al: u32 = send_alert_hs(cfd, 0); ok = 0
-        } else {
-            ch_len = read_be24_hs(6)
-            if ch_len + 4 > rlen { let _al: u32 = send_alert_hs(cfd, 0); ok = 0 }
-        }
+        ch_len = read_be24_hs(6)
+        if ch_len + 4 > rlen { alert_kind = 2; ok = 0 }
     }
 
     if ok == 1 {
         let _t0: u32 = append_transcript_hs(5, ch_len + 4)
         let p: u32 = 9; let ch_end: u32 = 9 + ch_len
         if p + 35 > ch_end {
-            let _a: u32 = send_alert_hs(cfd, 0); ok = 0
+            alert_kind = 2; ok = 0
         } else {
             p = p + 34
             sid_len = u32(hs_rec[p]); p = p + 1
             if sid_len > 32 or p + sid_len + 2 > ch_end {
-                let _a: u32 = send_alert_hs(cfd, 0); ok = 0
+                alert_kind = 2; ok = 0
             } else {
                 if sid_len > 0 { tls_pub.copy_from(0, hs_rec, p, sid_len) }
                 meta[7] = u64(sid_len); p = p + sid_len
                 let cs_len: u32 = read_be16_hs(p); p = p + 2
                 if p + cs_len + 1 > ch_end {
-                    let _a: u32 = send_alert_hs(cfd, 0); ok = 0
+                    alert_kind = 2; ok = 0
                 } else {
                     let ci: u32 = 0
                     loop {
@@ -2523,8 +2563,8 @@ op tls13_handshake_and_ktls(cfd: i64) cap(io) -> u32 =
                         }
                     }
                     meta[8] = u64(has_alpn)
-                    if has_tls13 == 0 { let _al: u32 = send_alert_hs(cfd, 1); ok = 0 }
-                    else if has_1301 == 0 or has_x25519 == 0 { let _al: u32 = send_alert_hs(cfd, 0); ok = 0 }
+                    if has_tls13 == 0 { alert_kind = 1; ok = 0 }
+                    else if has_1301 == 0 or has_x25519 == 0 { alert_kind = 2; ok = 0 }
                 }
             }
         }
@@ -2543,11 +2583,12 @@ op tls13_handshake_and_ktls(cfd: i64) cap(io) -> u32 =
             let _xs: u32 = x25519_scalarmult()
             let ss_nz: u64 = 0
             for i in 0..32 max 32 { ss_nz = ss_nz | u64(x_out[i]) }
-            if ss_nz == 0 { let _al: u32 = send_alert_hs(cfd, 0); ok = 0 }
+            if ss_nz == 0 { alert_kind = 2; ok = 0 }
             else { tls_keys.copy_from(64, x_out, 0, 32) }
         }
     }
 
+    let ret: u32 = 0
     if ok == 1 {
         let sh_body_len: u32 = 2 + 32 + 1 + sid_len + 2 + 1 + 2 + 46
         let sh_hs_len:   u32 = 4 + sh_body_len
@@ -2615,9 +2656,7 @@ op tls13_handshake_and_ktls(cfd: i64) cap(io) -> u32 =
         cv_msg.copy_from(98, sha_out, 0, 32)
         sha_in.copy_from(0, cv_msg, 0, 130)
         let _mh: u32 = sha256_run(130)
-        if sys_getrandom(pss_salt, 0, 32) != 32 {
-            ok = 0
-        } else {
+        if sys_getrandom(pss_salt, 0, 32) == 32 {
             let _pe: u32 = emsa_pss_encode()
             let _rs: u32 = rsa2048_sign_crt()
             let cv_start: u32 = pp
@@ -2639,6 +2678,14 @@ op tls13_handshake_and_ktls(cfd: i64) cap(io) -> u32 =
             let _ths: u32 = hash_transcript()
             tls_keys.copy_from(480, sha_out, 0, 32)
 
+            // Persist 128B per-slot handshake secrets for non-blocking State 12 (`HS_READ_CFIN`)!
+            let sb: u32 = s << 7
+            tls_hs_sec.copy_from(sb,      tls_keys, 224, 16)
+            tls_hs_sec.copy_from(sb + 16, tls_keys, 240, 12)
+            tls_hs_sec.copy_from(sb + 32, tls_keys, 288, 32)
+            tls_hs_sec.copy_from(sb + 64, tls_keys, 96,  32)
+            tls_hs_sec.copy_from(sb + 96, tls_keys, 480, 32)
+
             hs_plain[pp] = 0x16
             let inner_len: u32 = pp + 1
             let ct_len: u32 = inner_len + 16
@@ -2650,52 +2697,54 @@ op tls13_handshake_and_ktls(cfd: i64) cap(io) -> u32 =
             hs_flight.copy_from(fp, gcm_aad, 0, 5); fp = fp + 5
             hs_flight.copy_from(fp, hs_plain, 0, inner_len); fp = fp + inner_len
             hs_flight.copy_from(fp, gcm_tag, 0, 16); fp = fp + 16
-            if write_all_hs(cfd, fp) == 0 { ok = 0 }
-        }
-    }
-
-    if ok == 1 {
-        let cfin_ok: u32 = 0; let recs: u32 = 0
-        loop {
-            if cfin_ok == 1 or ok == 0 or recs >= 4 { break }
-            recs = recs + 1
-            if read_exact_hs(cfd, 0, 5) == 0 { ok = 0 }
-            else {
-                let rt: u8 = hs_rec[0]; let rl: u32 = read_be16_hs(3)
-                if rl > 8000 { ok = 0 }
-                else if rl > 0 and read_exact_hs(cfd, 5, rl) == 0 { ok = 0 }
-                else if rt == 0x14 { }
-                else if rt == 0x17 {
-                    if rl < 17 { ok = 0 }
-                    else {
-                        let cl: u32 = rl - 16
-                        gcm_aad.copy_from(0, hs_rec, 0, 5)
-                        hs_plain.copy_from(0, hs_rec, 5, cl)
-                        aes_rk.copy_from(0, tls_keys, 224, 16)
-                        gcm_j0.copy_from(0, tls_keys, 240, 12)
-                        let _de: u32 = aes128_gcm_crypt(1, 5, cl)
-                        if ct_eq_gcm_tag(5 + cl) != 1 { ok = 0 }
-                        else {
-                            let il: u32 = cl
-                            loop {
-                                if il == 0 { break }
-                                if hs_plain[il - 1] != 0 { break }
-                                il = il - 1
-                            }
-                            if il < 37 or hs_plain[il - 1] != 0x16 { ok = 0 }
-                            else if hs_plain[0] != 0x14 or hs_plain[1] != 0 or hs_plain[2] != 0 or hs_plain[3] != 32 { ok = 0 }
-                            else {
-                                hmac_k.copy_from(0, tls_keys, 288, 32)
-                                hmac_m.copy_from(0, tls_keys, 480, 32)
-                                let _cf: u32 = hmac_sha256(32, 32)
-                                if ct_eq_sha_plain(4) != 1 { ok = 0 } else { cfin_ok = 1 }
-                            }
-                        }
-                    }
-                } else { ok = 0 }
+            if fp <= 16384 {
+                tls_tx_buf.copy_from(tbase, hs_flight, 0, fp)
+                ret = fp
             }
         }
-        if cfin_ok == 0 { ok = 0 }
+    } else if alert_kind == 1 {
+        tls_tx_buf.copy_from(tbase, ALERT_PVER, 0, 7)
+        ret = 1
+    } else if alert_kind == 2 {
+        tls_tx_buf.copy_from(tbase, ALERT_HSF, 0, 7)
+        ret = 2
+    }
+    ret
+
+// Non-Blocking TLS 1.3 Step 2: Decrypt & verify ClientFinished in `hs_rec[0..5+rl]`,
+// derive AP keys, and attach Linux kTLS (`1`=live kTLS, `2`=userspace fallback, `0`=error).
+op tls13_step_client_finished(s: u32, cfd: i64, rl: u32) cap(io) -> u32 =
+    let ok: u32 = 0
+    if rl >= 17 and rl <= 8000 {
+        let sb: u32 = s << 7
+        tls_keys.copy_from(224, tls_hs_sec, sb,      16)
+        tls_keys.copy_from(240, tls_hs_sec, sb + 16, 12)
+        tls_keys.copy_from(288, tls_hs_sec, sb + 32, 32)
+        tls_keys.copy_from(96,  tls_hs_sec, sb + 64, 32)
+        tls_keys.copy_from(480, tls_hs_sec, sb + 96, 32)
+
+        let cl: u32 = rl - 16
+        gcm_aad.copy_from(0, hs_rec, 0, 5)
+        hs_plain.copy_from(0, hs_rec, 5, cl)
+        aes_rk.copy_from(0, tls_keys, 224, 16)
+        gcm_j0.copy_from(0, tls_keys, 240, 12)
+        let _de: u32 = aes128_gcm_crypt(1, 5, cl)
+        if ct_eq_gcm_tag(5 + cl) == 1 {
+            let il: u32 = cl
+            loop {
+                if il == 0 { break }
+                if hs_plain[il - 1] != 0 { break }
+                il = il - 1
+            }
+            if il >= 37 and hs_plain[il - 1] == 0x16
+                and hs_plain[0] == 0x14 and hs_plain[1] == 0 and hs_plain[2] == 0 and hs_plain[3] == 32
+            {
+                hmac_k.copy_from(0, tls_keys, 288, 32)
+                hmac_m.copy_from(0, tls_keys, 480, 32)
+                let _cf: u32 = hmac_sha256(32, 32)
+                if ct_eq_sha_plain(4) == 1 { ok = 1 }
+            }
+        }
     }
 
     if ok == 1 {
@@ -2729,10 +2778,6 @@ op tls13_handshake_and_ktls(cfd: i64) cap(io) -> u32 =
                 } else {
                     ktls_info.fill(0, 8, 0); ktls_info[0] = 1
                     let _np: i64 = sys_setsockopt_buf(cfd, 282, 4, ktls_info, 0, 4)
-                    // Clear SO_RCVTIMEO & SO_SNDTIMEO back to 0 (infinite) for persistent io_uring kTLS!
-                    tv_buf[0] = 0; tv_buf[1] = 0
-                    let _tr0: i64 = sys_setsockopt_buf(cfd, 1, 20, tv_buf, 0, 16)
-                    let _ts0: i64 = sys_setsockopt_buf(cfd, 1, 21, tv_buf, 0, 16)
                 }
             }
         }
@@ -2796,12 +2841,22 @@ op build_json_to_tx(dst_base: u32, req_cnt: u32, m_val: u64) cap(io) -> u32 =
         let cur: u64 = item_pq[i] * m_val
         let nd: u32 = 0
         loop {
-            let q: u64 = cur / 10
-            let rem: u64.wrap = cur - (q * 10)
-            rev_digits[nd] = u8(rem + 48)
-            nd = nd + 1
+            if cur < 100 { break }
+            let q: u64 = cur / 100
+            let rem2: u32 = u32(cur - (q * 100)) << 1
+            rev_digits[nd] = DIGITS_200[rem2 + 1]
+            rev_digits[nd + 1] = DIGITS_200[rem2]
+            nd = nd + 2
             cur = q
-            if cur == 0 { break }
+        }
+        if cur >= 10 {
+            let rem2: u32 = u32(cur) << 1
+            tls_tx_buf[bp] = DIGITS_200[rem2]
+            tls_tx_buf[bp + 1] = DIGITS_200[rem2 + 1]
+            bp = bp + 2
+        } else {
+            tls_tx_buf[bp] = u8(cur + 48)
+            bp = bp + 1
         }
         let j: u32 = nd
         loop {
@@ -2834,32 +2889,62 @@ op fmt_tls_hdr(kind: u32, blen: u32, want_close: u32) -> u32 =
     if kind == 0 { tls_hdr_tmp.copy_from(0, H_200_JSON, 0, 65); p = 65 }
     else if kind == 1 { tls_hdr_tmp.copy_from(0, H_200_BIN, 0, 73); p = 73 }
     else { tls_hdr_tmp.copy_from(0, RESP_200_KA, 0, 59); p = 59 }
-    let nd: u32 = fmt_u64_rev(u64(blen))
-    for j in 0..20 max 20 {
-        if j < nd { tls_hdr_tmp[p + j] = rev_digits[(nd - 1) - j] }
+    if blen < 100 {
+        if blen >= 10 {
+            let r2: u32 = blen << 1
+            tls_hdr_tmp[p] = DIGITS_200[r2]
+            tls_hdr_tmp[p + 1] = DIGITS_200[r2 + 1]
+            p = p + 2
+        } else {
+            tls_hdr_tmp[p] = u8(blen + 48)
+            p = p + 1
+        }
+    } else if blen < 10000 {
+        let hi: u32 = blen / 100
+        let lo2: u32 = (blen - (hi * 100)) << 1
+        if hi >= 10 {
+            let hi2: u32 = hi << 1
+            tls_hdr_tmp[p] = DIGITS_200[hi2]
+            tls_hdr_tmp[p + 1] = DIGITS_200[hi2 + 1]
+            p = p + 2
+        } else {
+            tls_hdr_tmp[p] = u8(hi + 48)
+            p = p + 1
+        }
+        tls_hdr_tmp[p] = DIGITS_200[lo2]
+        tls_hdr_tmp[p + 1] = DIGITS_200[lo2 + 1]
+        p = p + 2
+    } else if blen < 1000000 {
+        let q1: u32 = blen / 100
+        let lo2: u32 = (blen - (q1 * 100)) << 1
+        let hi: u32 = q1 / 100
+        let mid2: u32 = (q1 - (hi * 100)) << 1
+        if hi >= 10 {
+            let hi2: u32 = hi << 1
+            tls_hdr_tmp[p] = DIGITS_200[hi2]
+            tls_hdr_tmp[p + 1] = DIGITS_200[hi2 + 1]
+            p = p + 2
+        } else {
+            tls_hdr_tmp[p] = u8(hi + 48)
+            p = p + 1
+        }
+        tls_hdr_tmp[p] = DIGITS_200[mid2]
+        tls_hdr_tmp[p + 1] = DIGITS_200[mid2 + 1]
+        tls_hdr_tmp[p + 2] = DIGITS_200[lo2]
+        tls_hdr_tmp[p + 3] = DIGITS_200[lo2 + 1]
+        p = p + 4
+    } else {
+        let nd: u32 = fmt_u64_rev(u64(blen))
+        for j in 0..20 max 20 {
+            if j < nd { tls_hdr_tmp[p + j] = rev_digits[(nd - 1) - j] }
+        }
+        p = p + nd
     }
-    p = p + nd
     if want_close == 1 { tls_hdr_tmp.copy_from(p, H_CONN_CLS, 0, 19); p = p + 19 }
     tls_hdr_tmp.copy_from(p, H_CRLF2, 0, 4)
     p + 4
 
-op tls_arm_recv(s: u32) cap(io) -> i64 =
-    let bi: u32 = u32(tls_big_idx[s])
-    let rlen: u32 = tls_rx_len[s]
-    let rx_cap: u32 = if bi == 255 then 16256 else 327552
-    let rc: i64 = -1
-    if rlen < rx_cap {
-        let ud: u64 = (u64(2) << 48) | (u64(tls_gen[s]) << 16) | u64(s)
-        let fd: i64 = i64(tls_fd[s])
-        if bi == 255 {
-            rc = sys_uring_prep_recv(ring_meta, fd, tls_rx_buf, (s << 14) + 128 + rlen, rx_cap - rlen, ud)
-        } else {
-            rc = sys_uring_prep_recv(ring_meta, fd, big_echo_rx, (bi * 327680) + 128 + rlen, rx_cap - rlen, ud)
-        }
-    }
-    rc
-
-op tls_arm_send(s: u32) cap(io) -> i64 =
+op tls_queue_send(s: u32) cap(io) -> i64 =
     let st: u32 = u32(tls_state[s])
     let bi: u32 = u32(tls_big_idx[s])
     let sent: u32 = tls_tx_sent[s]
@@ -2868,7 +2953,7 @@ op tls_arm_send(s: u32) cap(io) -> i64 =
     let ud: u64 = (u64(3) << 48) | (u64(tls_gen[s]) << 16) | u64(s)
     let fd: i64 = i64(tls_fd[s])
     let rc: i64 = 0
-    if st == 2 {
+    if st == 2 or st == 11 or st == 13 {
         rc = sys_uring_prep_send(ring_meta, fd, tls_tx_buf, (s << 14) + sent, rem, ud)
     } else if tls_tx_in_rx[s] == 1 {
         if bi == 255 {
@@ -2881,6 +2966,16 @@ op tls_arm_send(s: u32) cap(io) -> i64 =
     } else {
         rc = sys_uring_prep_send(ring_meta, fd, big_echo_tx, tls_tx_off[s] + sent, rem, ud)
     }
+    if rc >= 0 {
+        tls_tx_inflight[s] = 1
+        tls_ep_ctx[1] = tls_ep_ctx[1] + 1
+        tls_ep_ctx[2] = tls_ep_ctx[2] + 1
+        let sc: u32 = u32(tls_ep_ctx[3])
+        if sc < 1024 {
+            tx_sub_list[sc] = u16(s)
+            tls_ep_ctx[3] = u64(sc + 1)
+        }
+    }
     rc
 
 op tls_close_slot(s: u32) cap(io) -> u32 =
@@ -2889,9 +2984,17 @@ op tls_close_slot(s: u32) cap(io) -> u32 =
     tls_gen[s] = u16(next_g)
     let bi: u32 = u32(tls_big_idx[s])
     if bi < 4 { big_in_use[bi] = 0; tls_big_idx[s] = 255 }
+    if tls_ep_mask[s] != 0 {
+        let _ed: i64 = sys_epoll_ctl(i64(tls_ep_ctx[0]), 2, fd, 0, 0)
+        tls_ep_mask[s] = 0
+    }
+    if tls_tx_inflight[s] == 1 {
+        tls_tx_inflight[s] = 0
+        if tls_ep_ctx[1] > 0 { tls_ep_ctx[1] = tls_ep_ctx[1] - 1 }
+    }
     tls_state[s] = 0; tls_rx_len[s] = 0; tls_tx_len[s] = 0
     tls_tx_sent[s] = 0; tls_want_close[s] = 0; tls_sent_100[s] = 0
-    tls_tx_in_rx[s] = 0; tls_tx_off[s] = 0
+    tls_tx_in_rx[s] = 0; tls_tx_off[s] = 0; tls_consumed[s] = 0
     let _cl: i64 = sys_close(fd)
     0
 
@@ -2992,22 +3095,59 @@ op tls_decode_chunked(bi: u32, base: u32, start: u32, rlen: u32) cap(io) -> u32 
 op tls_scan_headers(bi: u32, base: u32, hdr_end: u32) cap(io) -> u32 =
     tls_hdr_out[0] = 0; tls_hdr_out[1] = 0; tls_hdr_out[2] = 0; tls_hdr_out[3] = 0
     let lp: u32 = 0
-    loop {
-        if lp >= hdr_end { break }
-        if tls_rx_b(bi, base, lp) == 10 { lp = lp + 1; break }
-        lp = lp + 1
+    if bi == 255 {
+        loop {
+            if lp >= hdr_end { break }
+            if lp <= 16224 {
+                let m_lf: u32 = simd_find_byte32(tls_rx_buf, base + lp, 10)
+                if m_lf != 0 {
+                    let pos: u32 = lp + (ctz(m_lf) & 31)
+                    lp = if pos < hdr_end then (pos + 1) else hdr_end
+                    break
+                }
+                lp = lp + 32
+            } else {
+                if tls_rx_buf[base + lp] == 10 { lp = lp + 1; break }
+                lp = lp + 1
+            }
+        }
+    } else {
+        loop {
+            if lp >= hdr_end { break }
+            if big_echo_rx[base + lp] == 10 { lp = lp + 1; break }
+            lp = lp + 1
+        }
     }
     loop {
         if lp >= hdr_end { break }
-        let lend: u32 = lp
-        loop {
-            if lend >= hdr_end { break }
-            let ch: u8 = tls_rx_b(bi, base, lend)
-            if ch == 13 or ch == 10 { break }
-            lend = lend + 1
-        }
-        if lp < lend {
-            let c0: u8 = tls_rx_b(bi, base, lp) | 32
+        let c0: u8 = tls_rx_b(bi, base, lp) | 32
+        if c0 == 99 or c0 == 116 or c0 == 101 {
+            let lend: u32 = lp
+            if bi == 255 {
+                loop {
+                    if lend >= hdr_end { break }
+                    if lend <= 16224 {
+                        let m_lf2: u32 = simd_find_byte32(tls_rx_buf, base + lend, 10)
+                        if m_lf2 != 0 {
+                            let pos2: u32 = lend + (ctz(m_lf2) & 31)
+                            lend = if pos2 < hdr_end then pos2 else hdr_end
+                            break
+                        }
+                        lend = lend + 32
+                    } else {
+                        if tls_rx_buf[base + lend] == 10 { break }
+                        lend = lend + 1
+                    }
+                }
+            } else {
+                loop {
+                    if lend >= hdr_end { break }
+                    if big_echo_rx[base + lend] == 10 { break }
+                    lend = lend + 1
+                }
+            }
+            let next_lp: u32 = if lend < hdr_end then (lend + 1) else hdr_end
+            if lend > lp and tls_rx_b(bi, base, lend - 1) == 13 { lend = lend - 1 }
             if c0 == 99 {
                 if lp + 15 <= lend and tls_ci_match(bi, base, lp, 0) == 1 {
                     let vp: u32 = lp + 15
@@ -3048,7 +3188,7 @@ op tls_scan_headers(bi: u32, base: u32, hdr_end: u32) cap(io) -> u32 =
                         vp = vp + 1
                     }
                 }
-            } else if c0 == 101 {
+            } else {
                 if lp + 7 <= lend and tls_ci_match(bi, base, lp, 5) == 1 {
                     let vp: u32 = lp + 7
                     loop {
@@ -3060,12 +3200,29 @@ op tls_scan_headers(bi: u32, base: u32, hdr_end: u32) cap(io) -> u32 =
                     }
                 }
             }
-        }
-        lp = lend
-        loop {
-            if lp >= hdr_end { break }
-            let c: u8 = tls_rx_b(bi, base, lp); lp = lp + 1
-            if c == 10 { break }
+            lp = next_lp
+        } else if bi == 255 {
+            loop {
+                if lp >= hdr_end { break }
+                if lp <= 16224 {
+                    let m_lf3: u32 = simd_find_byte32(tls_rx_buf, base + lp, 10)
+                    if m_lf3 != 0 {
+                        let pos3: u32 = lp + (ctz(m_lf3) & 31)
+                        lp = if pos3 < hdr_end then (pos3 + 1) else hdr_end
+                        break
+                    }
+                    lp = lp + 32
+                } else {
+                    if tls_rx_buf[base + lp] == 10 { lp = lp + 1; break }
+                    lp = lp + 1
+                }
+            }
+        } else {
+            loop {
+                if lp >= hdr_end { break }
+                let c: u8 = big_echo_rx[base + lp]; lp = lp + 1
+                if c == 10 { break }
+            }
         }
     }
     0
@@ -3088,7 +3245,7 @@ op tls_send_err(s: u32, is_404: u32) cap(io) -> u32 =
     tls_tx_len[s] = len
     tls_tx_sent[s] = 0
     tls_state[s] = 3
-    if tls_arm_send(s) < 0 then 1 else 0
+    if tls_queue_send(s) < 0 then 1 else 0
 
 op tls_send_100(s: u32) cap(io) -> u32 =
     tls_sent_100[s] = 1
@@ -3098,9 +3255,10 @@ op tls_send_100(s: u32) cap(io) -> u32 =
     tls_tx_buf.copy_from(s << 14, H_100, 0, 25)
     tls_tx_len[s] = 25
     tls_tx_sent[s] = 0
-    if tls_arm_send(s) < 0 then 1 else 0
+    if tls_queue_send(s) < 0 then 1 else 0
 
-// Process buffered RX bytes on TLS slot `s`. Returns 0=ok (armed recv/send), 1=close slot.
+// Process buffered RX bytes on TLS slot `s`.
+// Returns: 0 = TX queued, 1 = fatal close slot, 2 = need more RX bytes.
 op tls_process_rx(s: u32) cap(io) -> u32 =
     let bi: u32 = u32(tls_big_idx[s])
     let base: u32 = if bi == 255 then ((s << 14) + 128) else ((bi * 327680) + 128)
@@ -3145,7 +3303,7 @@ op tls_process_rx(s: u32) cap(io) -> u32 =
     let ret: u32 = 0
     if hdr_end == 999999 {
         if rlen >= 16256 { ret = tls_send_err(s, 0) }
-        else if tls_arm_recv(s) < 0 { ret = 1 }
+        else { ret = 2 }
     } else {
         let body_start: u32 = hdr_end + 4
         let sp1: u32 = 0
@@ -3195,7 +3353,7 @@ op tls_process_rx(s: u32) cap(io) -> u32 =
                 }
                 if ret == 0 {
                     if want_100 == 1 and tls_sent_100[s] == 0 { ret = tls_send_100(s) }
-                    else if tls_arm_recv(s) < 0 { ret = 1 }
+                    else { ret = 2 }
                 }
             }
         } else if content_len > 0 {
@@ -3210,7 +3368,7 @@ op tls_process_rx(s: u32) cap(io) -> u32 =
                     let need_tot: u32 = body_start + content_len
                     if rlen < need_tot {
                         if want_100 == 1 and tls_sent_100[s] == 0 { ret = tls_send_100(s) }
-                        else if tls_arm_recv(s) < 0 { ret = 1 }
+                        else { ret = 2 }
                     } else {
                         consumed = need_tot
                         body_len = content_len
@@ -3359,7 +3517,7 @@ op tls_process_rx(s: u32) cap(io) -> u32 =
                 tls_tx_len[s] = tx_tot
                 tls_tx_sent[s] = 0
                 tls_state[s] = 3
-                if tls_arm_send(s) < 0 { ret = 1 }
+                if tls_queue_send(s) < 0 { ret = 1 }
             } else {
                 ret = tls_send_err(s, 1)
             }
@@ -3768,26 +3926,295 @@ op handle_userspace_tls_conn(fd: i64, slot: u32) cap(io) -> u32 =
     }
     0
 
-op run_worker_tls(target_cpu: u32, tls_port: u32) cap(net, io) -> i64 =
-    let _aff: i64 = sys_sched_setaffinity_cpu(target_cpu)
-    let sfd: i64 = sys_socket(2, 1, 0)
-    if sfd < 0 { let _e1 = sys_exit(11) }
-    let _ra = sys_setsockopt_reuseaddr(sfd)
-    let _rp = sys_setsockopt_reuseport(sfd)
-    let _nd = sys_setsockopt_nodelay(sfd)
-    if sys_bind_ipv4(sfd, 0, u16(tls_port)) < 0 { let _c1 = sys_close(sfd); let _e2 = sys_exit(12) }
-    if sys_listen(sfd, 65535) < 0 { let _c2 = sys_close(sfd); let _e3 = sys_exit(13) }
-    if sys_uring_init(ring_meta, 2048) < 0 { let _c3 = sys_close(sfd); let _e4 = sys_exit(14) }
-    if sys_uring_init(hs_ring_meta, 8) < 0 { let _c4 = sys_close(sfd); let _e5 = sys_exit(15) }
+op tls_queue_alert(s: u32, is_pver: u32) cap(io) -> u32 =
+    let tbase: u32 = s << 14
+    if is_pver == 1 { tls_tx_buf.copy_from(tbase, ALERT_PVER, 0, 7) }
+    else { tls_tx_buf.copy_from(tbase, ALERT_HSF, 0, 7) }
+    tls_tx_in_rx[s] = 0
+    tls_tx_off[s] = tbase
+    tls_tx_len[s] = 7
+    tls_tx_sent[s] = 0
+    tls_state[s] = 13
+    if tls_queue_send(s) < 0 { let _cc: u32 = tls_close_slot(s) }
+    0
 
-    for i in 0..512 max 512 { tls_big_idx[i] = 255 }
-    let alloc_cur: u32 = 0
-    let tag_acc: u64 = u64(1) << 48
-    let _pa: i64 = sys_uring_prep_accept(ring_meta, sfd, tag_acc)
-
+// State 10 (`HS_READ_CH`): Non-blocking read of TLS 1.3 ClientHello -> ServerFlight
+op tls_handle_hs_ch(s: u32) cap(io) -> u32 =
+    let fd: i64 = i64(tls_fd[s])
+    let rbase: u32 = (s << 14) + 128
+    let rlen: u32 = tls_rx_len[s]
+    let steps: u32 = 0
+    let done: u32 = 0
     loop {
-        let ncqe: i64 = sys_uring_submit_and_wait(ring_meta, cqe_buf, 256, 1)
-        if ncqe > 0 {
+        if done == 1 or steps >= 8 { break }
+        steps = steps + 1
+        let need: u32 = 0
+        if rlen < 5 {
+            need = 5 - rlen
+        } else {
+            let rt: u8 = tls_rx_buf[rbase]
+            if rt != 0x16 {
+                let _al: u32 = tls_queue_alert(s, 1)
+                done = 1
+            } else {
+                let rl: u32 = (u32(tls_rx_buf[rbase + 3]) << 8) | u32(tls_rx_buf[rbase + 4])
+                if rl < 42 or rl > 8000 {
+                    let _al: u32 = tls_queue_alert(s, 0)
+                    done = 1
+                } else if rlen < 5 + rl {
+                    need = (5 + rl) - rlen
+                } else {
+                    hs_rec.copy_from(0, tls_rx_buf, rbase, 5 + rl)
+                    tls_rx_len[s] = 0
+                    let rc: u32 = tls13_step_client_hello(s, rl)
+                    if rc >= 100 {
+                        tls_tx_in_rx[s] = 0
+                        tls_tx_off[s] = s << 14
+                        tls_tx_len[s] = rc
+                        tls_tx_sent[s] = 0
+                        tls_state[s] = 11
+                        if tls_queue_send(s) < 0 { let _cc: u32 = tls_close_slot(s) }
+                    } else if rc == 1 or rc == 2 {
+                        tls_tx_in_rx[s] = 0
+                        tls_tx_off[s] = s << 14
+                        tls_tx_len[s] = 7
+                        tls_tx_sent[s] = 0
+                        tls_state[s] = 13
+                        if tls_queue_send(s) < 0 { let _cc: u32 = tls_close_slot(s) }
+                    } else {
+                        let _cc: u32 = tls_close_slot(s)
+                    }
+                    done = 1
+                }
+            }
+        }
+        if done == 0 and need > 0 {
+            let nr: i64 = sys_read_buf(fd, tls_rx_buf, rbase + rlen, need)
+            if nr > 0 {
+                rlen = rlen + u32(nr)
+                tls_rx_len[s] = rlen
+            } else if nr == -11 or nr == -4 {
+                done = 1
+            } else {
+                let _cc: u32 = tls_close_slot(s)
+                done = 1
+            }
+        }
+    }
+    0
+
+// State 12 (`HS_READ_CFIN`): Non-blocking exact record read of optional CCS + ClientFinished
+// (NEVER over-reads past ClientFinished, so pipelined app data stays intact for kTLS RX!)
+op tls_handle_hs_cfin(s: u32) cap(io) -> u32 =
+    let fd: i64 = i64(tls_fd[s])
+    let rbase: u32 = (s << 14) + 128
+    let rlen: u32 = tls_rx_len[s]
+    let steps: u32 = 0
+    let done: u32 = 0
+    loop {
+        if done == 1 or steps >= 12 { break }
+        steps = steps + 1
+        let need: u32 = 0
+        if rlen < 5 {
+            need = 5 - rlen
+        } else {
+            let rt: u8 = tls_rx_buf[rbase]
+            let rl: u32 = (u32(tls_rx_buf[rbase + 3]) << 8) | u32(tls_rx_buf[rbase + 4])
+            if rl > 8000 {
+                let _cc: u32 = tls_close_slot(s)
+                done = 1
+            } else if rlen < 5 + rl {
+                need = (5 + rl) - rlen
+            } else if rt == 0x14 {
+                // Skip middlebox compatibility ChangeCipherSpec and read next record immediately
+                rlen = 0
+                tls_rx_len[s] = 0
+            } else if rt == 0x17 {
+                hs_rec.copy_from(0, tls_rx_buf, rbase, 5 + rl)
+                tls_rx_len[s] = 0
+                let rc: u32 = tls13_step_client_finished(s, fd, rl)
+                if rc == 1 {
+                    // LIVE NON-BLOCKING kTLS! Socket is already O_NONBLOCK + in epoll (EPOLLIN)!
+                    tls_state[s] = 1
+                    tls_rx_len[s] = 0
+                    tls_tx_len[s] = 0
+                    tls_tx_sent[s] = 0
+                    tls_want_close[s] = 0
+                    tls_big_idx[s] = 255
+                    tls_sent_100[s] = 0
+                    tls_tx_in_rx[s] = 0
+                    tls_tx_off[s] = 0
+                } else if rc == 2 {
+                    // Mode B userspace AES-128-GCM CI fallback (`--no-ktls` / `-ENOENT`)
+                    if tls_ep_mask[s] != 0 {
+                        let _ed: i64 = sys_epoll_ctl(i64(tls_ep_ctx[0]), 2, fd, 0, 0)
+                        tls_ep_mask[s] = 0
+                    }
+                    let _blk: i64 = sys_fcntl_fl(fd, 0)
+                    let _uh: u32 = handle_userspace_tls_conn(fd, s)
+                    let _cc: u32 = tls_close_slot(s)
+                } else {
+                    let _cc: u32 = tls_close_slot(s)
+                }
+                done = 1
+            } else {
+                let _cc: u32 = tls_close_slot(s)
+                done = 1
+            }
+        }
+        if done == 0 and need > 0 {
+            let nr: i64 = sys_read_buf(fd, tls_rx_buf, rbase + rlen, need)
+            if nr > 0 {
+                rlen = rlen + u32(nr)
+                tls_rx_len[s] = rlen
+            } else if nr == -11 or nr == -4 {
+                done = 1
+            } else {
+                let _cc: u32 = tls_close_slot(s)
+                done = 1
+            }
+        }
+    }
+    0
+
+// State 1 (`KTLS_RX`): Non-blocking kTLS read loop (1 syscall for <=16KB requests,
+// loops immediately without epoll round-trip for multi-record 100KB POST /echo!)
+op tls_read_ktls_slot(s: u32) cap(io) -> u32 =
+    let fd: i64 = i64(tls_fd[s])
+    let iter: u32 = 0
+    loop {
+        if iter >= 32 or tls_state[s] != 1 or tls_tx_inflight[s] != 0 { break }
+        iter = iter + 1
+        let bi: u32 = u32(tls_big_idx[s])
+        let rlen: u32 = tls_rx_len[s]
+        let rx_cap: u32 = if bi == 255 then 16256 else 327552
+        if rlen >= rx_cap {
+            let _cc: u32 = tls_close_slot(s)
+            break
+        }
+        let nr: i64 = 0
+        if bi == 255 {
+            nr = sys_read_buf(fd, tls_rx_buf, (s << 14) + 128 + rlen, rx_cap - rlen)
+        } else {
+            nr = sys_read_buf(fd, big_echo_rx, (bi * 327680) + 128 + rlen, rx_cap - rlen)
+        }
+        if nr > 0 {
+            tls_rx_len[s] = rlen + u32(nr)
+            let pr: u32 = tls_process_rx(s)
+            if pr == 1 {
+                let _cc: u32 = tls_close_slot(s)
+                break
+            } else if pr == 0 {
+                break
+            }
+        } else if nr == -11 or nr == -4 {
+            break
+        } else {
+            let _cc: u32 = tls_close_slot(s)
+            break
+        }
+    }
+    0
+
+// Process 1 completed `IORING_OP_SEND` (`MSG_NOSIGNAL`) CQE from `ring_meta`
+op tls_handle_tx_cqe(slot: u32, gen: u32, res: i64) cap(io) -> u32 =
+    if slot < 512 and tls_state[slot] != 0 and u32(tls_gen[slot]) == gen {
+        if tls_tx_inflight[slot] == 1 {
+            tls_tx_inflight[slot] = 0
+            if tls_ep_ctx[1] > 0 { tls_ep_ctx[1] = tls_ep_ctx[1] - 1 }
+        }
+        if res <= 0 {
+            if res == -11 or res == -4 {
+                if tls_queue_send(slot) < 0 { let _cc: u32 = tls_close_slot(slot) }
+            } else {
+                let _cc: u32 = tls_close_slot(slot)
+            }
+        } else {
+            let nsent: u32 = tls_tx_sent[slot] + u32(res)
+            tls_tx_sent[slot] = nsent
+            if nsent < tls_tx_len[slot] {
+                if tls_queue_send(slot) < 0 { let _cc: u32 = tls_close_slot(slot) }
+            } else {
+                let st: u32 = u32(tls_state[slot])
+                let epfd: i64 = i64(tls_ep_ctx[0])
+                let fd: i64 = i64(tls_fd[slot])
+                if st == 13 {
+                    // Fatal TLS alert sent -> close slot
+                    let _cc: u32 = tls_close_slot(slot)
+                } else if st == 11 {
+                    // ServerFlight sent -> enter State 12 (`HS_READ_CFIN`)
+                    tls_state[slot] = 12
+                    tls_tx_len[slot] = 0
+                    tls_tx_sent[slot] = 0
+                    if tls_ep_mask[slot] != 1 {
+                        let _em: i64 = sys_epoll_ctl(epfd, 3, fd, 1, u64(slot))
+                        tls_ep_mask[slot] = 1
+                    }
+                } else if st == 2 {
+                    // Finished 100 Continue -> resume State 1 (`KTLS_RX`) for request body
+                    tls_state[slot] = 1
+                    tls_tx_len[slot] = 0
+                    tls_tx_sent[slot] = 0
+                    if tls_ep_mask[slot] != 1 {
+                        let _em: i64 = sys_epoll_ctl(epfd, 3, fd, 1, u64(slot))
+                        tls_ep_mask[slot] = 1
+                    }
+                } else if tls_want_close[slot] == 1 {
+                    let _cc: u32 = tls_close_slot(slot)
+                } else {
+                    // Finished HTTP response -> shift pipelined leftover & release big slot
+                    let rlen: u32 = tls_rx_len[slot]
+                    let cons: u32 = tls_consumed[slot]
+                    let rem: u32 = if rlen > cons then rlen - cons else 0
+                    let bi: u32 = u32(tls_big_idx[slot])
+                    if bi < 4 {
+                        if rem > 0 and rem <= 16256 {
+                            tls_rx_buf.copy_from((slot << 14) + 128, big_echo_rx, (bi * 327680) + 128 + cons, rem)
+                            big_in_use[bi] = 0; tls_big_idx[slot] = 255
+                        } else if rem == 0 {
+                            big_in_use[bi] = 0; tls_big_idx[slot] = 255
+                        } else {
+                            let bbase: u32 = (bi * 327680) + 128
+                            big_echo_rx.copy_from(bbase, big_echo_rx, bbase + cons, rem)
+                        }
+                    } else if rem > 0 {
+                        let sbase: u32 = (slot << 14) + 128
+                        tls_rx_buf.copy_from(sbase, tls_rx_buf, sbase + cons, rem)
+                    }
+                    tls_rx_len[slot] = rem
+                    tls_tx_len[slot] = 0
+                    tls_tx_sent[slot] = 0
+                    tls_sent_100[slot] = 0
+                    tls_want_close[slot] = 0
+                    tls_tx_in_rx[slot] = 0
+                    tls_tx_off[slot] = 0
+                    tls_state[slot] = 1
+                    if tls_ep_mask[slot] != 1 {
+                        let _em: i64 = sys_epoll_ctl(epfd, 3, fd, 1, u64(slot))
+                        tls_ep_mask[slot] = 1
+                    }
+                    if rem > 0 {
+                        let pr: u32 = tls_process_rx(slot)
+                        if pr == 1 { let _cc: u32 = tls_close_slot(slot) }
+                    }
+                }
+            }
+        }
+    }
+    0
+
+// Batched non-blocking TX flush (`min_complete=0`, 1 syscall for entire epoll batch,
+// ZERO `io-wq`, ZERO `SIGPIPE`!). Arms `EPOLLOUT` ONLY on backpressured slots.
+op tls_flush_tx_ring() cap(io) -> u32 =
+    let rounds: u32 = 0
+    loop {
+        if rounds >= 64 { break }
+        if tls_ep_ctx[2] == 0 and tls_ep_ctx[1] == 0 { break }
+        tls_ep_ctx[2] = 0
+        let ncqe: i64 = sys_uring_submit_and_wait(ring_meta, cqe_buf, 256, 0)
+        if ncqe <= 0 {
+            if tls_ep_ctx[2] == 0 { break }
+        } else {
             let n_cqe: u32 = if ncqe > 256 then 256 else u32(ncqe)
             let ci: u32 = 0
             let base_i: u32 = 0
@@ -3795,126 +4222,164 @@ op run_worker_tls(target_cpu: u32, tls_port: u32) cap(net, io) -> i64 =
                 if ci >= n_cqe { break }
                 let ud: u64 = cqe_buf[base_i]
                 let res: i64 = i64(cqe_buf[base_i + 1])
-                let cflags: u64 = cqe_buf[base_i + 2]
-                let tag: u32 = u32(ud >> 48)
                 let gen: u32 = u32((ud >> 16) & 0xFFFF)
                 let slot: u32 = u32(ud & 0xFFFF)
+                let _hc: u32 = tls_handle_tx_cqe(slot, gen, res)
+                ci = ci + 1
+                base_i = base_i + 3
+            }
+            if tls_ep_ctx[2] == 0 and n_cqe < 256 { break }
+        }
+        rounds = rounds + 1
+    }
+    let sc: u32 = u32(tls_ep_ctx[3])
+    if sc > 0 {
+        if tls_ep_ctx[1] > 0 {
+            let epfd: i64 = i64(tls_ep_ctx[0])
+            if sc >= 1024 {
+                let ss: u32 = 0
+                loop {
+                    if ss >= 512 { break }
+                    if tls_tx_inflight[ss] == 1 and tls_state[ss] != 0 and tls_ep_mask[ss] != 4 {
+                        let _em: i64 = sys_epoll_ctl(epfd, 3, i64(tls_fd[ss]), 4, u64(ss))
+                        tls_ep_mask[ss] = 4
+                    }
+                    ss = ss + 1
+                }
+            } else {
+                let k: u32 = 0
+                loop {
+                    if k >= sc { break }
+                    let ss: u32 = u32(tx_sub_list[k])
+                    if tls_tx_inflight[ss] == 1 and tls_state[ss] != 0 and tls_ep_mask[ss] != 4 {
+                        let _em: i64 = sys_epoll_ctl(epfd, 3, i64(tls_fd[ss]), 4, u64(ss))
+                        tls_ep_mask[ss] = 4
+                    }
+                    k = k + 1
+                }
+            }
+        }
+        tls_ep_ctx[3] = 0
+    }
+    0
 
-                if tag == 1 {
-                    // Multishot ACCEPT on :8081: re-arm only if IORING_CQE_F_MORE == 0
-                    if (cflags & 2) == 0 {
-                        let _par: i64 = sys_uring_prep_accept(ring_meta, sfd, tag_acc)
-                    }
-                    if res >= 0 {
-                        let found: u32 = 512
-                        let k: u32 = 0
-                        loop {
-                            if k >= 512 { break }
-                            let idx: u32 = (alloc_cur + k) & 511
-                            if tls_state[idx] == 0 {
-                                found = idx
-                                alloc_cur = (idx + 1) & 511
-                                break
-                            }
-                            k = k + 1
-                        }
-                        if found >= 512 {
-                            let _cd: i64 = sys_close(res)
+op run_worker_tls(target_cpu: u32, tls_port: u32) cap(net, io) -> i64 =
+    let _aff: i64 = sys_sched_setaffinity_cpu(target_cpu)
+    let sfd: i64 = sys_socket(2, 1, 0)
+    if sfd < 0 { let _e1 = sys_exit(11) }
+    let _ra = sys_setsockopt_reuseaddr(sfd)
+    let _rp = sys_setsockopt_reuseport(sfd)
+    let _nd = sys_setsockopt_nodelay(sfd)
+    if sys_fcntl_fl(sfd, 2048) != 0 { let _c0 = sys_close(sfd); let _e0 = sys_exit(10) }
+    if sys_bind_ipv4(sfd, 0, u16(tls_port)) < 0 { let _c1 = sys_close(sfd); let _e2 = sys_exit(12) }
+    if sys_listen(sfd, 65535) < 0 { let _c2 = sys_close(sfd); let _e3 = sys_exit(13) }
+    if sys_uring_init(ring_meta, 2048) < 0 { let _c3 = sys_close(sfd); let _e4 = sys_exit(14) }
+    if sys_uring_init(hs_ring_meta, 8) < 0 { let _c4 = sys_close(sfd); let _e5 = sys_exit(15) }
+
+    let epfd: i64 = sys_epoll_create1(0)
+    if epfd < 0 { let _c5 = sys_close(sfd); let _e6 = sys_exit(16) }
+    if sys_epoll_ctl(epfd, 1, sfd, 1, 0xFFFFFFFF) != 0 {
+        let _c6 = sys_close(epfd); let _c7 = sys_close(sfd); let _e7 = sys_exit(17)
+    }
+
+    tls_ep_ctx[0] = u64(epfd)
+    tls_ep_ctx[1] = 0
+    tls_ep_ctx[2] = 0
+    tls_ep_ctx[3] = 0
+    for i in 0..512 max 512 {
+        tls_big_idx[i] = 255
+        tls_ep_mask[i] = 0
+        tls_tx_inflight[i] = 0
+    }
+    let alloc_cur: u32 = 0
+
+    loop {
+        let nev: i64 = sys_epoll_wait(epfd, ep_ev_buf, 16, -1)
+        if nev > 0 {
+            // Reap any previously backpressured async TX whose socket just became writable/errored
+            if tls_ep_ctx[1] > 0 {
+                let _f0: u32 = tls_flush_tx_ring()
+            }
+            let n_ev: u32 = if nev > 16 then 16 else u32(nev)
+            let ei: u32 = 0
+            loop {
+                if ei >= n_ev { break }
+                let evs: u32 = read_ep_events(ei)
+                let data: u64 = read_ep_data(ei)
+
+                if data == 0xFFFFFFFF {
+                    // Drain all pending TCP accepts on :8081 without blocking
+                    let acnt: u32 = 0
+                    loop {
+                        if acnt >= 256 { break }
+                        let cfd: i64 = sys_accept(sfd)
+                        if cfd < 0 {
+                            if cfd != -4 { break }
                         } else {
-                            let hs_rc: u32 = tls13_handshake_and_ktls(res)
-                            if hs_rc == 1 {
-                                let ng: u32.wrap = (u32(tls_gen[found]) + 1) & 0xFFFF
-                                tls_gen[found] = u16(ng)
-                                tls_fd[found] = u32(res)
-                                tls_state[found] = 1
-                                tls_rx_len[found] = 0
-                                tls_tx_len[found] = 0
-                                tls_tx_sent[found] = 0
-                                tls_want_close[found] = 0
-                                tls_big_idx[found] = 255
-                                tls_sent_100[found] = 0
-                                tls_tx_in_rx[found] = 0
-                                tls_tx_off[found] = 0
-                                if tls_arm_recv(found) < 0 { let _cc: u32 = tls_close_slot(found) }
-                            } else if hs_rc == 2 {
-                                let _uh: u32 = handle_userspace_tls_conn(res, found)
-                                let _cu: i64 = sys_close(res)
-                            } else {
-                                let _cf: i64 = sys_close(res)
-                            }
-                        }
-                    }
-                } else if tag == 2 {
-                    // Async kTLS IORING_OP_RECV completion
-                    if slot < 512 and tls_state[slot] == 1 and u32(tls_gen[slot]) == gen {
-                        if res <= 0 {
-                            if res == -11 or res == -4 {
-                                if tls_arm_recv(slot) < 0 { let _cc: u32 = tls_close_slot(slot) }
-                            } else {
-                                let _cc: u32 = tls_close_slot(slot)
-                            }
-                        } else {
-                            tls_rx_len[slot] = tls_rx_len[slot] + u32(res)
-                            if tls_process_rx(slot) != 0 { let _cc: u32 = tls_close_slot(slot) }
-                        }
-                    }
-                } else if tag == 3 {
-                    // Async kTLS IORING_OP_SEND completion
-                    if slot < 512 and tls_state[slot] >= 2 and u32(tls_gen[slot]) == gen {
-                        if res <= 0 {
-                            if res == -11 or res == -4 {
-                                if tls_arm_send(slot) < 0 { let _cc: u32 = tls_close_slot(slot) }
-                            } else {
-                                let _cc: u32 = tls_close_slot(slot)
-                            }
-                        } else {
-                            let nsent: u32 = tls_tx_sent[slot] + u32(res)
-                            tls_tx_sent[slot] = nsent
-                            if nsent < tls_tx_len[slot] {
-                                if tls_arm_send(slot) < 0 { let _cc: u32 = tls_close_slot(slot) }
-                            } else if tls_state[slot] == 2 {
-                                // Finished 100 Continue -> resume RECV for request body
-                                tls_state[slot] = 1
-                                if tls_arm_recv(slot) < 0 { let _cc: u32 = tls_close_slot(slot) }
-                            } else if tls_want_close[slot] == 1 {
-                                let _cc: u32 = tls_close_slot(slot)
-                            } else {
-                                // Finished HTTP response -> shift pipelined leftover & release big slot
-                                let rlen: u32 = tls_rx_len[slot]
-                                let cons: u32 = tls_consumed[slot]
-                                let rem: u32 = if rlen > cons then rlen - cons else 0
-                                let bi: u32 = u32(tls_big_idx[slot])
-                                if bi < 4 {
-                                    if rem > 0 and rem <= 16256 {
-                                        tls_rx_buf.copy_from((slot << 14) + 128, big_echo_rx, (bi * 327680) + 128 + cons, rem)
-                                        big_in_use[bi] = 0; tls_big_idx[slot] = 255
-                                    } else if rem == 0 {
-                                        big_in_use[bi] = 0; tls_big_idx[slot] = 255
-                                    } else {
-                                        let bbase: u32 = (bi * 327680) + 128
-                                        big_echo_rx.copy_from(bbase, big_echo_rx, bbase + cons, rem)
-                                    }
-                                } else if rem > 0 {
-                                    let sbase: u32 = (slot << 14) + 128
-                                    tls_rx_buf.copy_from(sbase, tls_rx_buf, sbase + cons, rem)
+                            acnt = acnt + 1
+                            let found: u32 = 512
+                            let k: u32 = 0
+                            loop {
+                                if k >= 512 { break }
+                                let idx: u32 = (alloc_cur + k) & 511
+                                if tls_state[idx] == 0 {
+                                    found = idx
+                                    alloc_cur = (idx + 1) & 511
+                                    break
                                 }
-                                tls_rx_len[slot] = rem
-                                tls_sent_100[slot] = 0
-                                tls_want_close[slot] = 0
-                                tls_tx_in_rx[slot] = 0
-                                tls_tx_off[slot] = 0
-                                tls_state[slot] = 1
-                                if rem > 0 {
-                                    if tls_process_rx(slot) != 0 { let _cc: u32 = tls_close_slot(slot) }
+                                k = k + 1
+                            }
+                            if found >= 512 {
+                                let _cd: i64 = sys_close(cfd)
+                            } else {
+                                let _ndc: i64 = sys_setsockopt_nodelay(cfd)
+                                if sys_fcntl_fl(cfd, 2048) != 0 {
+                                    let _cf1: i64 = sys_close(cfd)
+                                } else if sys_epoll_ctl(epfd, 1, cfd, 1, u64(found)) != 0 {
+                                    let _cf2: i64 = sys_close(cfd)
                                 } else {
-                                    if tls_arm_recv(slot) < 0 { let _cc: u32 = tls_close_slot(slot) }
+                                    let ng: u32.wrap = (u32(tls_gen[found]) + 1) & 0xFFFF
+                                    tls_gen[found] = u16(ng)
+                                    tls_fd[found] = u32(cfd)
+                                    tls_state[found] = 10
+                                    tls_rx_len[found] = 0
+                                    tls_tx_len[found] = 0
+                                    tls_tx_sent[found] = 0
+                                    tls_want_close[found] = 0
+                                    tls_big_idx[found] = 255
+                                    tls_sent_100[found] = 0
+                                    tls_tx_in_rx[found] = 0
+                                    tls_tx_off[found] = 0
+                                    tls_consumed[found] = 0
+                                    tls_tx_inflight[found] = 0
+                                    tls_ep_mask[found] = 1
                                 }
                             }
+                        }
+                    }
+                } else if data < 512 {
+                    let s: u32 = u32(data)
+                    let st: u32 = u32(tls_state[s])
+                    if st != 0 and tls_tx_inflight[s] == 0 {
+                        if (evs & 1) != 0 {
+                            if st == 1 {
+                                let _rk: u32 = tls_read_ktls_slot(s)
+                            } else if st == 10 {
+                                let _rc: u32 = tls_handle_hs_ch(s)
+                            } else if st == 12 {
+                                let _rf: u32 = tls_handle_hs_cfin(s)
+                            }
+                        }
+                        if (evs & 24) != 0 and tls_state[s] != 0 and tls_tx_inflight[s] == 0 {
+                            let _cc: u32 = tls_close_slot(s)
                         }
                     }
                 }
-                ci = ci + 1
-                base_i = base_i + 3
+                ei = ei + 1
+            }
+            // Submit & inline-complete ALL queued TX writes for this epoll batch in ONE syscall!
+            if tls_ep_ctx[2] > 0 or tls_ep_ctx[1] > 0 {
+                let _f1: u32 = tls_flush_tx_ring()
             }
         }
     }

@@ -1,13 +1,13 @@
 # syntax=docker/dockerfile:1.7
 #
-# velvet — Bare-metal formally proved Velvet (.vlv) Linux io_uring HTTP/1.1 + pure-Velvet .secret TLS 1.3 kTLS engine.
+# velvet — Bare-metal formally proved Velvet (.vlv) Linux io_uring HTTP/1.1 + non-blocking epoll pure-Velvet .secret TLS 1.3 kTLS engine.
 # Plaintext :8080: NO_SQARRAY + Multishot RECV + IOU_PBUF_RING_MMAP + 1-SQE EOF close + per-slot IORING_OP_TIMEOUT + CON-1M (6 B/conn).
-# HTTPS :8081: 100% pure-Velvet constant-time .secret RFC 8446 TLS 1.3 (X25519 + RSA-2048-PSS CRT + AES-128-GCM) + Linux kTLS + io_uring + zero-copy POST /echo prepend.
-# Compiled directly to an ~89 KB static zero-libc, zero-OpenSSL x86_64 ELF64 binary on `scratch`.
+# HTTPS :8081: 100% pure-Velvet constant-time .secret RFC 8446 TLS 1.3 (non-blocking handshake state machine, X25519 + RSA-2048-PSS CRT + AES-128-GCM) + non-blocking epoll Linux kTLS (0 iou-wrk) + zero-copy POST /echo prepend.
+# Compiled directly to a ~100 KB static zero-libc, zero-OpenSSL x86_64 ELF64 binary on `scratch`.
 
 FROM debian:12-slim AS build
-ARG VELVET_VERSION=0.5.1
-ARG VELVET_SHA256=7c80ab3f197bbaaf0dd82d393f0df452cee85cfdcf243b0ecd8a5173af2c2b3c
+ARG VELVET_VERSION=0.6.0
+ARG VELVET_SHA256=4161f3a07f071e18d3a67ae2bb1b0d1547b727f4bbda198e4e207f6add668605
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl \
