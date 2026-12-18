@@ -81,14 +81,14 @@ impl api::Api for Arc<Arena> {
                 && let Ok(bytes) = tokio::fs::read(format!("{path}.{suffix}")).await
             {
                 return Ok(ops::static_get::Response::ok(
-                    honig::Blob::from(bytes).with_content_type(content_type),
+                    honig::Blob::from(bytes).with_media(content_type),
                     Some(encoding),
                 ));
             }
         }
         match tokio::fs::read(&path).await {
             Ok(bytes) => {
-                Ok(ops::static_get::Response::ok(honig::Blob::from(bytes).with_content_type(content_type), None))
+                Ok(ops::static_get::Response::ok(honig::Blob::from(bytes).with_media(content_type), None))
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(ops::static_get::Response::NotFound),
             Err(e) => Err(e.into()),
