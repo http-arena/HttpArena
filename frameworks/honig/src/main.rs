@@ -290,13 +290,10 @@ where
 {
     let listener = tokio::net::TcpListener::from_std(listener).unwrap();
     loop {
-        let socket = match listener.accept().await {
-            Ok((socket, _)) => socket,
-            // Such as too many open files: accept again once a connection may have closed.
-            Err(_) => {
-                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-                continue;
-            }
+        // An error is such as too many open files: accept again once a connection may have closed.
+        let Ok((socket, _)) = listener.accept().await else {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            continue;
         };
         // A client that stops reading its responses gets closed: its unsent responses and unread requests would
         // otherwise stay in memory for as long as it keeps the connection open.
@@ -331,13 +328,10 @@ where
     let http2 = hyper::server::conn::http2::Builder::new(TokioExecutor::new());
     let listener = tokio::net::TcpListener::from_std(listener).unwrap();
     loop {
-        let socket = match listener.accept().await {
-            Ok((socket, _)) => socket,
-            // Such as too many open files: accept again once a connection may have closed.
-            Err(_) => {
-                tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-                continue;
-            }
+        // An error is such as too many open files: accept again once a connection may have closed.
+        let Ok((socket, _)) = listener.accept().await else {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            continue;
         };
         let (tls, service, http2) = (tls.clone(), service.clone(), http2.clone());
         tokio::spawn(async move {
