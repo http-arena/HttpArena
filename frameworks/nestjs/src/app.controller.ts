@@ -1,4 +1,4 @@
-import { Controller, Get, Header, Param, Post, Query, Req, Res } from '@nestjs/common';
+import { Controller, Get, Header, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { readFileSync } from 'node:fs';
 
@@ -61,6 +61,7 @@ export class AppController {
   }
 
   @Post('baseline11')
+  @HttpCode(200)
   @Header('Content-Type', 'text/plain')
   async baselinePost(
     @Query() query: Record<string, unknown>,
