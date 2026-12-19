@@ -15,16 +15,24 @@ other pool sleeps. Size them independently with `PROXYGEN_THREADS` and
 
 | Listener | Endpoints | Subscribed profiles |
 | --- | --- | --- |
-| HTTP/1.1 `:8080` | `/baseline11`, `/pipeline`, `/json/{count}`, `/upload`, `/static/*`, `/ws` | `baseline`, `pipelined`, `limited-conn`, `json-comp`, `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited` |
-| HTTP/1.1 TLS `:8081` | `/json/{count}`, `/static/*` | `json-tls`, `static-tls` |
+| HTTP/1.1 `:8080` | `/baseline11`, `/pipeline`, `/json/{count}`, `/delay/{ms}`, `/upload`, `/static/*`, `/ws` | `baseline`, `pipelined`, `limited-conn`, `latency-1m`, `latency-10k`, `connections-1m`, `async`, `json-comp`, `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited` |
+| HTTP/1.1 TLS `:8081` | `/baseline11`, `/json/{count}`, `/echo`, `/static/*` | `json-tls`, `8gbit`, `connections-1m-tls`, `static-tls` |
 | h2c `:8082` | `/baseline2`, `/json/{count}` | `baseline-h2c`, `json-h2c` |
 | HTTP/2 TLS `:8443` | `/baseline2`, `/static/*` | `baseline-h2`, `static-h2` |
 | HTTP/3 QUIC `:8443` | `/baseline2`, `/static/*` | `baseline-h3`, `static-h3` |
 
-The JSON routes load the immutable dataset once, then build each requested slice
-and its derived `total` fields per request and serialize the live object with
-Folly. Uploads count bytes delivered through the body callbacks rather than
+The JSON routes parse the dataset once into typed records, then serialize each
+requested slice and its derived `total` fields per request, writing straight
+into the response buffer (strings are escaped with `folly::json::escapeString`).
+This replaced deep-copying a `folly::dynamic` per item and walking the copy with
+`folly::toJson` - about 20 allocations an item - and measured roughly 3x on
+json-h2c. Uploads count bytes delivered through the body callbacks rather than
 trusting `Content-Length`.
+
+`/delay/{ms}` answers after `ms` milliseconds from a `folly::AsyncTimeout` on the
+connection's EventBase, not the EventBase's `HHWheelTimer`, whose 10 ms tick
+would round the profile's 10 ms delay up toward 20 ms. `/echo` collects the
+request body as an IOBuf chain, without coalescing it, and sends it back.
 
 ## Static assets
 
@@ -74,26 +82,29 @@ helpers both servers share, so a fix lands in both entries at once.
 ## Allocator
 
 Both images `LD_PRELOAD` mimalloc (pinned by tag in the Dockerfile). glibc malloc
-is the binding constraint on the allocation-heavy profiles — the JSON routes build
-a live `folly::dynamic` per request (up to 50 item copies plus the serialized
-string), and the coroutine server allocates a frame per event. Measured here it is
-worth roughly +41%/+82% (classic/coro) on `json-comp`.
+is the binding constraint on the allocation-heavy profiles - Proxygen allocates
+per request and per event, and the coroutine server allocates a frame per event.
+Measured here it is worth roughly +41%/+82% (classic/coro) on `json-comp`.
 `MIMALLOC_PURGE_DELAY=1` is set because the default (10 ms) retains ~17% more
 memory on `json-comp` at 16384 connections for no throughput gain; going to 0
 would cut memory 4x further but costs 44% of that profile, so it is not used.
 
 ## Image
 
-The builder tracks `ghcr.io/facebook/proxygen/base`, pinned by digest in
-`ARG PROXYGEN_BASE` so a benchmark round is reproducible — bump it deliberately
-rather than tracking `:latest`. The final stage contains only the Arena binary
-and the shared libraries `ldd` resolves for it, on a digest-pinned Ubuntu 24.04,
-running as the unprivileged `httparena` user (UID/GID 10001).
+Proxygen and its dependency tree (folly, fizz, wangle, mvfst) are built in the
+`deps` stage from a pinned upstream commit (`ARG PROXYGEN_COMMIT`), rather than
+taken from `ghcr.io/facebook/proxygen/base`. That image is built by getdeps'
+default `RelWithDebInfo` (`-O2 -g`) with GCC and no LTO; production Proxygen
+ships clang with ThinLTO and `-march`. Here every getdeps project, and the Arena
+binary, is built with clang, `CMAKE_BUILD_TYPE=Release`, ThinLTO and
+`-march=x86-64-v3`. Over a plain clang opt build that measured +14% (classic) /
++10% (coro) on h2c baseline and +5% / +1% on HTTP/1.1 baseline. getdeps pins each
+dependency's revision under `build/deps/github_hashes`, so the commit alone makes
+a round reproducible - bump it deliberately.
 
-Note that the prebuilt Proxygen, folly, fizz, wangle and mvfst libraries in the
-base image are built `RelWithDebInfo` (`-O2 -g -DNDEBUG`): `getdeps.py` defaults
-`--build-type` to `RelWithDebInfo` and Proxygen's `docker/base.Dockerfile` does
-not override it. Only this repository's translation unit is `-O3`.
+The final stage contains only the Arena binary and the shared libraries `ldd`
+resolves for it, on a digest-pinned Ubuntu 24.04, running as the unprivileged
+`httparena` user (UID/GID 10001).
 
 HttpArena mounts `/certs/server.crt`, `/certs/server.key`, `/data/dataset.json`
 and `/data/static` at runtime; no benchmark data is baked into the image.

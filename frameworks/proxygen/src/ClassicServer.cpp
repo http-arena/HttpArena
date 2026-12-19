@@ -16,10 +16,11 @@
 #include <utility>
 #include <vector>
 
-#include <folly/dynamic.h>
 #include <folly/init/Init.h>
 #include <folly/io/IOBuf.h>
-#include <folly/json.h>
+#include <folly/io/IOBufQueue.h>
+#include <folly/io/async/AsyncTimeout.h>
+#include <folly/io/async/EventBaseManager.h>
 #include <folly/portability/GFlags.h>
 #include <folly/system/HardwareConcurrency.h>
 #include <proxygen/httpserver/HTTPServer.h>
@@ -55,10 +56,13 @@ namespace {
 using httparena::checkedAdd;
 using httparena::checkedMultiply;
 using httparena::contentType;
+using httparena::Dataset;
+using httparena::kDelayPrefix;
 using httparena::kJsonPrefix;
 using httparena::kMaxRequestBody;
 using httparena::kStaticPrefix;
 using httparena::loadDataset;
+using httparena::parseDelay;
 using httparena::parseInteger;
 using httparena::queryValue;
 using httparena::ContentEncoding;
@@ -71,7 +75,7 @@ public:
   // it creates. Taking a reference rather than a shared_ptr copy keeps two
   // atomic refcount updates on a globally shared cache line off the per-request
   // path — one handler is allocated per request.
-  explicit ArenaHandler(const folly::dynamic &dataset) : dataset_(dataset) {}
+  explicit ArenaHandler(const Dataset &dataset) : dataset_(dataset) {}
 
   void onRequest(std::unique_ptr<HTTPMessage> request) noexcept override {
     const auto path = request->getPathAsStringPiece();
@@ -135,6 +139,15 @@ public:
       route_ = Route::Upload;
       return;
     }
+    if (path == "/echo") {
+      route_ = Route::Echo;
+      return;
+    }
+    if (path.startsWith(kDelayPrefix)) {
+      route_ = Route::Delay;
+      delayMs_ = parseDelay(std::string_view(path.data(), path.size()));
+      return;
+    }
     if (path.startsWith(kStaticPrefix)) {
       route_ = Route::Static;
       staticName_.assign(path.data() + kStaticPrefix.size(),
@@ -163,6 +176,10 @@ public:
       } else {
         uploadBytes_ += bytes;
       }
+      return;
+    }
+    if (route_ == Route::Echo) {
+      echoBody_.append(std::move(body));
       return;
     }
     if (route_ == Route::WebSocket && websocketActive_) {
@@ -236,6 +253,18 @@ public:
     case Route::Static:
       handleStatic();
       return;
+    case Route::Echo:
+      if (method_ != HTTPMethod::POST) {
+        sendText(405, "Method Not Allowed", "method not allowed");
+      } else {
+        auto body = echoBody_.move();
+        sendResponse(200, "OK", "application/octet-stream",
+                     body ? std::move(body) : folly::IOBuf::create(0));
+      }
+      return;
+    case Route::Delay:
+      handleDelay();
+      return;
     }
   }
 
@@ -252,7 +281,9 @@ private:
     Upload,
     Static,
     Pipeline,
-    WebSocket
+    WebSocket,
+    Echo,
+    Delay
   };
 
   void handleBaseline(bool allowPost) {
@@ -297,32 +328,47 @@ private:
       return;
     }
 
-    try {
-      folly::dynamic items = folly::dynamic::array;
-      items.reserve(jsonCount_);
-      for (size_t index = 0; index < jsonCount_; ++index) {
-        folly::dynamic item = dataset_[index];
-        int64_t subtotal = 0;
-        int64_t total = 0;
-        if (!checkedMultiply(item["price"].asInt(), item["quantity"].asInt(),
-                             subtotal) ||
-            !checkedMultiply(subtotal, multiplier_, total)) {
-          sendText(400, "Bad Request", "integer overflow");
-          return;
-        }
-        item["total"] = total;
-        items.push_back(std::move(item));
-      }
-      folly::dynamic response = folly::dynamic::object;
-      response["items"] = std::move(items);
-      response["count"] = static_cast<int64_t>(jsonCount_);
-      // fromString takes ownership of the serialized buffer; copyBuffer would
-      // memcpy up to ~30 KB per response and shows up directly in json-comp.
-      sendResponse(200, "OK", "application/json",
-                   folly::IOBuf::fromString(folly::toJson(response)));
-    } catch (const std::exception &) {
-      sendText(500, "Internal Server Error", "JSON serialization failed");
+    auto json = httparena::renderJson(dataset_, jsonCount_, multiplier_);
+    if (!json) {
+      sendText(400, "Bad Request", "integer overflow");
+      return;
     }
+    // fromString takes ownership of the serialized buffer; copyBuffer would
+    // memcpy up to ~30 KB per response and shows up directly in json-comp.
+    sendResponse(200, "OK", "application/json",
+                 folly::IOBuf::fromString(std::move(*json)));
+  }
+
+  // Answers from an AsyncTimeout on this connection's EventBase rather than
+  // the EventBase's HHWheelTimer, whose 10 ms tick would round a 10 ms delay
+  // up toward 20 ms. The timeout is owned by the handler, so a connection
+  // that errors out first cancels it when onError deletes the handler.
+  void handleDelay() {
+    if (method_ != HTTPMethod::GET) {
+      sendText(405, "Method Not Allowed", "method not allowed");
+      return;
+    }
+    if (!delayMs_) {
+      sendText(400, "Bad Request", "invalid delay");
+      return;
+    }
+    if (*delayMs_ == 0) {
+      sendDelayResponse();
+      return;
+    }
+    delayTimeout_ = folly::AsyncTimeout::schedule(
+        std::chrono::milliseconds(*delayMs_),
+        *folly::EventBaseManager::get()->getEventBase(),
+        [this]() noexcept { sendDelayResponse(); });
+  }
+
+  void sendDelayResponse() {
+    std::array<char, 24> digits;
+    const auto end =
+        std::to_chars(digits.data(), digits.data() + digits.size(), *delayMs_);
+    sendText(200, "OK",
+             std::string_view(digits.data(),
+                              static_cast<size_t>(end.ptr - digits.data())));
   }
 
   void handleStatic() {
@@ -387,7 +433,7 @@ private:
   }
 
   Route route_{Route::NotFound};
-  const folly::dynamic &dataset_;
+  const Dataset &dataset_;
   HTTPMethod method_{HTTPMethod::GET};
   int64_t a_{0};
   int64_t b_{0};
@@ -405,11 +451,14 @@ private:
   std::string staticName_;
   std::string acceptEncoding_;
   httparena::WebSocketEcho websocket_;
+  folly::IOBufQueue echoBody_{folly::IOBufQueue::cacheChainLength()};
+  std::optional<int64_t> delayMs_;
+  std::unique_ptr<folly::AsyncTimeout> delayTimeout_;
 };
 
 class ArenaHandlerFactory final : public RequestHandlerFactory {
 public:
-  explicit ArenaHandlerFactory(std::shared_ptr<const folly::dynamic> dataset)
+  explicit ArenaHandlerFactory(std::shared_ptr<const Dataset> dataset)
       : dataset_(std::move(dataset)) {}
 
   void onServerStart(folly::EventBase * /*eventBase*/) noexcept override {}
@@ -421,7 +470,7 @@ public:
   }
 
 private:
-  std::shared_ptr<const folly::dynamic> dataset_;
+  std::shared_ptr<const Dataset> dataset_;
 };
 
 wangle::SSLContextConfig h1TlsConfig() {

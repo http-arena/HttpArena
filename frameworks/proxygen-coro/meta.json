@@ -10,8 +10,11 @@
     "baseline",
     "json-comp",
     "json-tls",
+    "8gbit",
     "static-tls",
     "limited-conn",
+    "latency-1m",
+    "latency-10k",
     "baseline-h2",
     "baseline-h2c",
     "json-h2c",
@@ -20,7 +23,10 @@
     "static-h3",
     "echo-ws",
     "echo-ws-pipeline",
-    "echo-ws-limited"
+    "echo-ws-limited",
+    "async",
+    "connections-1m",
+    "connections-1m-tls"
   ],
   "maintainers": []
 }
