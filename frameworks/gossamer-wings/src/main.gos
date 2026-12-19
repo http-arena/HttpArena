@@ -1,0 +1,135 @@
+use {
+    std::{env, errors, fs, http, process, time}
+    std::encoding::json
+    wings
+    wings::urls
+    wings::views::{Ctx, HttpError, json as respond_json, text}
+}
+
+struct Rating {
+    score: i64
+    count: i64
+}
+
+struct Item {
+    id: i64
+    name: String
+    category: String
+    price: i64
+    quantity: i64
+    active: bool
+    tags: Vec<String>
+    rating: Rating
+}
+
+struct Priced {
+    id: i64
+    name: String
+    category: String
+    price: i64
+    quantity: i64
+    active: bool
+    tags: Vec<String>
+    rating: Rating
+    total: i64
+}
+
+struct Listing {
+    items: Vec<Priced>
+    count: i64
+}
+
+struct Sum {
+    a: i64 = 0
+    b: i64 = 0
+}
+
+struct Wait {
+    ms: i64
+}
+
+struct Page {
+    count: i64
+    m: i64 = 1
+}
+
+fn dataset() -> Result<Vec<Item>, errors::Error> {
+    let path = env::var("DATASET_PATH").unwrap_or("/data/dataset.json")
+    let text = fs::read_to_string(path).map_err(|e| errors::wrap(e, f"reading {path}"))?
+    json::decode::<Vec<Item>>(text).map_err(|e| errors::wrap(e, f"decoding {path}"))
+}
+
+fn delay(_r: http::Request, input: Wait, _ctx: Ctx)
+-> Result<http::Response, HttpError> {
+    if input.ms < 0 {
+        return Err(HttpError::bad_request("ms: must not be negative"))
+    }
+    if input.ms > 0 {
+        time::sleep(time::Duration::from_millis(input.ms))
+    }
+    text(200, f"{input.ms}")
+}
+
+fn sum(_r: http::Request, input: Sum, _ctx: Ctx)
+-> Result<http::Response, HttpError> {
+    text(200, f"{input.a + input.b}")
+}
+
+fn sum_with_body(r: http::Request, input: Sum, _ctx: Ctx)
+-> Result<http::Response, HttpError> {
+    let extra = r.body.trim().to_i64().unwrap_or(0)
+    text(200, f"{input.a + input.b + extra}")
+}
+
+fn listing(items: Vec<Item>, input: Page) -> Result<Listing, HttpError> {
+    if input.count < 0 {
+        return Err(HttpError::bad_request("count: must not be negative"))
+    }
+    let count = input.count.min(items.len())
+    let priced = items.iter().take(count).map(|it| Priced {
+        id: it.id
+        name: it.name
+        category: it.category
+        price: it.price
+        quantity: it.quantity
+        active: it.active
+        tags: it.tags
+        rating: it.rating
+        total: it.price * it.quantity * input.m
+    }).collect()
+    Ok(Listing { items: priced, count })
+}
+
+fn echo(r: http::Request, _ctx: Ctx) -> Result<http::Response, HttpError> {
+    Ok(http::Response {
+        status: 200, body: r.raw_body, content_type: "application/octet-stream"
+    })
+}
+
+fn app(items: Vec<Item>) -> wings::App {
+    wings::App {
+        name: "arena"
+        urls: #[
+            urls::get_with::<Wait>("delay/{ms}", delay)
+            urls::get_with::<Sum>("baseline11", sum)
+            urls::post_with::<Sum>("baseline11", sum_with_body)
+            urls::get_with::<Page>(
+                "json/{count}"
+                |_r, input, _ctx|
+                respond_json::<Listing>(200, listing(items, input)?)
+            )
+            urls::post("echo", echo)
+        ]
+    }
+}
+
+fn main() {
+    let items = match dataset() {
+        Ok(items) => items
+        Err(e) => {
+            eprintln(f"dataset: {e}")
+            process::exit(1)
+        }
+    }
+    wings::main(#[app(items)])
+}

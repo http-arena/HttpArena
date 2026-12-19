@@ -1,0 +1,7 @@
+[project]
+id = "httparena.dev/gossamer-wings"
+version = "0.1.0"
+gossamer-version = "^v0.93.5"
+
+[dependencies]
+"github.com/gossamer-lang/gossamer-wings" = { git = "https://github.com/gossamer-lang/gossamer-wings", tag = "v0.1.2" }

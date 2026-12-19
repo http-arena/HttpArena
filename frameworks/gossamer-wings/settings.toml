@@ -1,0 +1,8 @@
+[server]
+addr = "0.0.0.0:8080"
+middleware = ["compress_gzip"]
+
+[tls]
+addr = "0.0.0.0:8081"
+cert = "/certs/server.crt"
+key = "/certs/server.key"
