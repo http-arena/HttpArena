@@ -2,15 +2,17 @@
 """Validation for the json profile: POST /json?k=<k> over HTTP/1.1.
 
 The body is a JSON document whose structure the server does not know in
-advance. The server parses it into its dynamic JSON type, reorders every array
-in it by k (json_bodies.transform: reversed, then rotated right by k) and
-sends the document back. The documents here are drawn on every run, each with
+advance. The server parses it into its dynamic JSON type, changes it by k
+(json_bodies.transform: every object's member "k" set to k, every array
+reversed, then rotated right by k) and sends the document back. The documents here are drawn on every run, each with
 a structure of its own, from the generator the benchmark's bodies come from
 (scripts/json_bodies.py), and a sample of the benchmark's own bodies goes too.
 
 Every value is compared, with its type: 1.0 is not 1, true is not 1, "1" is
 not 1 and {} is not []. What the checks are after, beyond the round trip:
 
+  - a document model that can't be changed: every object's k is added where
+    there is none and replaced where there is one, whatever its type
   - answers kept from an earlier request: the same body under other k, bodies
     that differ only in their last value, many at once on other connections
   - a response copied from the request: the arrays move, and escaped letters
@@ -115,6 +117,11 @@ def round_trip(doc, text=None, k=None, rng=None, conn=None):
     body = text if text is not None else bodies.encode(doc)
     status, _, raw, _ = post(body, k, conn)
     return answer(status, raw, doc, k, len(body))
+
+
+def escaped(s: str) -> str:
+    """s with every character written as a JSON escape: backslash, u, four hex digits."""
+    return "".join("\\" + "u%04x" % ord(c) for c in s)
 
 
 def shuffled(v, rng):
@@ -222,6 +229,28 @@ def main():
                 return result("json arrays by k", False, problem)
         result("json arrays by k", True, "arrays of 0 to 9 elements, nested and in objects, under ten k: "
                                          "0, 1, 2, 3, 5, 7, 2520, a large prime, the largest, one drawn")
+
+    def k_in_objects():
+        # Every object's member k set to the request's k: added where there is
+        # none, the value replaced where there is one, whatever its type, at
+        # every depth and inside arrays; "K", "k " and "kk" are other keys. A
+        # model that can't take a member fails, and so does one that puts a
+        # second k beside the first.
+        doc = {"none": {"a": 1}, "int": {"k": 5}, "string": {"k": "five"}, "null": {"k": None},
+               "object": {"k": {"k": 1, "in": [1, {"k": 2}]}}, "array": {"k": [1, {"k": 3}]},
+               "empty": {}, "keys": {"K": 1, "k ": 2, "kk": 3, " k": 4},
+               "deep": [[{"x": [{"y": {}}]}]], "list": [{"k": True}, {}, {"z": None}, [{"k": 0.5}]]}
+        for k in (0, 1, rng.randint(2, K_MAX), K_MAX):
+            problem = round_trip(doc, k=k)
+            if problem:
+                return result("json k in every object", False, problem)
+        # the key written as an escape is still "k": replaced, not added again
+        e = escaped
+        text = ('{"' + e("k") + '":"escaped","n":{"' + e("k") + '":[1,2]},"m":[{"' + e("k") + '":null}]}').encode()
+        problem = round_trip({"k": "escaped", "n": {"k": [1, 2]}, "m": [{"k": None}]}, text, rng=rng)
+        result("json k in every object", not problem,
+               problem or "added where there is none, replacing a k of every type where there is one, at every "
+                          "depth and in arrays, a k written as an escape too; K, k and kk with spaces left alone")
 
     def k_every_request():
         doc = bodies.document(rng, records=6)
@@ -456,7 +485,7 @@ def main():
                if bad else detail)
 
     for label, fn in [("json round trip", documents), ("json benchmark bodies", benchmark),
-                      ("json arrays by k", arrays_by_k), ("json k on every request", k_every_request),
+                      ("json k in every object", k_in_objects), ("json arrays by k", arrays_by_k), ("json k on every request", k_every_request),
                       ("json no stale answers", no_stale), ("json concurrent", concurrent),
                       ("json Content-Type", content_type), ("json root array", root_array),
                       ("json empty documents", empty), ("json any value anywhere", any_value),

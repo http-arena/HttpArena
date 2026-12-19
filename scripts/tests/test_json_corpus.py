@@ -4,6 +4,7 @@ check itself (scripts/json_checker.py), and how the gcannon adapter
 (scripts/lib/tools/gcannon.sh) runs and reads it."""
 
 import importlib.util
+import itertools
 import json
 import os
 import pathlib
@@ -47,7 +48,7 @@ class CorpusTests(unittest.TestCase):
         # the whole corpus is checked against CORPUS_FINGERPRINT when it is
         # written; its first 64 requests here, which take a second
         self.assertEqual(bodies.fingerprint(bodies.request(i) for i in range(64)),
-                         "cdbfca8d5f2951c4e0cabea6020bbc360385dab7ecd56897193861e045735788")
+                         "83189a71c2c55b8e5b53b3cb33e196d28c6c38d2a88e33ad67d01a58cfecec54")
 
     def test_a_request(self):
         for i in (0, 1, 22, 23, 100):
@@ -104,12 +105,18 @@ class TransformTests(unittest.TestCase):
         self.assertEqual(bodies.transform([], 3), [])
         self.assertEqual(bodies.transform([9], 3), [9])
 
-    def test_every_depth_objects_kept(self):
+    def test_every_depth_and_k_in_every_object(self):
         doc = {"version": 4, "tags": ["a", "b", "c", "d"],
                "orders": [{"uid": 482913077, "lines": [1, 2, 3]}, {"uid": 731004512, "lines": []}]}
         self.assertEqual(bodies.transform(doc, 2),
-                         {"version": 4, "tags": ["b", "a", "d", "c"],
-                          "orders": [{"uid": 731004512, "lines": []}, {"uid": 482913077, "lines": [2, 1, 3]}]})
+                         {"version": 4, "tags": ["b", "a", "d", "c"], "k": 2,
+                          "orders": [{"uid": 731004512, "lines": [], "k": 2},
+                                     {"uid": 482913077, "lines": [2, 1, 3], "k": 2}]})
+
+    def test_k_replaced_whatever_it_held(self):
+        self.assertEqual(bodies.transform({"k": {"k": [1, {"k": 2}]}, "K": 1, "kk": {}}, 5),
+                         {"k": 5, "K": 1, "kk": {"k": 5}})
+        self.assertEqual(bodies.transform([{}, [{"k": None}]], 0), [[{"k": 0}], {"k": 0}])
 
     def test_types_count(self):
         self.assertIsNone(bodies.differs([1, 2.5, "x", None, True], [1, 2.5, "x", None, True]))
@@ -118,9 +125,18 @@ class TransformTests(unittest.TestCase):
         self.assertIsNotNone(bodies.differs({}, []))
 
 
+_CONNECTIONS = itertools.count()
+
+
 class _Server(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     honest = True
+    deep = False
+    lengths = None                    # Content-Length of every request, by connection
+
+    def setup(self):
+        super().setup()
+        self.connection_no = next(_CONNECTIONS)
 
     def log_message(self, *args):
         pass
@@ -128,7 +144,12 @@ class _Server(BaseHTTPRequestHandler):
     def do_POST(self):
         raw = self.rfile.read(int(self.headers["Content-Length"]))
         k = int(parse_qs(urlparse(self.path).query)["k"][0])
+        if self.lengths is not None:
+            self.lengths.setdefault(self.connection_no, []).append(len(raw))
         out = json.dumps(bodies.transform(json.loads(raw), k if self.honest else 0)).encode()
+        if self.deep:                 # one answer nested deeper than Python's parser may go
+            type(self).deep = False
+            out = b"[" * 20000 + b"]" * 20000
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(out)))
@@ -137,8 +158,8 @@ class _Server(BaseHTTPRequestHandler):
 
 
 class CheckerTests(unittest.TestCase):
-    def run_checker(self, honest):
-        handler = type("H", (_Server,), {"honest": honest})
+    def run_checker(self, honest, **more):
+        handler = type("H", (_Server,), {"honest": honest, **more})
         server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         with tempfile.TemporaryDirectory() as d:
@@ -163,15 +184,42 @@ class CheckerTests(unittest.TestCase):
         self.assertGreater(v["wrong"], 5)
         self.assertIn("with k=", v["first_wrong"])
 
+    def test_an_answer_nested_too_deep_is_wrong_and_the_checks_go_on(self):
+        # 20,000 deep: a RecursionError in Python's parser where its limit is
+        # lower (it is one wrong answer), a wrong document where it isn't
+        v = self.run_checker(honest=True, deep=True)
+        self.assertEqual((v["wrong"], v["errors"]), (1, 0))
+        self.assertGreater(v["checked"], 25)
+
+    def test_one_template_a_connection_as_gcannon_sends(self):
+        lengths = {}
+        v = self.run_checker(honest=True, lengths=lengths)
+        self.assertGreater(v["checked"], 25)
+        for sent in lengths.values():          # placeholders keep a template's length
+            self.assertLessEqual(len(sent), 25)
+            self.assertEqual(len(set(sent)), 1)
+        self.assertGreater(max(len(s) for s in lengths.values()), 1)
+
 
 class AdapterTests(unittest.TestCase):
     def test_args(self):
         r = adapter('PORT=8080 THREADS=64 REQUESTS_DIR=/req gcannon_build_args json 4096 1 15s 25')
         self.assertEqual(r.returncode, 0, r.stderr)
         line = " ".join(r.stdout.split("\n"))
-        for want in ("--raw-dir /req/json", "--seed 2026", "-c 4096", "-r 25", "-d 15s"):
+        for want in ("--raw-dir /req/json", "-c 4096", "-r 25", "-d 15s"):
             self.assertIn(want, line)
         self.assertNotIn("--raw ", line)
+        self.assertNotIn("--seed", line)          # gcannon_run adds one for every round
+
+    def test_a_seed_for_every_round(self):
+        r = adapter('json_round_seed; json_round_seed')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        seeds = r.stdout.split()
+        self.assertEqual(len(seeds), 2)
+        self.assertTrue(all(s.isdigit() for s in seeds))
+        self.assertNotEqual(seeds[0], seeds[1])
+        r = adapter('json_round_seed; json_round_seed', JSON_SEED="77")
+        self.assertEqual(r.stdout.split(), ["77", "77"])
 
     def verdict(self, **v):
         out = "gcannon output\n2xx=1000\nJSONCHECK " + json.dumps({"checked": 0, "wrong": 0, "errors": 0, **v})

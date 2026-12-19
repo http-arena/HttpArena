@@ -4,8 +4,11 @@
 POST /json?k=<k> carries a JSON document whose structure is not known in
 advance. The server parses it into its dynamic JSON type (a document model:
 the bodies have thousands of structures, so no class of its own fits them),
-reorders every array in it by k (transform() below) and sends the document
-back (site/content/docs/test-profiles/h1/json/).
+changes it by k (transform() below: every object's member "k" set to k, every
+array reordered) and sends the document back
+(site/content/docs/test-profiles/h1/json/). Setting "k" adds a member to
+most objects and replaces the value of the ones that have one, so a document
+model that can only be read, or only have its elements swapped, can't answer.
 
 This file is the one place documents are made:
 
@@ -19,8 +22,11 @@ This file is the one place documents are made:
 
     Every top-level record's id, and the request's k, are gcannon placeholders:
     a random 9-digit number on every request, so no two requests carry the same
-    bytes and no answer can be kept for the next one. Each is as wide as the
-    number it replaces: the work does not change from request to request.
+    bytes and no whole answer can be kept for the next one. Each is as wide as
+    the number it replaces: the work does not change from request to request.
+    Keeping less than a whole answer (a parsed document, an answer with its
+    numbers taken out) is something only the type rules forbid: the corpus is
+    4,096 templates, so a test can't tell such a cache from honest work.
 
   - scripts/validate-json.py builds its documents with document(), so
     validation draws structures of its own on every run, and checks a sample
@@ -36,7 +42,7 @@ What every document keeps to, and so all an entry may rely on:
     number has a fraction (it is never whole), so a parser that reads every
     number as a double writes each one back as the kind it came as
   - integers stay within SAFE_INT, where a double is exact
-  - no object repeats a key
+  - no object repeats a key, and no key is __proto__
 """
 import argparse
 import hashlib
@@ -55,7 +61,7 @@ SAFE_INT = 2**53 - 1
 CORPUS_SIZE = 4096
 CORPUS_SEED = 0x4A534F4E32303236          # "JSON2026"
 SIZES = list(range(2, 25))                # KiB; body i is SIZES[i % len(SIZES)] KiB
-CORPUS_FINGERPRINT = "ff4169a352cd42e1b8f15b38cde8f12ca036a44a390383f09af24474823dd2de"
+CORPUS_FINGERPRINT = "1f20010044e044ad1c03eac35b71c2a1280f35f6d2e5b3d0b6df8d8f6249960c"
 
 # gcannon writes a random 9-digit number in place of each placeholder on every
 # request. In the document the ids hold the sentinel until the template is
@@ -140,7 +146,7 @@ KEYS = ["title", "type", "kind", "status", "state", "price", "amount", "qty", "c
         "extra", "rating", "reviews", "address", "city", "country", "zip", "phone", "device",
         "os", "ip", "session", "user", "roles", "groups", "permissions", "limits", "quota",
         "usage", "period", "start", "end", "duration", "retries", "timeout", "priority",
-        "category", "brand", "model", "serial", "batch", "warehouse", "stock", "discount"]
+        "category", "brand", "model", "serial", "batch", "warehouse", "stock", "discount", "k"]
 ID_KEYS = ["id", "uid", "key", "seq", "ref_id", "number", "itemId", "event_id", "_id", "Id", "ID"]
 NAME_KEYS = ["name", "label", "summary", "description", "message", "subject", "text", "headline"]
 TOP_KEYS = ["items", "records", "results", "entries", "events", "rows", "products", "users", "orders"]
@@ -151,7 +157,7 @@ SYLLABLES = ["ka", "ro", "mi", "tel", "var", "zo", "quin", "lu", "dex", "pha", "
 # Keys a dictionary, a case-insensitive map or an object-as-array gets wrong.
 ODD_KEYS = ["", " ", "Name", "NAME", "名前", "clé", "größe", "🔑", 'quo"te', "back\\slash",
             "tab\tkey", "a.b", "a/b", "$ref", "$type", "@type", "-1", "0", "1.5", "true", "null",
-            "__value__", "constructor", "toString", "hasOwnProperty"]
+            "__value__", "constructor", "toString", "hasOwnProperty", "K"]
 WORDS = ["Alpha", "Widget", "Café", "Über", "naïve", "Nova", "Edge", "Panel", "Relay", "Sensor",
          "Kettle", "Drill", "Lamp", "Router", "São Paulo", "Zürich", "Ωmega", "東京", "価格",
          "Ünïcödé", "smörgåsbord", "jalapeño", "Straße", "🚀", "✓", "Prime", "Quiet", "Rapid",
@@ -543,19 +549,22 @@ def corpus_ok(out: Path) -> bool:
 # ── the contract ─────────────────────────────────────────────────────────────
 
 def transform(v, k: int):
-    """The document the answer carries: every array, at every depth, reversed
-    and then rotated right by k places (k modulo its length). Objects keep
-    their members; their order is free.
+    """The document the answer carries: every object, at every depth, the root
+    too, with its member "k" set to k (added, or over the value there), and
+    every array reversed and then rotated right by k places (k modulo its
+    length). Objects keep their other members; their order is free.
 
     With k = 1, [a, b, c, d] reversed is [d, c, b, a], and rotated right by one
-    [a, d, c, b]."""
+    [a, d, c, b]; {"x": 2} becomes {"x": 2, "k": 1}."""
     if isinstance(v, list):
         items = [transform(x, k) for x in reversed(v)]
         n = len(items)
         r = k % n if n else 0
         return items[n - r:] + items[:n - r] if r else items
     if isinstance(v, dict):
-        return {key: transform(x, k) for key, x in v.items()}
+        out = {key: transform(x, k) for key, x in v.items() if key != "k"}
+        out["k"] = k
+        return out
     return v
 
 

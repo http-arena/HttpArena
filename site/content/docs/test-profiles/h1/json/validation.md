@@ -6,7 +6,7 @@ description: "The correctness checks validate.sh runs against the dynamic JSON r
 
 The validation script (`scripts/validate.sh`) runs these checks for the `json` test profile, through `scripts/validate-json.py`. All must pass for a framework to be considered valid for this benchmark.
 
-The documents are drawn at random on every run, each with a structure of its own, from the generator that writes the benchmark's requests, and every request names its own `k`: no answer can be prepared in advance, and no class can be written for them. The expected answer is always the document that was sent, its arrays [reordered by `k`](../implementation/#reordering-the-arrays). Every value is compared, with its type: `1.0` is not `1`, `true` is not `1`, `"1"` is not `1` and `{}` is not `[]`. A response must be strict JSON: no `NaN`, and no key twice in one object. The output prints the seed the documents came from; `VALIDATE_JSON_SEED=<seed>` sends the same ones again.
+The documents are drawn at random on every run, each with a structure of its own, from the generator that writes the benchmark's requests, and every request names its own `k`: no answer can be prepared in advance, and no class can be written for them. The expected answer is always the document that was sent, with every object's [`k` set](../implementation/#setting-k) and its arrays [reordered by `k`](../implementation/#reordering-the-arrays). Every value is compared, with its type: `1.0` is not `1`, `true` is not `1`, `"1"` is not `1` and `{}` is not `[]`. A response must be strict JSON: no `NaN`, and no key twice in one object. The output prints the seed the documents came from; `VALIDATE_JSON_SEED=<seed>` sends the same ones again.
 
 The checks go past the benchmark's requests on purpose, so an entry that depends on them fails here rather than when they change. See [what a document may hold](../implementation/#what-a-document-may-hold).
 
@@ -19,6 +19,10 @@ Ten documents with structures drawn on the spot, in all four wrappings, from a s
 ### Benchmark requests
 
 32 of the benchmark's 4,096 requests, as gcannon sends them: a random 9-digit number in place of each placeholder, `k` included.
+
+### k in every object
+
+Objects without a `k`, which must gain one, and objects whose `k` holds an integer, a string, `null`, an object with a `k` of its own, or an array, which must have it replaced. They sit at every depth and inside arrays, and the root gets one too, under four values of `k` (0, 1, a random one and the largest). A `k` written as an escape is still `k`: it is replaced, not added a second time. `K`, `kk` and `k` with a space are other keys and stay as they are. A document model that can't take a new member fails here, and so does one that puts a second `k` beside the first.
 
 ### Arrays by k
 
@@ -46,7 +50,7 @@ An array at the root, holding records, integers, a string, `null`, booleans, a f
 
 ### Empty documents
 
-`{}` and `[]` must come back as `{}` and `[]`.
+`{}` must come back as `{"k": k}`, and `[]` as `[]`.
 
 ### Any value anywhere
 

@@ -136,8 +136,9 @@ static class Handlers
     }
 
     // POST /json?k=<k> (the json profile): the body is a JSON document of any
-    // structure, read into System.Text.Json's mutable document model, every
-    // array in it reordered by k (JsonArrays), and written back from it. Parsed
+    // structure, read into System.Text.Json's mutable document model, changed
+    // by k (JsonArrays: every object's k set, every array reordered), and
+    // written back from it. Parsed
     // here rather than bound as a JsonNode parameter: a bound one is built with
     // the app's web defaults, whose case-insensitive keys turn an object holding
     // both "Name" and "name" into a 500. A JsonElement is read-only. A body that

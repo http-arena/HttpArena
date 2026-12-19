@@ -189,8 +189,9 @@ if (cluster.isPrimary) {
     const jsonBody = express.json();
 
     // POST /json?k=<k> (the json profile): express.json() parses a JSON
-    // document of any structure into plain objects and arrays, every array in
-    // it is reordered by k (json-arrays.js), and res.json() writes it back. The
+    // document of any structure into plain objects and arrays, it is changed
+    // by k (json-arrays.js: every object's k set, every array reordered), and
+    // res.json() writes it back. The
     // parser's limit is raised from its 100 KB default to the 1 MiB the profile
     // asks an entry to take; a body that is not JSON, an empty one included,
     // is its 400.

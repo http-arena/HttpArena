@@ -107,14 +107,16 @@ declare -A PROFILES=(
     [uneven-con]="1|0|0-31,64-95|64000|uneven-con"
     # JSON: POST /json?k=<k> over HTTP/1.1. The body is a JSON document of 2
     # to 24 KiB whose structure the server does not know in advance; it parses
-    # it into its dynamic JSON type, reverses every array in it and rotates it
-    # right by k, and sends the document back, so reading, changing and
-    # writing JSON are all measured, not an echo. The corpus is 4096 requests
+    # it into its dynamic JSON type, sets every object's member k to k,
+    # reverses every array in it and rotates it right by k, and sends the
+    # document back, so reading, changing and writing JSON are all measured,
+    # not an echo, and a document that can only be read can't answer. The corpus is 4096 requests
     # with thousands of structures, written from a fixed seed into
     # requests/json/ before the profile runs and checked against its
     # fingerprint (scripts/json_bodies.py); k and every record's id are a
-    # random 9-digit number on each request, from a fixed seed (gcannon >=
-    # 0.15.0), so the work is the same every run and no answer can be kept.
+    # random 9-digit number on each request (gcannon >= 0.15.0), as wide
+    # every time, so the work is the same every run and no whole answer can
+    # be kept; every round draws its own seed (json_round_seed).
     # scripts/json_checker.py checks answers while the load runs, and a run
     # with a wrong one does not count. A connection sends 25 requests, then
     # reconnects and moves on to the next one. One warm-up round, then RUNS

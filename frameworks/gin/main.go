@@ -119,8 +119,9 @@ func jsonItems(c *gin.Context) {
 
 // jsonPost is POST /json?k=<k> (the json profile): the body is a JSON
 // document of any structure, read with encoding/json into its own dynamic
-// types (map[string]any, []any, float64, string, bool, nil), every array in
-// it reordered by k (json_arrays.go), and written back. Every number is a
+// types (map[string]any, []any, float64, string, bool, nil), changed by k
+// (json_arrays.go: every object's k set, every array reordered), and written
+// back. Every number is a
 // float64 here: the profile keeps integers within 2^53, where a float64 is
 // exact, and never sends a whole number with a fraction, so each one is
 // written back as the kind it came as. json.Unmarshal rather than
