@@ -25,7 +25,7 @@ db = { path = "db", default-features = false, features = ["deadpool"] }
 deadpool-postgres.workspace = true
 askama = "0.16"
 futures.workspace = true
-honig = { version = "0.0.6", features = ["base64", "idn", "pattern", "server", "simd"] }
+honig = { version = "0.0.8", features = ["base64", "hyper", "idn", "pattern", "server", "simd", "websocket"] }
 bytes = "1"
 http = "1"
 http-body = "1"
@@ -44,14 +44,11 @@ snmalloc-rs = "0.7"
 socket2 = { version = "0.6", features = ["all"] }
 
 [package.metadata.honig.api]
-descriptions = ["spec/openapi.json"]
-overlays = ["spec/openapi.overlay.json"]
+descriptions = ["spec/openapi.json", "spec/asyncapi.json"]
 client = false
-server = { allow_unimplemented = true }
 
-[package.metadata.honig.gateway]
+[package.metadata.honig.gateway_api]
 descriptions = ["spec/openapi-gateway.json"]
-overlays = ["spec/openapi-gateway.overlay.json"]
 client = false
 
 [profile.release]

@@ -6,7 +6,7 @@ use std::time::Duration;
 use honig::ApiError;
 use moka::sync::Cache;
 
-use crate::gateway::{self, operations as ops, types};
+use crate::gateway_api::{self, operations as ops, types};
 use crate::store;
 
 pub struct Stack {
@@ -27,7 +27,7 @@ impl Stack {
     }
 }
 
-impl gateway::Api for Stack {
+impl gateway_api::Api for Stack {
     /// The edge verified the token through authsvc before it forwarded the request.
     type BearerAuth = ();
 
@@ -37,14 +37,14 @@ impl gateway::Api for Stack {
 
     async fn public_baseline_get(
         &self,
-        req: ops::public_baseline_get::HandlerRequest,
+        req: ops::public_baseline_get::Request,
     ) -> Result<ops::public_baseline_get::Response, ApiError> {
         Ok(ops::public_baseline_get::Response::Ok((req.params.a + req.params.b).to_string()))
     }
 
     async fn public_json_get(
         &self,
-        req: ops::public_json_get::HandlerRequest,
+        req: ops::public_json_get::Request,
     ) -> Result<ops::public_json_get::Response, ApiError> {
         let count = req.params.count.get();
         let m = i64::from(req.params.m);
@@ -71,7 +71,7 @@ impl gateway::Api for Stack {
 
     async fn api_items_get(
         &self,
-        req: ops::api_items_get::HandlerRequest<Self>,
+        req: ops::api_items_get::Request<Self>,
     ) -> Result<ops::api_items_get::Response, ApiError> {
         let id = req.params.id;
         if let Some(item) = self.items.get(&id) {
@@ -84,7 +84,7 @@ impl gateway::Api for Stack {
 
     async fn api_items_post(
         &self,
-        req: ops::api_items_post::HandlerRequest<Self>,
+        req: ops::api_items_post::Request<Self>,
     ) -> Result<ops::api_items_post::Response, ApiError> {
         let id = req.params.id;
         let body = &req.params.body;
@@ -93,10 +93,7 @@ impl gateway::Api for Stack {
         Ok(if updated { ops::api_items_post::Response::NoContent } else { ops::api_items_post::Response::NotFound })
     }
 
-    async fn api_me_get(
-        &self,
-        req: ops::api_me_get::HandlerRequest<Self>,
-    ) -> Result<ops::api_me_get::Response, ApiError> {
+    async fn api_me_get(&self, req: ops::api_me_get::Request<Self>) -> Result<ops::api_me_get::Response, ApiError> {
         let id = req.params.x_user_id;
         if let Some(user) = self.users.get(&id) {
             return Ok(ops::api_me_get::Response::ok(user, Some(types::GetOkXCache::Hit)));

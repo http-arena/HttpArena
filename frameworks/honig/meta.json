@@ -12,6 +12,7 @@
   "engine": "hyper",
   "description": "A Honig server generated from an OpenAPI description, served by hyper (HTTP/1.1 and HTTP/2) with one tokio runtime and one set of listeners per core. async-db and fortunes run SQL that cornucopia generates into typed Rust, through a deadpool-postgres pool per core; fortunes renders an Askama template.",
   "repo": "https://github.com/AlphaJack/honig",
+  "website": "https://alphajack.github.io/honig",
   "enabled": true,
   "tests": [
     "baseline",
@@ -31,9 +32,12 @@
     "baseline-h2",
     "static-h2",
     "baseline-h2c",
-    "json-h2c"
+    "json-h2c",
+    "echo-ws",
+    "echo-ws-pipeline",
+    "echo-ws-limited"
   ],
   "maintainers": ["AlphaJack"],
   "resilience": true,
-  "spec": ["h1"]
+  "spec": ["h1", "h2", "ws"]
 }
