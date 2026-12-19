@@ -29,7 +29,14 @@ public class Baseline11 : StatelessExecutor
 
 		if (headers.ContainsKey("Transfer-Encoding"))
 		{
-			c = int.Parse(Encoding.ASCII.GetString(request.GetChunks()[0]));
+			List<byte> chunk = [];
+
+			foreach (var item in request.GetChunks())
+			{
+				chunk.AddRange(item);
+			}
+
+			c = int.Parse(Encoding.ASCII.GetString(chunk.ToArray()));
 		}
 		else
 		{

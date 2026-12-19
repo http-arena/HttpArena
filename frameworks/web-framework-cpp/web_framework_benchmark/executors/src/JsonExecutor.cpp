@@ -2,7 +2,7 @@
 
 #include <charconv>
 
-namespace executor
+namespace executors
 {
 	void JsonExecutor::init(const framework::utility::ExecutorSettings& settings)
 	{

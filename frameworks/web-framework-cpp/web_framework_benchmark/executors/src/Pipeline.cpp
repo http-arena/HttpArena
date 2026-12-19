@@ -1,6 +1,6 @@
 #include "Pipeline.hpp"
 
-namespace executor
+namespace executors
 {
 	void Pipeline::doGet(framework::HttpRequest& request, framework::HttpResponse& response)
 	{

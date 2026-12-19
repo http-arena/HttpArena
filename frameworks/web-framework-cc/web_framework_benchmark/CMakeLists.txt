@@ -9,7 +9,7 @@ set(BUILD_CXX_API OFF)
 set(BUILD_PYTHON_API OFF)
 set(BUILD_CSHARP_API OFF)
 
-set(WEB_FRAMEWORK_VERSION 3.4.2)
+set(WEB_FRAMEWORK_VERSION 3.5.2)
 
 project(web_framework_benchmark)
 
@@ -23,5 +23,14 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(WebFramework)
 
-add_subdirectory(server)
+if (UNIX)
+	add_definitions(-D__LINUX__)
+endif()
+
 add_subdirectory(executors)
+add_subdirectory(server)
+
+add_dependencies(
+	server
+	executors
+)

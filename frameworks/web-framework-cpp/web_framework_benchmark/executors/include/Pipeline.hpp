@@ -2,7 +2,7 @@
 
 #include <Executors/StatelessExecutor.hpp>
 
-namespace executor
+namespace executors
 {
 	class Pipeline : public framework::StatelessExecutor
 	{

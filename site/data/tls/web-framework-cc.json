@@ -1,0 +1,5 @@
+{
+  "framework": "web-framework-cc",
+  "tls": "pass",
+  "check": "none"
+}

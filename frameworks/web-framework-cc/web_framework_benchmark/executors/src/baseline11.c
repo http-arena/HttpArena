@@ -13,10 +13,9 @@ DEFINE_EXECUTOR_METHOD(baseline11_t, GET_METHOD, request, response)
 
 	char buffer[32];
 
-	memset(buffer, 0, sizeof(buffer));
-	snprintf(buffer, sizeof(buffer), "%d", a + b);
+	int size = snprintf(buffer, sizeof(buffer), "%d", a + b);
 
-	wf_set_body(response, buffer, sizeof(buffer));
+	wf_set_body(response, buffer, (size_t)size);
 }
 
 DEFINE_EXECUTOR_METHOD(baseline11_t, POST_METHOD, request, response)
@@ -46,16 +45,27 @@ DEFINE_EXECUTOR_METHOD(baseline11_t, POST_METHOD, request, response)
 	{
 		http_chunk_t* chunks;
 		size_t size;
+		size_t accumulatedSize = 0;
+		char buffer[16];
+
+		memset(buffer, 0, sizeof(buffer));
 
 		wf_get_chunks(request, &chunks, &size);
 
-		c = atoi(chunks[0].data);
+		for (size_t i = 0; i < size; i++)
+		{
+			memcpy(buffer + accumulatedSize, chunks[i].data, chunks[i].size);
+
+			accumulatedSize += chunks[i].size;
+		}
+
+		c = atoi(buffer);
 
 		free(chunks);
 	}
 	else
 	{
-		const char* body;
+		char* body;
 		size_t size;
 
 		wf_get_http_body(request, &body, &size);
@@ -65,12 +75,11 @@ DEFINE_EXECUTOR_METHOD(baseline11_t, POST_METHOD, request, response)
 
 	char buffer[32];
 
-	memset(buffer, 0, sizeof(buffer));
-	snprintf(buffer, sizeof(buffer), "%d", a + b + c);
+	int bufferSize = snprintf(buffer, sizeof(buffer), "%d", a + b + c);
 
 	free(headers);
 
-	wf_set_body(response, buffer, sizeof(buffer));
+	wf_set_body(response, buffer, (size_t)bufferSize);
 }
 
 void parse_values(http_request_t request, int* a, int* b)
