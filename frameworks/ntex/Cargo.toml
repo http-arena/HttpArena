@@ -7,9 +7,10 @@ rust-version = "1.97"
 [dependencies]
 atoi = "3.1.1"
 deadpool = { version = "0.13", default-features = false, features = ["unmanaged"] }
+itoa = "1"
 mimalloc = { version = "0.1", default-features = false, features = ["v2"] }
 ntex = { version = "4.13", default-features = false, features = ["compress", "rustls", "serde"] }
-ntex-bytes = "1.16"
+ntex-bytes = "1.18"
 ntex-files = "4.8"
 ntex-io = { version = "4.10", features = ["tokio"] }
 ntex-tls = { version = "4.12", features = ["rustls-ring"] }
@@ -28,3 +29,7 @@ opt-level = 3
 codegen-units = 1
 lto = "fat"
 panic = "abort"
+
+[patch.crates-io]
+ntex = { git = "https://github.com/ntex-rs/ntex.git" }
+ntex-tls = { git = "https://github.com/ntex-rs/ntex.git", branch = "rustls24" }

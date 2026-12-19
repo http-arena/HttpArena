@@ -17,3 +17,7 @@ opt-level = 3
 codegen-units = 1
 lto = "fat"
 panic = "abort"
+
+[patch.crates-io]
+ntex = { git = "https://github.com/ntex-rs/ntex.git" }
+ntex-tls = { git = "https://github.com/ntex-rs/ntex.git", branch = "rustls24" }
