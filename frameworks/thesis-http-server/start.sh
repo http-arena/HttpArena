@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 set -eu
 workers=${THESIS_WORKERS:-$(nproc)}
 case "$workers" in ''|*[!0-9]*|0) exit 2 ;; esac
@@ -9,10 +9,9 @@ shutdown() {
     wait
 }
 trap 'shutdown; exit 0' TERM INT
-while [ "$workers" -gt 0 ]; do
+for ((i=0; i<workers; ++i)); do
     php -d memory_limit=1G -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php &
     pids="$pids $!"
-    workers=$((workers - 1))
 done
 wait -n || true
 shutdown
