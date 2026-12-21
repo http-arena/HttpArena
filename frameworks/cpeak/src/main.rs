@@ -2,7 +2,7 @@
 //
 // Everything here goes through Cpeak's documented API: the router for the paths and their
 // parameters, req.query for the query strings, req.chunk() for the request bodies,
-// res.json() for the JSON, Cpeak's own compression for json-comp (gzip set to level 1),
+// res.json() for the JSON, Cpeak's own compression for json-comp (gzip set to level 2),
 // cpeak::sleep() for async and Cpeak's https option for the TLS tests.
 
 use std::sync::LazyLock;
@@ -194,12 +194,13 @@ fn https_options() -> Option<HttpsOptions> {
 // The app with all its routes, to serve over HTTP (https: None) or over HTTPS
 fn app(https: Option<HttpsOptions>) -> Cpeak {
     let mut server = Cpeak::new(CpeakOptions {
-        // gzip level 1, like nginx's default
+        // ISA-L gzip level 2 produces smaller responses with similar CPU cost.
         compression: Some(CompressionOptions {
-            gzip: ZlibOptions { level: Some(1) },
+            gzip: ZlibOptions { level: Some(2) },
             ..Default::default()
         }),
         https,
+        https_prefer_aes_128: true,
         ..Default::default()
     });
 
