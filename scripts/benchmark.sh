@@ -199,7 +199,7 @@ done
 # and any combination thereof.
 _has_isolated_test=false
 for t in baseline limited-conn uneven-con json json-comp json-tls upload \
-         static-tls async-db async latency-1m latency-10k connections-1m \
+         static-tls async-db async latency-1m latency-10k connections-1m churn \
          baseline-h2 static-h2 baseline-h2c json-h2c \
          baseline-h3 static-h3 \
          unary-grpc unary-grpc-tls \
@@ -234,10 +234,11 @@ fi
 
 if [ "${SKIP_TUNE:-}" != "true" ]; then
     system_tune
-    # Only when this run will hold a million connections; see system.sh.
+    # Only when this run includes a fleet profile (hundreds of thousands of
+    # connections); see system.sh.
     _held=false
     for _p in "${profiles_to_run[@]}"; do
-        if held_conn_profile "$_p" && framework_subscribes_to "$_p"; then _held=true; break; fi
+        if fleet_profile "$_p" && framework_subscribes_to "$_p"; then _held=true; break; fi
     done
     if $_held; then
         system_tune_held_connections
@@ -359,8 +360,12 @@ run_one() {
     local best_cpu_usec="" best_rate_ratio=""
     # A step ramp is one run (CONN_RAMP_RUNS): its eleven steps are measured
     # windows already, and a failing one is measured twice before the ramp stops.
+    # churn is one run too, for the same reason: nineteen windows, ~9.5 min.
     local RUNS="$RUNS"
-    case "$endpoint" in connections-1m) RUNS="${CONN_RAMP_RUNS:-1}" ;; esac
+    case "$endpoint" in
+        connections-1m) RUNS="${CONN_RAMP_RUNS:-1}" ;;
+        churn)          RUNS=1 ;;
+    esac
 
     # Latency-1M picks its winner after the loop instead of during it: the run
     # score normalises each metric against the best of this framework's own
@@ -375,13 +380,12 @@ run_one() {
     for run in $(seq 1 "$RUNS"); do
         echo ""; echo "[run $run/$RUNS]"
 
-        # The held-connection profile gives every run a fresh server. One that
-        # has just held a million connections keeps what it grew to after they
-        # close (a GC heap, allocator arenas), so the next run would start from
-        # the last one's peak - in its memory check and in its Mem column.
-        # The previous run's server was stopped once its fleet was closed
-        # (below).
-        if [ "$run" -gt 1 ] && held_conn_profile "$endpoint" && ! $is_gateway; then
+        # A fleet profile gives every run a fresh server. One that has just
+        # held a million connections keeps what it grew to after they close (a
+        # GC heap, allocator arenas), so the next run would start from the last
+        # one's peak - in its memory check and in its Mem column. The previous
+        # run's server was stopped once its fleet was closed (below).
+        if [ "$run" -gt 1 ] && fleet_profile "$endpoint" && ! $is_gateway; then
             info "starting a fresh $FRAMEWORK for run $run"
             framework_start "$endpoint" "$PROF_CPU"
             if ! framework_wait_ready "$endpoint"; then
@@ -392,7 +396,7 @@ run_one() {
         fi
         # ...and connects only once the host has finished closing whatever came
         # before it: the last run's fleet, or the last profile's.
-        if held_conn_profile "$endpoint" && ! $is_gateway; then
+        if fleet_profile "$endpoint" && ! $is_gateway; then
             held_conn_drain "before run $run"
         fi
 
@@ -464,6 +468,12 @@ run_one() {
         if [ -n "${m[cpu_pct_window]:-}" ]; then
             STATS_AVG_CPU="${m[cpu_pct_window]}%"
         fi
+        # churn: the last window held's CPU and memory, or none: the run's
+        # sampled ones span every step, the one that failed included
+        if [ "$endpoint" = "churn" ]; then
+            STATS_AVG_CPU="${m[cpu_pct_window]:+${m[cpu_pct_window]}%}"
+            STATS_PEAK_MEM="${m[server_mem_mib]:+${m[server_mem_mib]}MiB}"
+        fi
 
         local rps_int=${m[rps]:-0}
 
@@ -511,7 +521,7 @@ run_one() {
         # for. tcp_tw_reuse lets those be recycled, but at 48K of a 64.5K-port
         # range the connect path starts scanning and the ramp lands inside the
         # measured window. Two seconds is plenty below that.
-        # A held-connection run waits for its fleet to be closed instead of
+        # A fleet profile's run waits for its fleet to be closed instead of
         # sleeping (system.sh, held_conn_drain): seconds, as gcannon closes it
         # itself. The server stays up meanwhile, so it closes its side as the
         # client's go rather than being killed holding a million; then it is
@@ -522,7 +532,7 @@ run_one() {
         # port table's pause runs inside it, and only what it needs beyond it
         # is added.
         local pause=2
-        if held_conn_profile "$endpoint" && ! $is_gateway; then
+        if fleet_profile "$endpoint" && ! $is_gateway; then
             held_conn_drain "after run $run"
             if [ "$run" -lt "$RUNS" ]; then
                 framework_stop
@@ -586,6 +596,13 @@ run_one() {
 
     echo ""; echo "=== Best: ${best_rps} req/s (CPU: $best_cpu, Mem: $best_mem) ==="
 
+    # churn: how far up its plan the server held, the GET's p99 and the busiest
+    # thread over the hold, and the last step held (the row's rps, CPU and
+    # memory). Parsed by .github/workflows/benchmark-pr.yml.
+    if [ "$endpoint" = "churn" ]; then
+        echo "=== Churn: ${BEST_M[churn_summary]:-n/a} ==="
+    fi
+
     # uneven-con: the rps above is the second window's, with all but two of the server's
     # CPUs quiet; the first, with every connection busy, and what went quiet
     if [ "$endpoint" = "uneven-con" ]; then
@@ -593,7 +610,7 @@ run_one() {
     fi
 
     # The fixed-rate profiles' headline number, and the check that it counts.
-    if [ "$endpoint" = "latency-1m" ] || [ "$endpoint" = "latency-10k" ] || [ "$endpoint" = "8gbit" ] || held_conn_profile "$endpoint"; then
+    if [ "$endpoint" = "latency-1m" ] || [ "$endpoint" = "latency-10k" ] || [ "$endpoint" = "8gbit" ] || [ "$endpoint" = "connections-1m" ]; then
         # Two different failures that used to print the same line. "No CPU
         # reading" is a cgroup problem; "no requests" is a generator or server
         # problem, and saying the former when it is the latter sent the first
@@ -633,7 +650,7 @@ run_one() {
     # which reads as a rate shortfall - so gcannon reports the connections
     # still open at the end of its window, and zrk's fan-out counts the
     # server's established sockets after it.
-    if held_conn_profile "$endpoint"; then
+    if [ "$endpoint" = "connections-1m" ]; then
         if [ -n "${BEST_M[hold_error]:-}" ]; then
             warn "$endpoint did not run: ${BEST_M[hold_error]}"
         else
@@ -744,7 +761,7 @@ save_result() {
     # not the load, so the reason ships with the row rather than being inferred
     # from an rps that looks merely slow.
     local eff_extra=""
-    if [ "$profile" = "latency-1m" ] || [ "$profile" = "latency-10k" ] || [ "$profile" = "8gbit" ] || held_conn_profile "$profile"; then
+    if [ "$profile" = "latency-1m" ] || [ "$profile" = "latency-10k" ] || [ "$profile" = "8gbit" ] || [ "$profile" = "connections-1m" ]; then
         local _eff_reqs=${BEST_M[status_2xx]:-0}
         local _eff_per_req="null"
         if [ -n "$best_cpu_usec" ] && [ "$_eff_reqs" -gt 0 ] 2>/dev/null; then
@@ -758,7 +775,7 @@ save_result() {
   \"p99_9_latency\": \"${BEST_M[p999_lat]:-}\""
         # How much of the fleet was held, next to what it cost to hold it, and
         # the median the held-connection score weighs with the p99.
-        if held_conn_profile "$profile"; then
+        if [ "$profile" = "connections-1m" ]; then
             eff_extra="$eff_extra,
   \"p50_latency\": \"${BEST_M[p50_lat]:-}\",
   \"connections_open\": ${BEST_M[connections_open]:-null},
@@ -798,6 +815,21 @@ save_result() {
   \"skew_agreement\": ${BEST_M[skew_agreement]:-0},
   \"skew_quiet_closed\": ${BEST_M[skew_quiet_closed]:-0},
   \"skew_busy_closed\": ${BEST_M[skew_busy_closed]:-0}"
+    fi
+
+    # churn: the steps of its plan held, out of how many, the GET's p99 over the
+    # hold (null when the run never got there), why it stopped, and every window
+    # measured. rps, cpu and memory are the last window held's: rps and CPU over
+    # it, memory as it closed.
+    if [ "$profile" = "churn" ]; then
+        eff_extra=",
+  \"p50_latency\": \"${BEST_M[p50_lat]:-}\",
+  \"p99_9_latency\": \"${BEST_M[p999_lat]:-}\",
+  \"churn_steps_held\": ${BEST_M[churn_steps_held]:-0},
+  \"churn_steps_total\": ${BEST_M[churn_steps_total]:-0},
+  \"churn_get_p99_us\": ${BEST_M[churn_get_p99_us]:-null},
+  \"churn_stopped\": \"${BEST_M[churn_stopped]:-unknown}\",
+  \"churn_steps\": ${BEST_M[churn_steps]:-[]}"
     fi
 
     local cpu_extra=""

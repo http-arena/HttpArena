@@ -159,6 +159,9 @@ has_test() {
 # suite with nothing to run against would otherwise drop a column without a
 # word. The table of suites lives in lib/spec.sh, shared with spec.sh.
 source "$SCRIPT_DIR/lib/spec.sh"
+# The server container's CPU from its cgroup (cpu_acct_start/cpu_acct_stop), for
+# churn's /spin check
+source "$SCRIPT_DIR/lib/stats.sh"
 if ! spec_load "$META_FILE"; then
     echo "FAIL: meta.json \"spec\" must be a list of compliance suites, e.g. [\"h1\", \"h2\"] (known: $SPEC_KNOWN)"
     exit 1
@@ -1262,7 +1265,7 @@ wait_h2() {
 # The fixed-rate profiles drive GET /baseline11, so they need the same
 # handler to be correct and gets its coverage from this section rather than
 # one of its own -- there is nothing about it a request-shaped check can see.
-if has_test "baseline" || has_test "limited-conn" || has_test "uneven-con" || has_test "latency-1m" || has_test "latency-10k" || has_test "connections-1m"; then
+if has_test "baseline" || has_test "limited-conn" || has_test "uneven-con" || has_test "churn" || has_test "latency-1m" || has_test "latency-10k" || has_test "connections-1m"; then
     BASELINE_DOCS="$DOCS_BASE/h1/baseline/validation"
     echo "[test] baseline endpoints"
     check "GET /baseline11?a=13&b=42" "55" "$BASELINE_DOCS" \
@@ -1367,13 +1370,14 @@ fi
 
 # connections-1m spreads its million connections over 127.0.0.1-127.0.0.32,
 # because one source address holds at most ~64K connections to one
-# destination. A server bound to 127.0.0.1 or "localhost" passes every check
-# above and refuses all of these but the first, so the profile asks for a
-# listener on 0.0.0.0 or [::] and this is where an entry finds out. Both ends
-# of the range.
+# destination, and churn its sessions the same way. A server bound to
+# 127.0.0.1 or "localhost" passes every check above and refuses all of these
+# but the first, so the profiles ask for a listener on 0.0.0.0 or [::] and this
+# is where an entry finds out. Both ends of the range.
 HELD_DOCS="$DOCS_BASE/h1/connections/validation"
-if has_test "connections-1m"; then
-    echo "[test] held connections: listener on every address"
+has_test "connections-1m" || HELD_DOCS="$DOCS_BASE/h1/churn/validation"
+if has_test "connections-1m" || has_test "churn"; then
+    echo "[test] a listener on every loopback address"
     check "GET /baseline11 on 127.0.0.2" "55" "$HELD_DOCS" \
         "http://127.0.0.2:$PORT/baseline11?a=13&b=42"
     check "GET /baseline11 on 127.0.0.32" "55" "$HELD_DOCS" \
@@ -1531,6 +1535,99 @@ if has_test "async"; then
 
     echo "[test] async concurrent delays"
     async_concurrent_probe "32 overlapping requests, 32 different delays" 32 "$ASYNC_DOCS"
+fi
+
+# ───── Spin (GET /spin/{us}) ─────
+#
+# churn's costly request: the handler keeps its thread busy for us
+# microseconds, then answers the number. The profile measures how a server
+# spreads CPU-heavy requests over its threads, so the request has to cost the
+# CPU it names, every time. A server that sleeps instead, or answers from a
+# cache, passes a check of the time alone or of the body alone; the server's
+# own CPU, from its cgroup, is what tells.
+
+# One timed request: HTTP 200, the number echoed, and at least the time asked
+# for gone by.
+check_spin() {
+    local label="$1" us="$2" docs="$3"
+    local out code secs body
+    out=$(LC_ALL=C curl -s --max-time 30 -w '\n%{http_code} %{time_total}' \
+              "http://localhost:$PORT/spin/$us" 2>/dev/null || true)
+    code=$(tail -1 <<< "$out" | awk '{print $1}')
+    secs=$(tail -1 <<< "$out" | awk '{print $2}')
+    # the body's last line, a trailing newline or not, as check() reads it
+    body=$(head -n -1 <<< "$out")
+    body=$(tail -1 <<< "$body")
+    if [ "$code" != "200" ]; then
+        fail_with_link "[$label]: expected HTTP 200, got HTTP ${code:-none}" "$docs"
+    elif [ "$body" != "$us" ]; then
+        fail_with_link "[$label]: expected body '$us', got '$body'" "$docs"
+    elif ! awk -v t="${secs:-0}" -v u="$us" 'BEGIN{exit !(t+0 >= u/1e6)}'; then
+        fail_with_link "[$label]: answered in ${secs}s, short of the ${us}us it was asked to spin" "$docs"
+    else
+        echo "  PASS [$label] (${secs}s)"
+        PASS=$((PASS + 1))
+    fi
+}
+
+if has_test "churn"; then
+    SPIN_DOCS="$DOCS_BASE/h1/churn/validation"
+    echo "[test] spin endpoint"
+    check "GET /spin/0" "0" "$SPIN_DOCS" "http://localhost:$PORT/spin/0"
+    # gcannon pads the number it draws to the digits of the range's top, so
+    # leading zeros reach the server: /spin/050, /spin/05000
+    check "GET /spin/0050 (leading zeros)" "50" "$SPIN_DOCS" "http://localhost:$PORT/spin/0050"
+    check_header "GET /spin/1000 Content-Type" "Content-Type" "text/plain" "$SPIN_DOCS" \
+        "http://localhost:$PORT/spin/1000"
+    # Past a second is refused, with any 4xx
+    code=$(LC_ALL=C curl -s -o /dev/null --max-time 10 -w '%{http_code}' "http://localhost:$PORT/spin/1000001" || true)
+    if [[ "$code" =~ ^4[0-9][0-9]$ ]]; then
+        echo "  PASS [GET /spin/1000001 refused] (HTTP $code)"
+        PASS=$((PASS + 1))
+    else
+        fail_with_link "[GET /spin/1000001]: expected a 4xx, got HTTP ${code:-none} - us is 0 to 1,000,000" "$SPIN_DOCS"
+    fi
+    # Drawn once the server is up, so nothing can have been prepared for it
+    SPIN_US=$(( $(rand_between 20 60) * 1000 ))
+    check_spin "GET /spin/$SPIN_US (random)" "$SPIN_US" "$SPIN_DOCS"
+
+    # A second of spinning in all, one request after another: the server's CPU
+    # has to grow by most of it. Without a readable cgroup (rootless docker,
+    # cgroup v1) the check can't be made, and says so.
+    echo "[test] spin uses the CPU"
+    cpu_acct_start "$CONTAINER_NAME"
+    if [ -z "$_CPU_ACCT_PATH" ] || [ -z "$_CPU_ACCT_START" ]; then
+        echo "  SKIP [25 x /spin/40000 use 1s of CPU]: the container's cgroup can't be read here"
+    else
+        for _ in $(seq 1 25); do
+            LC_ALL=C curl -s -o /dev/null --max-time 10 "http://localhost:$PORT/spin/40000" || true
+        done
+        cpu_acct_stop
+        if [ "${CPU_ACCT_USEC:-0}" -ge 800000 ] 2>/dev/null; then
+            echo "  PASS [25 x /spin/40000 use 1s of CPU] (server CPU $(( ${CPU_ACCT_USEC} / 1000 ))ms)"
+            PASS=$((PASS + 1))
+        else
+            fail_with_link "[25 x /spin/40000]: the server's CPU grew by $(( ${CPU_ACCT_USEC:-0} / 1000 ))ms of the 1,000ms asked for - the handler has to spin, not sleep or cache" "$SPIN_DOCS"
+        fi
+    fi
+fi
+
+# ───── Kept connections ─────
+#
+# A reconnect places a churn session on a thread afresh: a free rebalance,
+# costing on loopback a connect, not the round trips and TLS handshake of a
+# real network. So churn asks a server to keep a session's connection open:
+# an idle timeout of 30 s or more, and no Connection: close or request limit
+# closing it sooner. One connection carries 200 requests, as many as the
+# longest session, then sits idle for 30 s.
+if has_test "churn"; then
+    echo "[test] connections kept open"
+    if KEEP_OUT=$(python3 "$SCRIPT_DIR/validate-keepalive.py" localhost "$PORT" 200 30 2>&1); then
+        echo "  PASS [200 requests on one connection, then 30s idle]"
+        PASS=$((PASS + 1))
+    else
+        fail_with_link "[200 requests on one connection, then 30s idle]: $KEEP_OUT" "$DOCS_BASE/h1/churn/validation"
+    fi
 fi
 
 # ───── JSON Processing (GET /json) ─────

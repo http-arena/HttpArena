@@ -206,6 +206,15 @@ class AdapterTests(unittest.TestCase):
         k = keys(adapter('gcannon_parse "" "$OUT"', "gcannon.sh", OUT=GCANNON).stdout)
         self.assertEqual((k["rps"], k["status_5xx"]), ("182566", "28827"))
 
+    def test_churn_rps_counts_2xx(self):
+        # a window of gcannon's session mode, through scripts/churn.py's record
+        import sys
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import churn
+        step = {"step": 1, "rate": 636, "elapsed_sec": 30.0, "responses": 600000, "rps": 20000.0, "pass": True,
+                "status": {"2xx": 594000, "3xx": 0, "4xx": 0, "5xx": 6000, "other": 0}}
+        self.assertEqual(churn.record(step, {})["rps"], 19800)
+
     def test_uneven_con_rps_counts_2xx(self):
         d = json.loads(UNEVEN_REPORT)
         d["status"].update({"2xx": 4019784 - 4020, "5xx": 4020})
@@ -223,7 +232,7 @@ source "$1/scripts/lib/common.sh"
 source "$1/scripts/lib/tools/$TOOL.sh"
 parse_profile() { PROF_ENDPOINT="$ENDPOINT"; PROF_PIPELINE=1; PROF_CPU=1; PROF_REQ=0; }
 endpoint_tool() { echo "$TOOL"; }
-held_conn_profile() { return 1; }
+fleet_profile() { return 1; }
 banner() { :; }
 info() { echo "$*"; }
 warn() { echo "$*" >&2; }

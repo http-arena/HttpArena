@@ -19,6 +19,13 @@ gcannon: skew: 1024 connections on 2 of 63 server CPUs took the second request, 
 === Uneven-cost: /spin even 1.0000 of its rate (p99 1841.0us), skewed {spin} (p99 {spin_p99}) | GET skewed 0.9916 (p99 93.0us) | {rps} of 256000 req/s offered | CPU even 1188.5%, skewed 964.5% | 1024 connections on 2 of 63 server CPUs took /spin | readings agree 0.8930 | connections the server closed 0 ===
 """
 
+CHURN = """=== {fw} / churn / 524288c (tool=gcannon) ===
+gcannon: step 1 begins, 636 sessions/s
+[churn] step 1 window: server CPU 640%, memory 310 MiB, busiest thread 31%
+=== Best: {rps} req/s (CPU: 4100.0%, Mem: 1.2GiB) ===
+=== Churn: held {held} steps (stopped: {stopped}) | hold: {hold} | {last} | reconnects 0 ===
+"""
+
 BASELINE = """=== {fw} / baseline / 512c (tool=gcannon) ===
 === Best: 1200000 req/s (CPU: 3100.0%, Mem: 120MiB) ===
 """
@@ -70,6 +77,34 @@ class CommentTableTests(unittest.TestCase):
         body = self.body({"alpha": BASELINE.format(fw="alpha")})
         self.assertIn("| Test | Conn | RPS | CPU | Mem | Δ RPS | Δ Mem |", body)
         self.assertNotIn("/spin", body)
+
+    def test_churn_rows_show_the_steps_held_and_the_hold(self):
+        body = self.body({
+            "alpha": CHURN.format(fw="alpha", rps=264836, held="19/19", stopped="end",
+                                  hold="GET p99 1234.0us, busiest thread 91.5%",
+                                  last="last held, step 19: 264836 req/s, p99 3400.0us, CPU 5800.0%"),
+            "beta": CHURN.format(fw="beta", rps=206000, held="5/19", stopped="p99", hold="not reached",
+                                 last="last held, step 5: 206000 req/s, p99 640000.0us, CPU 4400.0%"),
+        })
+        self.assertIn("| Test | Held | GET p99 at 80% | Busiest at 80% | RPS | CPU | Mem |", body)
+        self.assertIn("| churn | 19/19 | 1.2 ms | 91.5% | 264,836 | 4100.0% | 1.2GiB |", body)
+        self.assertIn("| churn | 5/19 (p99) | not reached | — | 206,000 |", body)
+        self.assertNotIn("Hot", body)
+        self.assertNotIn("Top rate", body)
+        self.assertNotIn("| Test | Conn | RPS | CPU | Mem |", body)
+        self.assertTrue(body.startswith("_churn: **Held**"))
+        self.assertEqual(body.count("_churn: **Held**"), 1)
+
+    def test_churn_next_to_other_profiles(self):
+        body = self.body({"alpha": BASELINE.format(fw="alpha")
+                          + UNEVEN.format(fw="alpha", rps=251741, spin="0.4749", spin_p99="5000000.0us")
+                          + CHURN.format(fw="alpha", rps=264836, held="19/19", stopped="end",
+                                         hold="GET p99 1234.0us, busiest thread 91.5%",
+                                         last="last held, step 19: 264836 req/s, p99 3400.0us, CPU 5800.0%")})
+        self.assertLess(body.index("| baseline |"), body.index("| uneven-cost |"))
+        self.assertLess(body.index("| uneven-cost |"), body.index("| churn | 19/19 |"))
+        self.assertTrue(body.startswith("_uneven-cost, before → after"))
+        self.assertIn("_churn: **Held**", body)
 
     def test_a_value_the_run_did_not_measure_is_printed_as_it_came(self):
         body = self.body({"alpha": UNEVEN.format(fw="alpha", rps=251741, spin="n/a", spin_p99="n/a")})

@@ -105,6 +105,13 @@ declare -A PROFILES=(
     # gcannon's marks); the row also keeps the first's and the ratio of the two.
     # Reference-only.
     [uneven-con]="1|0|0-31,64-95|64000|uneven-con"
+    # Churn: sessions keep arriving at a rate that rises a step at a time, each
+    # making its own number of requests with one request for life, one in five
+    # a costly /spin, from 10% to 90% of the server's CPUs (CHURN_* in
+    # tools/gcannon.sh has the plan and its arithmetic). Up to ~260K sessions
+    # open, 524,288 at most. Ranked on the steps held, then the GET's p99 over
+    # the 80% hold; scripts/churn.py reads the server's side. Reference-only.
+    [churn]="1|0|0-31,64-95|524288|churn"
     # JSON: POST /json?k=<k> over HTTP/1.1. The body is a JSON document of 2
     # to 24 KiB whose structure the server does not know in advance; it parses
     # it into its dynamic JSON type, reverses every array in it and rotates it
@@ -179,6 +186,10 @@ PROFILE_ORDER=(
     # TIME_WAIT for the kernel's fixed ~60s, so anything scheduled after it
     # starts against a nearly full port table.
     async
+    # After it for the same reason, larger: up to ~260K sessions open when it
+    # ends, ~5,700 closing a second before that, and a conntrack entry for each
+    # for two minutes. Its runs wait for the host to finish closing (fleet_profile).
+    churn
     # After even that, for the same reason on a larger scale: a million
     # connections closing at once, and their conntrack entries ageing out.
     connections-1m
@@ -196,12 +207,15 @@ declare -A PROFILE_WARMUP=(
     [json]=1
 )
 
-# The held-connection profile. Everything the harness does around its load
-# (host limits, the server's fd and memory caps, the window CPU, the held
-# count) is gated on this.
-held_conn_profile() {
+# The profiles whose connections run into the hundreds of thousands:
+# connections-1m holds a million, churn opens and closes ~5,700 a second with up
+# to ~260K open. The host's limits are raised for them (system.sh,
+# system_tune_held_connections), their server gets held_conn_limits' open files
+# and memory cap (framework.sh), and their runs wait for the host to finish
+# closing the last fleet before and after (held_conn_drain).
+fleet_profile() {
     case "$1" in
-        connections-1m) return 0 ;;
+        connections-1m|churn) return 0 ;;
     esac
     return 1
 }
