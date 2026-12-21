@@ -1,12 +1,12 @@
 # cpeak
 
-[Cpeak for Rust](https://github.com/Cododev-Technology/cpeak/tree/main/rust), the Rust version of the Cpeak Node.js framework: an Express-style API (routes, middleware, `req` and `res`) on hyper, with one single-threaded Tokio event loop per core.
+[Cpeak for Rust](https://github.com/Cododev-Technology/cpeak/tree/main/rust), the Rust version of the Cpeak Node.js framework: an Express-style API (routes, middleware, `req` and `res`) on its own HTTP/1.1 engine, with one single-threaded Tokio event loop per core.
 
 ## Stack
 
 - **Language:** Rust 1.99
 - **Framework:** Cpeak
-- **Engine:** hyper 1 (HTTP/1.1)
+- **Engine:** Cpeak's own, on Tokio (HTTP/1.1)
 - **TLS:** rustls (ring), through Cpeak's `https` option
 - **Build:** Multi-stage, `debian:bookworm-slim` runtime
 
