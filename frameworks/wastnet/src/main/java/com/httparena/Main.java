@@ -51,7 +51,7 @@ public final class Main {
         router.resource(new HttpResourceRoute("/static", STATIC_DIR).watchEnabled(true));
 
         NioConfig h1 = config().option(HttpOptions.GZIP, true); // "json-comp" needs HttpOptions.GZIP to be enabled
-        HTTPServer.of(8080, h1.soReusePort(true))
+        HTTPServer.of(8080, h1)
                 .h2c()
                 .requestHandler(router)
                 .start();
@@ -95,6 +95,6 @@ public final class Main {
     }
 
     private static NioConfig config() {
-        return new NioConfig().testMode(); // testMode includes HTTP/1.1 pipelining
+        return new NioConfig().testMode().soReusePort(true); // testMode includes HTTP/1.1 pipelining
     }
 }
