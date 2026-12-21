@@ -51,7 +51,7 @@ public final class Main {
         router.resource(new HttpResourceRoute("/static", STATIC_DIR).watchEnabled(true));
 
         NioConfig h1 = config().option(HttpOptions.GZIP, true); // "json-comp" needs HttpOptions.GZIP to be enabled
-        HTTPServer.of(8080, h1)
+        HTTPServer.of(8080, h1.soReusePort(true))
                 .h2c()
                 .requestHandler(router)
                 .start();
