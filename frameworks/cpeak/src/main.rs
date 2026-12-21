@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use cpeak::{
     json, CompressionOptions, Cpeak, CpeakError, CpeakOptions, CpeakRequest, HttpsOptions,
-    ZlibOptions,
+    Value, ZlibOptions,
 };
 use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
 use serde::{Deserialize, Serialize};
@@ -156,6 +156,33 @@ async fn read_body(req: &mut CpeakRequest) -> Result<Vec<u8>, CpeakError> {
     Ok(body)
 }
 
+// The json test's reordering: every array, at every depth, reversed and then rotated right by k
+fn reorder(value: &mut Value, k: u64) {
+    match value {
+        Value::Array(items) => {
+            for item in items.iter_mut() {
+                reorder(item, k);
+            }
+            if items.len() > 1 {
+                items.reverse();
+                let by = (k % items.len() as u64) as usize;
+                items.rotate_right(by);
+            }
+        }
+        Value::Object(members) => {
+            for member in members.values_mut() {
+                reorder(member, k);
+            }
+        }
+        // serde_json reads the integer -0 as the double -0.0, which it would write as -0.0. No
+        // fraction in a document is a whole number, so a zero double was sent as an integer.
+        Value::Number(number) if number.is_f64() && number.as_f64() == Some(0.0) => {
+            *value = Value::from(0)
+        }
+        _ => {}
+    }
+}
+
 // The key and the certificate that HttpArena mounts for the tests over TLS
 fn https_options() -> Option<HttpsOptions> {
     Some(HttpsOptions {
@@ -235,6 +262,20 @@ fn app(https: Option<HttpsOptions>) -> Cpeak {
             .collect();
 
         res.json(Items { items, count })
+    });
+
+    // json: any JSON document, parsed into cpeak::Value, every array reversed and then rotated
+    // right by k, and sent back. A body that isn't JSON gets a 400.
+    server.route("post", "/json", async |req, res| {
+        let body = read_body(req).await?;
+        let k = query_number(req, "k", 0).max(0) as u64;
+        match serde_json::from_slice::<Value>(&body) {
+            Ok(mut document) => {
+                reorder(&mut document, k);
+                res.json(document)
+            }
+            Err(_) => res.status(400).json(json!({ "error": "The body is not valid JSON." })),
+        }
     });
 
     // 8gbit: send the body back as it came
