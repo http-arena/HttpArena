@@ -1,77 +1,1576 @@
-[1] Puma starting in cluster mode...
-[1] * Puma version: 8.2.0 ("Windows 96")
-[1] * Ruby version: ruby 4.1.0preview2 (2026-12-08 master 30054fe83a) +YJIT +PRISM [x86_64-linux]
-[1] *  Min threads: 4
-[1] *  Max threads: 4
-[1] *  Environment: production
-[1] *   Master PID: 1
-[1] *      Workers: 64
-[1] *     Restarts: (✔) hot (✖) phased (✖) refork
-[1] * Preloading application
-[1] * Listening on http://0.0.0.0:8080
-[1] * Listening on ssl://0.0.0.0:8081?cert=/certs/server.crt&key=/certs/server.key
-[1] Use Ctrl-C to stop
-[1] - Worker 0 (PID: 9) booted in 0.09s, phase: 0
-[1] - Worker 1 (PID: 13) booted in 0.09s, phase: 0
-[1] - Worker 2 (PID: 18) booted in 0.09s, phase: 0
-[1] - Worker 3 (PID: 25) booted in 0.09s, phase: 0
-[1] - Worker 4 (PID: 33) booted in 0.09s, phase: 0
-[1] - Worker 5 (PID: 45) booted in 0.08s, phase: 0
-[1] - Worker 6 (PID: 58) booted in 0.08s, phase: 0
-[1] - Worker 7 (PID: 70) booted in 0.08s, phase: 0
-[1] - Worker 8 (PID: 84) booted in 0.08s, phase: 0
-[1] - Worker 9 (PID: 98) booted in 0.08s, phase: 0
-[1] - Worker 10 (PID: 111) booted in 0.08s, phase: 0
-[1] - Worker 11 (PID: 122) booted in 0.08s, phase: 0
-[1] - Worker 12 (PID: 135) booted in 0.08s, phase: 0
-[1] - Worker 13 (PID: 157) booted in 0.07s, phase: 0
-[1] - Worker 14 (PID: 170) booted in 0.07s, phase: 0
-[1] - Worker 15 (PID: 177) booted in 0.07s, phase: 0
-[1] - Worker 16 (PID: 183) booted in 0.07s, phase: 0
-[1] - Worker 17 (PID: 194) booted in 0.07s, phase: 0
-[1] - Worker 18 (PID: 204) booted in 0.07s, phase: 0
-[1] - Worker 19 (PID: 215) booted in 0.07s, phase: 0
-[1] - Worker 20 (PID: 230) booted in 0.07s, phase: 0
-[1] - Worker 21 (PID: 242) booted in 0.07s, phase: 0
-[1] - Worker 22 (PID: 254) booted in 0.07s, phase: 0
-[1] - Worker 23 (PID: 263) booted in 0.06s, phase: 0
-[1] - Worker 24 (PID: 278) booted in 0.06s, phase: 0
-[1] - Worker 25 (PID: 288) booted in 0.06s, phase: 0
-[1] - Worker 26 (PID: 302) booted in 0.06s, phase: 0
-[1] - Worker 27 (PID: 310) booted in 0.06s, phase: 0
-[1] - Worker 28 (PID: 327) booted in 0.06s, phase: 0
-[1] - Worker 29 (PID: 349) booted in 0.06s, phase: 0
-[1] - Worker 30 (PID: 365) booted in 0.05s, phase: 0
-[1] - Worker 31 (PID: 369) booted in 0.06s, phase: 0
-[1] - Worker 32 (PID: 376) booted in 0.05s, phase: 0
-[1] - Worker 33 (PID: 383) booted in 0.05s, phase: 0
-[1] - Worker 34 (PID: 391) booted in 0.05s, phase: 0
-[1] - Worker 35 (PID: 402) booted in 0.05s, phase: 0
-[1] - Worker 36 (PID: 416) booted in 0.05s, phase: 0
-[1] - Worker 37 (PID: 428) booted in 0.05s, phase: 0
-[1] - Worker 38 (PID: 440) booted in 0.05s, phase: 0
-[1] - Worker 39 (PID: 452) booted in 0.05s, phase: 0
-[1] - Worker 40 (PID: 464) booted in 0.05s, phase: 0
-[1] - Worker 41 (PID: 476) booted in 0.04s, phase: 0
-[1] - Worker 42 (PID: 489) booted in 0.04s, phase: 0
-[1] - Worker 43 (PID: 500) booted in 0.04s, phase: 0
-[1] - Worker 44 (PID: 511) booted in 0.04s, phase: 0
-[1] - Worker 45 (PID: 523) booted in 0.04s, phase: 0
-[1] - Worker 46 (PID: 534) booted in 0.04s, phase: 0
-[1] - Worker 47 (PID: 548) booted in 0.04s, phase: 0
-[1] - Worker 48 (PID: 562) booted in 0.04s, phase: 0
-[1] - Worker 49 (PID: 572) booted in 0.04s, phase: 0
-[1] - Worker 50 (PID: 587) booted in 0.03s, phase: 0
-[1] - Worker 51 (PID: 598) booted in 0.03s, phase: 0
-[1] - Worker 52 (PID: 608) booted in 0.03s, phase: 0
-[1] - Worker 53 (PID: 622) booted in 0.03s, phase: 0
-[1] - Worker 54 (PID: 632) booted in 0.03s, phase: 0
-[1] - Worker 55 (PID: 646) booted in 0.03s, phase: 0
-[1] - Worker 56 (PID: 656) booted in 0.03s, phase: 0
-[1] - Worker 57 (PID: 668) booted in 0.03s, phase: 0
-[1] - Worker 58 (PID: 680) booted in 0.02s, phase: 0
-[1] - Worker 59 (PID: 692) booted in 0.02s, phase: 0
-[1] - Worker 60 (PID: 704) booted in 0.02s, phase: 0
-[1] - Worker 61 (PID: 716) booted in 0.02s, phase: 0
-[1] - Worker 62 (PID: 730) booted in 0.02s, phase: 0
-[1] - Worker 63 (PID: 741) booted in 0.02s, phase: 0
+INFO:     
+	Starting the iodine server.
+	Version: 0.8.7
+	Engine: epoll
+	Workers: 128	(cluster mode)
+	Threads: 1+3	(per worker)
+	Press ^C to exit.
+INFO:     (1) spawning 128 workers.
+* Pre-loading configuration @ config/boot.rb
+* Starting iodine @ ./config.ru
+INFO:     (9) worker starting up.
+INFO:     (14) worker starting up.
+INFO:     (19) worker starting up.
+INFO:     (24) worker starting up.
+INFO:     (29) worker starting up.
+INFO:     (34) worker starting up.
+INFO:     (39) worker starting up.
+INFO:     (44) worker starting up.
+INFO:     (49) worker starting up.
+INFO:     (55) worker starting up.
+INFO:     (62) worker starting up.
+INFO:     (68) worker starting up.
+INFO:     (74) worker starting up.
+INFO:     (80) worker starting up.
+INFO:     (86) worker starting up.
+INFO:     (93) worker starting up.
+INFO:     (102) worker starting up.
+INFO:     (109) worker starting up.
+INFO:     (116) worker starting up.
+INFO:     (123) worker starting up.
+INFO:     (130) worker starting up.
+INFO:     (9) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (9) started listening @ 0.0.0.0:8080
+INFO:     (14) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (14) started listening @ 0.0.0.0:8080
+INFO:     (140) worker starting up.
+INFO:     (19) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (19) started listening @ 0.0.0.0:8080
+INFO:     (148) worker starting up.
+INFO:     (24) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (24) started listening @ 0.0.0.0:8080
+INFO:     (29) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (29) started listening @ 0.0.0.0:8080
+INFO:     (156) worker starting up.
+INFO:     (34) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (34) started listening @ 0.0.0.0:8080
+INFO:     (164) worker starting up.
+INFO:     (39) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (39) started listening @ 0.0.0.0:8080
+INFO:     (172) worker starting up.
+INFO:     (44) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (44) started listening @ 0.0.0.0:8080
+INFO:     (181) worker starting up.
+INFO:     (49) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (49) started listening @ 0.0.0.0:8080
+INFO:     (189) worker starting up.
+INFO:     (55) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (55) started listening @ 0.0.0.0:8080
+INFO:     (62) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (62) started listening @ 0.0.0.0:8080
+INFO:     (197) worker starting up.
+INFO:     (68) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (68) started listening @ 0.0.0.0:8080
+INFO:     (74) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (74) started listening @ 0.0.0.0:8080
+INFO:     (80) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (80) started listening @ 0.0.0.0:8080
+INFO:     (86) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (86) started listening @ 0.0.0.0:8080
+INFO:     (93) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (93) started listening @ 0.0.0.0:8080
+INFO:     (102) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (102) started listening @ 0.0.0.0:8080
+INFO:     (109) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (109) started listening @ 0.0.0.0:8080
+INFO:     (116) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (116) started listening @ 0.0.0.0:8080
+INFO:     (225) worker starting up.
+INFO:     (123) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (123) started listening @ 0.0.0.0:8080
+INFO:     (130) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (130) started listening @ 0.0.0.0:8080
+INFO:     (233) worker starting up.
+INFO:     (239) worker starting up.
+INFO:     (140) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (140) started listening @ 0.0.0.0:8080
+INFO:     (245) worker starting up.
+INFO:     (148) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (148) started listening @ 0.0.0.0:8080
+INFO:     (156) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (156) started listening @ 0.0.0.0:8080
+INFO:     (253) worker starting up.
+INFO:     (164) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (164) started listening @ 0.0.0.0:8080
+INFO:     (261) worker starting up.
+INFO:     (172) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (172) started listening @ 0.0.0.0:8080
+INFO:     (266) worker starting up.
+INFO:     (181) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (181) started listening @ 0.0.0.0:8080
+INFO:     (273) worker starting up.
+INFO:     (189) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (189) started listening @ 0.0.0.0:8080
+INFO:     (280) worker starting up.
+INFO:     (197) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (197) started listening @ 0.0.0.0:8080
+INFO:     (287) worker starting up.
+INFO:     (294) worker starting up.
+INFO:     (300) worker starting up.
+INFO:     (307) worker starting up.
+INFO:     (313) worker starting up.
+INFO:     (320) worker starting up.
+INFO:     (329) worker starting up.
+INFO:     (335) worker starting up.
+INFO:     (225) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (225) started listening @ 0.0.0.0:8080
+INFO:     (343) worker starting up.
+INFO:     (233) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (233) started listening @ 0.0.0.0:8080
+INFO:     (350) worker starting up.
+INFO:     (239) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (239) started listening @ 0.0.0.0:8080
+INFO:     (358) worker starting up.
+INFO:     (245) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (245) started listening @ 0.0.0.0:8080
+INFO:     (366) worker starting up.
+INFO:     (253) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (253) started listening @ 0.0.0.0:8080
+INFO:     (374) worker starting up.
+INFO:     (261) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (261) started listening @ 0.0.0.0:8080
+INFO:     (383) worker starting up.
+INFO:     (266) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (266) started listening @ 0.0.0.0:8080
+INFO:     (273) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (273) started listening @ 0.0.0.0:8080
+INFO:     (391) worker starting up.
+INFO:     (280) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (280) started listening @ 0.0.0.0:8080
+INFO:     (399) worker starting up.
+INFO:     (287) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (287) started listening @ 0.0.0.0:8080
+INFO:     (408) worker starting up.
+INFO:     (294) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (294) started listening @ 0.0.0.0:8080
+INFO:     (417) worker starting up.
+INFO:     (300) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (300) started listening @ 0.0.0.0:8080
+INFO:     (425) worker starting up.
+INFO:     (307) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (307) started listening @ 0.0.0.0:8080
+INFO:     (432) worker starting up.
+INFO:     (313) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (313) started listening @ 0.0.0.0:8080
+INFO:     (439) worker starting up.
+INFO:     (320) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (320) started listening @ 0.0.0.0:8080
+INFO:     (450) worker starting up.
+INFO:     (329) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (329) started listening @ 0.0.0.0:8080
+INFO:     (458) worker starting up.
+INFO:     (335) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (335) started listening @ 0.0.0.0:8080
+INFO:     (467) worker starting up.
+INFO:     (343) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (343) started listening @ 0.0.0.0:8080
+INFO:     (350) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (350) started listening @ 0.0.0.0:8080
+INFO:     (475) worker starting up.
+INFO:     (358) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (358) started listening @ 0.0.0.0:8080
+INFO:     (482) worker starting up.
+INFO:     (366) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (366) started listening @ 0.0.0.0:8080
+INFO:     (491) worker starting up.
+INFO:     (374) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (374) started listening @ 0.0.0.0:8080
+INFO:     (498) worker starting up.
+INFO:     (383) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (383) started listening @ 0.0.0.0:8080
+INFO:     (507) worker starting up.
+INFO:     (391) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (391) started listening @ 0.0.0.0:8080
+INFO:     (515) worker starting up.
+INFO:     (399) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (399) started listening @ 0.0.0.0:8080
+INFO:     (523) worker starting up.
+INFO:     (408) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (408) started listening @ 0.0.0.0:8080
+INFO:     (531) worker starting up.
+INFO:     (417) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (417) started listening @ 0.0.0.0:8080
+INFO:     (539) worker starting up.
+INFO:     (425) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (425) started listening @ 0.0.0.0:8080
+INFO:     (547) worker starting up.
+INFO:     (432) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (432) started listening @ 0.0.0.0:8080
+INFO:     (555) worker starting up.
+INFO:     (439) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (439) started listening @ 0.0.0.0:8080
+INFO:     (563) worker starting up.
+INFO:     (450) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (450) started listening @ 0.0.0.0:8080
+INFO:     (572) worker starting up.
+INFO:     (458) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (458) started listening @ 0.0.0.0:8080
+INFO:     (579) worker starting up.
+INFO:     (467) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (467) started listening @ 0.0.0.0:8080
+INFO:     (588) worker starting up.
+INFO:     (475) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (475) started listening @ 0.0.0.0:8080
+INFO:     (482) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (482) started listening @ 0.0.0.0:8080
+INFO:     (597) worker starting up.
+INFO:     (491) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (491) started listening @ 0.0.0.0:8080
+INFO:     (605) worker starting up.
+INFO:     (498) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (498) started listening @ 0.0.0.0:8080
+INFO:     (613) worker starting up.
+INFO:     (507) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (507) started listening @ 0.0.0.0:8080
+INFO:     (621) worker starting up.
+INFO:     (515) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (515) started listening @ 0.0.0.0:8080
+INFO:     (523) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (523) started listening @ 0.0.0.0:8080
+INFO:     (631) worker starting up.
+INFO:     (531) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (531) started listening @ 0.0.0.0:8080
+INFO:     (640) worker starting up.
+INFO:     (539) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (539) started listening @ 0.0.0.0:8080
+INFO:     (547) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (547) started listening @ 0.0.0.0:8080
+INFO:     (651) worker starting up.
+INFO:     (555) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (555) started listening @ 0.0.0.0:8080
+INFO:     (659) worker starting up.
+INFO:     (563) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (563) started listening @ 0.0.0.0:8080
+INFO:     (668) worker starting up.
+INFO:     (572) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (572) started listening @ 0.0.0.0:8080
+INFO:     (675) worker starting up.
+INFO:     (579) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (579) started listening @ 0.0.0.0:8080
+INFO:     (588) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (588) started listening @ 0.0.0.0:8080
+INFO:     (683) worker starting up.
+INFO:     (691) worker starting up.
+INFO:     (597) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (597) started listening @ 0.0.0.0:8080
+INFO:     (697) worker starting up.
+INFO:     (605) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (605) started listening @ 0.0.0.0:8080
+INFO:     (705) worker starting up.
+INFO:     (613) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (613) started listening @ 0.0.0.0:8080
+INFO:     (713) worker starting up.
+INFO:     (621) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (621) started listening @ 0.0.0.0:8080
+INFO:     (721) worker starting up.
+INFO:     (631) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (631) started listening @ 0.0.0.0:8080
+INFO:     (728) worker starting up.
+INFO:     (640) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (640) started listening @ 0.0.0.0:8080
+INFO:     (738) worker starting up.
+INFO:     (651) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (651) started listening @ 0.0.0.0:8080
+INFO:     (745) worker starting up.
+INFO:     (659) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (659) started listening @ 0.0.0.0:8080
+INFO:     (753) worker starting up.
+INFO:     (668) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (668) started listening @ 0.0.0.0:8080
+INFO:     (675) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (675) started listening @ 0.0.0.0:8080
+INFO:     (683) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (683) started listening @ 0.0.0.0:8080
+INFO:     (691) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (691) started listening @ 0.0.0.0:8080
+INFO:     (697) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (697) started listening @ 0.0.0.0:8080
+INFO:     (773) worker starting up.
+INFO:     (705) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (705) started listening @ 0.0.0.0:8080
+INFO:     (781) worker starting up.
+INFO:     (713) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (713) started listening @ 0.0.0.0:8080
+INFO:     (788) worker starting up.
+INFO:     (721) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (721) started listening @ 0.0.0.0:8080
+INFO:     (795) worker starting up.
+INFO:     (728) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (728) started listening @ 0.0.0.0:8080
+INFO:     (801) worker starting up.
+INFO:     (738) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (738) started listening @ 0.0.0.0:8080
+INFO:     (808) worker starting up.
+INFO:     (745) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (745) started listening @ 0.0.0.0:8080
+INFO:     (815) worker starting up.
+INFO:     (753) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (753) started listening @ 0.0.0.0:8080
+INFO:     (822) worker starting up.
+INFO:     (829) worker starting up.
+INFO:     (836) worker starting up.
+INFO:     (843) worker starting up.
+INFO:     (850) worker starting up.
+INFO:     (773) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (773) started listening @ 0.0.0.0:8080
+INFO:     (857) worker starting up.
+INFO:     (781) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (781) started listening @ 0.0.0.0:8080
+INFO:     (865) worker starting up.
+INFO:     (788) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (788) started listening @ 0.0.0.0:8080
+INFO:     (873) worker starting up.
+INFO:     (795) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (795) started listening @ 0.0.0.0:8080
+INFO:     (881) worker starting up.
+INFO:     (801) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (801) started listening @ 0.0.0.0:8080
+INFO:     (889) worker starting up.
+INFO:     (808) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (808) started listening @ 0.0.0.0:8080
+INFO:     (897) worker starting up.
+INFO:     (815) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (815) started listening @ 0.0.0.0:8080
+INFO:     (905) worker starting up.
+INFO:     (822) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (822) started listening @ 0.0.0.0:8080
+INFO:     (913) worker starting up.
+INFO:     (829) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (829) started listening @ 0.0.0.0:8080
+INFO:     (921) worker starting up.
+INFO:     (836) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (836) started listening @ 0.0.0.0:8080
+INFO:     (929) worker starting up.
+INFO:     (843) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (843) started listening @ 0.0.0.0:8080
+INFO:     (937) worker starting up.
+INFO:     (850) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (850) started listening @ 0.0.0.0:8080
+INFO:     (946) worker starting up.
+INFO:     (857) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (857) started listening @ 0.0.0.0:8080
+INFO:     (954) worker starting up.
+INFO:     (865) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (865) started listening @ 0.0.0.0:8080
+INFO:     (961) worker starting up.
+INFO:     (873) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (873) started listening @ 0.0.0.0:8080
+INFO:     (970) worker starting up.
+INFO:     (881) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (881) started listening @ 0.0.0.0:8080
+INFO:     (978) worker starting up.
+INFO:     (889) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (889) started listening @ 0.0.0.0:8080
+INFO:     (986) worker starting up.
+INFO:     (897) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (897) started listening @ 0.0.0.0:8080
+INFO:     (994) worker starting up.
+INFO:     (905) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (905) started listening @ 0.0.0.0:8080
+INFO:     (913) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (913) started listening @ 0.0.0.0:8080
+INFO:     (1002) worker starting up.
+INFO:     (921) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (921) started listening @ 0.0.0.0:8080
+INFO:     (929) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (929) started listening @ 0.0.0.0:8080
+INFO:     (937) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (937) started listening @ 0.0.0.0:8080
+INFO:     (946) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (946) started listening @ 0.0.0.0:8080
+INFO:     (954) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (954) started listening @ 0.0.0.0:8080
+INFO:     (961) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (961) started listening @ 0.0.0.0:8080
+INFO:     (970) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (970) started listening @ 0.0.0.0:8080
+INFO:     (978) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (978) started listening @ 0.0.0.0:8080
+INFO:     (986) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (986) started listening @ 0.0.0.0:8080
+INFO:     (994) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (994) started listening @ 0.0.0.0:8080
+INFO:     (1002) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (1002) started listening @ 0.0.0.0:8080
+[BUG] Segmentation fault at 0x00000000000020cd
+ruby 4.1.0preview2 (2026-12-08 master 30054fe83a) +YJIT +MN +PRISM [x86_64-linux]
+
+-- Control frame information -----------------------------------------------
+c:0002 p:---- s:0006 e:000005 l:y b:0001 r:(nil) CFUNC  :on_http
+c:0001 p:---- s:0003 e:000002 l:y b:---- r:(nil) DUMMY  [FINISH]
+
+-- Ruby level backtrace information ----------------------------------------
+/app/vendor/bundle/ruby/4.1.0+8/bin/iodine:0:in 'on_http'
+
+-- Threading information ---------------------------------------------------
+Total ractor count: 1
+Ruby thread count for this ractor: 5
+
+-- Machine register context ------------------------------------------------
+ RIP: 0x0000733af59a43da RBP: 0x00000000000020cd RSP: 0x0000733ad3c46380
+ RAX: 0x00000000000020cd RBX: 0x0000733aeb6ea0e0 RCX: 0x0000733acad50081
+ RDX: 0x0000733acad520ce RDI: 0x0000000000000000 RSI: 0x0000733acad398ab
+  R8: 0x0000000000000000  R9: 0x0000733ac6bf6c90 R10: 0x00000000029bf550
+ R11: 0x00000000000000a0 R12: 0x0000733acad3780c R13: 0x0000000000000000
+ R14: 0x000000000191380c R15: 0x0000000000000081 EFL: 0x0000000000010202
+
+-- C level backtrace information -------------------------------------------
+/usr/local/lib/libruby.so.4.1(rb_print_backtrace+0x14) [0x733b0bac7153] /usr/src/ruby/vm_dump.c:1108
+/usr/local/lib/libruby.so.4.1(rb_vm_bugreport) /usr/src/ruby/vm_dump.c:1474
+/usr/local/lib/libruby.so.4.1(rb_bug_for_fatal_signal+0x118) [0x733b0b836888] /usr/src/ruby/error.c:1167
+/usr/local/lib/libruby.so.4.1(sigsegv+0x4f) [0x733b0b9db76f] /usr/src/ruby/signal.c:990
+/lib/x86_64-linux-gnu/libc.so.6(0x733b0b33cd70) [0x733b0b33cd70]
+/app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so(fio_string_write+0xba) [0x733af59a43da] /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/ext/iodine/fio-stl.h:31784
+/app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so(fio___http_controller_http1_write_body+0x392) [0x733af5a56fc2] /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/ext/iodine/fio-stl.h:137094
+/app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so(fio____http_write_cont+0x34) [0x733af5a8de30] /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/ext/iodine/fio-stl.h:133484
+/app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so(fio____http_write_start) /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/ext/iodine/fio-stl.h:133477
+/app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so(fio_http_write+0x25) [0x733af596a9e5] /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/ext/iodine/fio-stl.h:133506
+/app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so(iodine_handler_default_on_http+0x9c9) [0x733af5a90d89] /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/ext/iodine/iodine_connection.h:1157
+/usr/local/lib/libruby.so.4.1(vm_call0_cfunc_with_frame+0x10f) [0x733b0bab066f] /usr/src/ruby/vm_eval.c:166
+/usr/local/lib/libruby.so.4.1(vm_call0_cfunc) /usr/src/ruby/vm_eval.c:180
+/usr/local/lib/libruby.so.4.1(vm_call0_body) /usr/src/ruby/vm_eval.c:241
+/usr/local/lib/libruby.so.4.1(rb_funcallv+0x1ff) [0x733b0bab5e5f] /usr/src/ruby/vm_eval.c:103
+/usr/local/lib/libruby.so.4.1(rb_protect+0x11f) [0x733b0b84363f] /usr/src/ruby/eval.c:1162
+/app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so(iodine_ruby_call_inside+0x13) [0x733af5a9f806] /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/ext/iodine/iodine_caller.h:143
+/app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so(iodine_io_http_on_http_internal) /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/ext/iodine/iodine_connection.h:1909
+/usr/local/lib/libruby.so.4.1(rb_thread_call_with_gvl+0x22d) [0x733b0ba4077d] /usr/src/ruby/thread.c:2352
+/app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so(fio_http_free2+0x0) [0x733af5a988bf] /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/ext/iodine/fio-stl.h:135987
+/app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so(fio_http_free) /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/ext/iodine/fio-stl.h:132312
+/app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so(fio___http_perform_user_callback) /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/ext/iodine/fio-stl.h:135988
+/app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so(fio_queue_perform_all+0x179) [0x733af5a4c1d9] /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/ext/iodine/fio-stl.h:30642
+/app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so(fio___queue_workers_signal+0x0) [0x733af5a5486d] /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/ext/iodine/fio-stl.h:30665
+/app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so(fio_queue_workers_wake) /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/ext/iodine/fio-stl.h:30797
+/app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so(fio___queue_worker_task) /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/ext/iodine/fio-stl.h:30663
+/usr/local/lib/libruby.so.4.1(rb_nogvl+0x30d) [0x733b0ba4645d] /usr/src/ruby/thread.c:1824
+/usr/local/lib/libruby.so.4.1(thread_do_start+0x1b) [0x733b0ba44d19] /usr/src/ruby/thread.c:691
+/usr/local/lib/libruby.so.4.1(thread_start_func_2) /usr/src/ruby/thread.c:740
+/usr/local/lib/libruby.so.4.1(co_start+0x8b) [0x733b0ba4548b] /usr/src/ruby/thread_sched.c:1985
+
+-- Other runtime information -----------------------------------------------
+
+* Loaded script: /app/vendor/bundle/ruby/4.1.0+8/bin/iodine
+
+* Ruby Box: disabled
+* Loaded features:
+
+    0 enumerator.so
+    1 monitor.so
+    2 thread.rb
+    3 fiber.so
+    4 rational.so
+    5 complex.so
+    6 pathname.so
+    7 ruby2_keywords.rb
+    8 set.rb
+    9 /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/encdb.so
+   10 /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/trans/transdb.so
+   11 io/wait.rb
+   12 io/wait.so
+   13 /usr/local/lib/ruby/4.1.0+8/x86_64-linux/rbconfig.rb
+   14 /usr/local/lib/ruby/4.1.0+8/rubygems/defaults.rb
+   15 /usr/local/lib/ruby/4.1.0+8/rubygems/deprecate.rb
+   16 /usr/local/lib/ruby/4.1.0+8/rubygems/errors.rb
+   17 /usr/local/lib/ruby/4.1.0+8/rubygems/target_rbconfig.rb
+   18 /usr/local/lib/ruby/4.1.0+8/rubygems/win_platform.rb
+   19 /usr/local/lib/ruby/4.1.0+8/rubygems/util/atomic_file_writer.rb
+   20 /usr/local/lib/ruby/4.1.0+8/rubygems/unknown_command_spell_checker.rb
+   21 /usr/local/lib/ruby/4.1.0+8/rubygems/exceptions.rb
+   22 /usr/local/lib/ruby/4.1.0+8/rubygems/basic_specification.rb
+   23 /usr/local/lib/ruby/4.1.0+8/rubygems/stub_specification.rb
+   24 /usr/local/lib/ruby/4.1.0+8/rubygems/platform.rb
+   25 /usr/local/lib/ruby/4.1.0+8/rubygems/specification_record.rb
+   26 /usr/local/lib/ruby/4.1.0+8/rubygems/version.rb
+   27 /usr/local/lib/ruby/4.1.0+8/rubygems/requirement.rb
+   28 /usr/local/lib/ruby/4.1.0+8/rubygems/specification.rb
+   29 /usr/local/lib/ruby/4.1.0+8/rubygems/util.rb
+   30 /usr/local/lib/ruby/4.1.0+8/rubygems/content_address.rb
+   31 /usr/local/lib/ruby/4.1.0+8/rubygems/dependency.rb
+   32 /usr/local/lib/ruby/4.1.0+8/rubygems/core_ext/kernel_gem.rb
+   33 /usr/local/lib/ruby/4.1.0+8/monitor.rb
+   34 /usr/local/lib/ruby/4.1.0+8/rubygems.rb
+   35 /usr/local/lib/ruby/4.1.0+8/bundled_gems.rb
+   36 /usr/local/lib/ruby/4.1.0+8/rubygems/path_support.rb
+   37 /usr/local/lib/ruby/4.1.0+8/rubygems/bundler_settings.rb
+   38 /usr/local/lib/ruby/4.1.0+8/rubygems/bundler_version_finder.rb
+   39 /usr/local/lib/ruby/4.1.0+8/rubygems/yaml_serializer/psych_errors.rb
+   40 /usr/local/lib/ruby/4.1.0+8/rubygems/yaml_serializer/nodes.rb
+   41 /usr/local/lib/ruby/4.1.0+8/rubygems/yaml_serializer/parser.rb
+   42 /usr/local/lib/ruby/4.1.0+8/rubygems/yaml_serializer/builder.rb
+   43 /usr/local/lib/ruby/4.1.0+8/rubygems/yaml_serializer/emitter.rb
+   44 /usr/local/lib/ruby/4.1.0+8/rubygems/yaml_serializer/core.rb
+   45 /usr/local/lib/ruby/4.1.0+8/rubygems/yaml_serializer.rb
+   46 /usr/local/lib/ruby/4.1.0+8/rubygems/cooldown_settings.rb
+   47 /usr/local/lib/ruby/4.1.0+8/rubygems/text.rb
+   48 /usr/local/lib/ruby/4.1.0+8/rubygems/user_interaction.rb
+   49 /usr/local/lib/ruby/4.1.0+8/rubygems/cooldown.rb
+   50 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/tsort/lib/tsort.rb
+   51 /usr/local/lib/ruby/4.1.0+8/rubygems/vendored_tsort.rb
+   52 /usr/local/lib/ruby/4.1.0+8/rubygems/request_set/gem_dependency_api.rb
+   53 /usr/local/lib/ruby/4.1.0+8/rubygems/request_set/lockfile.rb
+   54 /usr/local/lib/ruby/4.1.0+8/rubygems/request_set.rb
+   55 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/package.rb
+   56 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/rubygems.rb
+   57 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/version_range.rb
+   58 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/version_constraint.rb
+   59 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/incompatibility.rb
+   60 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/basic_package_source.rb
+   61 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/static_package_source.rb
+   62 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/term.rb
+   63 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/version_union.rb
+   64 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/assignment.rb
+   65 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/partial_solution.rb
+   66 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/failure_writer.rb
+   67 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/solve_failure.rb
+   68 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/strategy.rb
+   69 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/version_solver.rb
+   70 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub/version.rb
+   71 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/pub_grub/lib/pub_grub.rb
+   72 /usr/local/lib/ruby/4.1.0+8/rubygems/vendored_pub_grub.rb
+   73 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/activation_request.rb
+   74 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/dependency_request.rb
+   75 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/incompatibility.rb
+   76 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/strategy.rb
+   77 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/requirement_list.rb
+   78 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/set.rb
+   79 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/api_set.rb
+   80 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/composed_set.rb
+   81 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/best_set.rb
+   82 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/current_set.rb
+   83 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/git_set.rb
+   84 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/index_set.rb
+   85 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/installer_set.rb
+   86 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/lock_set.rb
+   87 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/vendor_set.rb
+   88 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/source_set.rb
+   89 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/specification.rb
+   90 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/spec_specification.rb
+   91 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/api_specification.rb
+   92 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/git_specification.rb
+   93 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/index_specification.rb
+   94 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/installed_specification.rb
+   95 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/local_specification.rb
+   96 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/lock_specification.rb
+   97 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver/vendor_specification.rb
+   98 /usr/local/lib/ruby/4.1.0+8/rubygems/resolver.rb
+   99 /usr/local/lib/ruby/4.1.0+8/rubygems/source/git.rb
+  100 /usr/local/lib/ruby/4.1.0+8/rubygems/source/installed.rb
+  101 /usr/local/lib/ruby/4.1.0+8/rubygems/source/specific_file.rb
+  102 /usr/local/lib/ruby/4.1.0+8/rubygems/source/local.rb
+  103 /usr/local/lib/ruby/4.1.0+8/rubygems/source/lock.rb
+  104 /usr/local/lib/ruby/4.1.0+8/rubygems/source/vendor.rb
+  105 /usr/local/lib/ruby/4.1.0+8/rubygems/source.rb
+  106 /usr/local/lib/ruby/4.1.0+8/rubygems/name_tuple.rb
+  107 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/match_metadata.rb
+  108 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/match_platform.rb
+  109 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/force_platform.rb
+  110 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/rubygems_ext.rb
+  111 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/errors.rb
+  112 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/environment_preserver.rb
+  113 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/plugin/api.rb
+  114 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/plugin.rb
+  115 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/rubygems_integration.rb
+  116 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/version.rb
+  117 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/current_ruby.rb
+  118 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/build_metadata.rb
+  119 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler.rb
+  120 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/command.rb
+  121 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/core_ext/hash_with_indifferent_access.rb
+  122 /usr/local/lib/ruby/4.1.0+8/did_you_mean/version.rb
+  123 /usr/local/lib/ruby/4.1.0+8/did_you_mean/core_ext/name_error.rb
+  124 /usr/local/lib/ruby/4.1.0+8/did_you_mean/levenshtein.rb
+  125 /usr/local/lib/ruby/4.1.0+8/did_you_mean/jaro_winkler.rb
+  126 /usr/local/lib/ruby/4.1.0+8/did_you_mean/spell_checker.rb
+  127 /usr/local/lib/ruby/4.1.0+8/did_you_mean/spell_checkers/name_error_checkers/class_name_checker.rb
+  128 /usr/local/lib/ruby/4.1.0+8/did_you_mean/spell_checkers/name_error_checkers/variable_name_checker.rb
+  129 /usr/local/lib/ruby/4.1.0+8/did_you_mean/spell_checkers/name_error_checkers.rb
+  130 /usr/local/lib/ruby/4.1.0+8/did_you_mean/spell_checkers/method_name_checker.rb
+  131 /usr/local/lib/ruby/4.1.0+8/did_you_mean/spell_checkers/key_error_checker.rb
+  132 /usr/local/lib/ruby/4.1.0+8/did_you_mean/spell_checkers/null_checker.rb
+  133 /usr/local/lib/ruby/4.1.0+8/did_you_mean/tree_spell_checker.rb
+  134 /usr/local/lib/ruby/4.1.0+8/did_you_mean/spell_checkers/require_path_checker.rb
+  135 /usr/local/lib/ruby/4.1.0+8/did_you_mean/spell_checkers/pattern_key_name_checker.rb
+  136 /usr/local/lib/ruby/4.1.0+8/did_you_mean/formatter.rb
+  137 /usr/local/lib/ruby/4.1.0+8/did_you_mean.rb
+  138 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/error.rb
+  139 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/invocation.rb
+  140 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/nested_context.rb
+  141 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/parser/argument.rb
+  142 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/parser/arguments.rb
+  143 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/parser/option.rb
+  144 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/parser/options.rb
+  145 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/parser.rb
+  146 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/shell.rb
+  147 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/line_editor/basic.rb
+  148 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/line_editor/readline.rb
+  149 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/line_editor.rb
+  150 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/util.rb
+  151 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/base.rb
+  152 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor.rb
+  153 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendored_thor.rb
+  154 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/friendly_errors.rb
+  155 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/cli/common.rb
+  156 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/cli/install.rb
+  157 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/settings.rb
+  158 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/shared_helpers.rb
+  159 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/rubygems/yaml_serializer/core.rb
+  160 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/cli/config.rb
+  161 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/cli/doctor.rb
+  162 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/cli/plugin.rb
+  163 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/cli.rb
+  164 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/shell/terminal.rb
+  165 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/shell/column_printer.rb
+  166 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/shell/table_printer.rb
+  167 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/shell/wrapped_printer.rb
+  168 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/shell/basic.rb
+  169 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendor/thor/lib/thor/shell/color.rb
+  170 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/self_manager.rb
+  171 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/source.rb
+  172 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/source/path.rb
+  173 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/source/git.rb
+  174 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/source/rubygems.rb
+  175 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/lockfile_parser.rb
+  176 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/ui.rb
+  177 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/ui/shell.rb
+  178 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/ui/rg_proxy.rb
+  179 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/cli/exec.rb
+  180 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/worker.rb
+  181 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/definition.rb
+  182 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/plugin/events.rb
+  183 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/plugin/index.rb
+  184 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/dependency.rb
+  185 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/ruby_dsl.rb
+  186 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/dsl.rb
+  187 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/source_list.rb
+  188 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/source/metadata.rb
+  189 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/checksum.rb
+  190 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/uri_normalizer.rb
+  191 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/uri/lib/uri/version.rb
+  192 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/uri/lib/uri/rfc2396_parser.rb
+  193 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/uri/lib/uri/rfc3986_parser.rb
+  194 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/uri/lib/uri/common.rb
+  195 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/uri/lib/uri/generic.rb
+  196 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/uri/lib/uri/file.rb
+  197 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/uri/lib/uri/ftp.rb
+  198 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/uri/lib/uri/http.rb
+  199 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/uri/lib/uri/https.rb
+  200 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/uri/lib/uri/ldap.rb
+  201 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/uri/lib/uri/ldaps.rb
+  202 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/uri/lib/uri/mailto.rb
+  203 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/uri/lib/uri/ws.rb
+  204 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/uri/lib/uri/wss.rb
+  205 /usr/local/lib/ruby/4.1.0+8/rubygems/vendor/uri/lib/uri.rb
+  206 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendored_uri.rb
+  207 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/lazy_specification.rb
+  208 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/override.rb
+  209 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/vendored_tsort.rb
+  210 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/spec_set.rb
+  211 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/runtime.rb
+  212 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/materialization.rb
+  213 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/index.rb
+  214 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/match_remote_metadata.rb
+  215 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/remote_specification.rb
+  216 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/stub_specification.rb
+  217 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/endpoint_specification.rb
+  218 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/ruby_version.rb
+  219 /app/vendor/bundle/ruby/4.1.0+8/gems/bundler-4.1.2/lib/bundler/setup.rb
+  220 /usr/local/lib/ruby/4.1.0+8/x86_64-linux/stringio.so
+  221 /usr/local/lib/ruby/4.1.0+8/x86_64-linux/socket.so
+  222 /usr/local/lib/ruby/4.1.0+8/socket.rb
+  223 /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/version.rb
+  224 /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so
+  225 /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine.rb
+  226 /usr/local/lib/ruby/4.1.0+8/pathname.rb
+  227 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/version.rb
+  228 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/constants.rb
+  229 /usr/local/lib/ruby/4.1.0+8/uri/version.rb
+  230 /usr/local/lib/ruby/4.1.0+8/uri/rfc2396_parser.rb
+  231 /usr/local/lib/ruby/4.1.0+8/uri/rfc3986_parser.rb
+  232 /usr/local/lib/ruby/4.1.0+8/uri/common.rb
+  233 /usr/local/lib/ruby/4.1.0+8/uri/generic.rb
+  234 /usr/local/lib/ruby/4.1.0+8/uri/file.rb
+  235 /usr/local/lib/ruby/4.1.0+8/uri/ftp.rb
+  236 /usr/local/lib/ruby/4.1.0+8/uri/http.rb
+  237 /usr/local/lib/ruby/4.1.0+8/uri/https.rb
+  238 /usr/local/lib/ruby/4.1.0+8/uri/ldap.rb
+  239 /usr/local/lib/ruby/4.1.0+8/uri/ldaps.rb
+  240 /usr/local/lib/ruby/4.1.0+8/uri/mailto.rb
+  241 /usr/local/lib/ruby/4.1.0+8/uri/ws.rb
+  242 /usr/local/lib/ruby/4.1.0+8/uri/wss.rb
+  243 /usr/local/lib/ruby/4.1.0+8/uri.rb
+  244 /usr/local/lib/ruby/4.1.0+8/fileutils.rb
+  245 /usr/local/lib/ruby/4.1.0+8/delegate.rb
+  246 /usr/local/lib/ruby/4.1.0+8/x86_64-linux/etc.so
+  247 /usr/local/lib/ruby/4.1.0+8/tmpdir.rb
+  248 /usr/local/lib/ruby/4.1.0+8/tempfile.rb
+  249 /usr/local/lib/ruby/4.1.0+8/x86_64-linux/date_core.so
+  250 /usr/local/lib/ruby/4.1.0+8/date.rb
+  251 /usr/local/lib/ruby/4.1.0+8/time.rb
+  252 /usr/local/lib/ruby/4.1.0+8/erb/version.rb
+  253 /usr/local/lib/ruby/4.1.0+8/x86_64-linux/strscan.so
+  254 /usr/local/lib/ruby/4.1.0+8/strscan/strscan.rb
+  255 /usr/local/lib/ruby/4.1.0+8/strscan.rb
+  256 /usr/local/lib/ruby/4.1.0+8/erb/compiler.rb
+  257 /usr/local/lib/ruby/4.1.0+8/erb/def_method.rb
+  258 /usr/local/lib/ruby/4.1.0+8/x86_64-linux/cgi/escape.so
+  259 /usr/local/lib/ruby/4.1.0+8/cgi/escape.rb
+  260 /usr/local/lib/ruby/4.1.0+8/x86_64-linux/erb/escape.so
+  261 /usr/local/lib/ruby/4.1.0+8/erb/util.rb
+  262 /usr/local/lib/ruby/4.1.0+8/erb.rb
+  263 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/bad_request.rb
+  264 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/query_parser.rb
+  265 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/mime.rb
+  266 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/headers.rb
+  267 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/utils.rb
+  268 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/media_type.rb
+  269 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/multipart/parser.rb
+  270 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/multipart/uploaded_file.rb
+  271 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/multipart/generator.rb
+  272 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/multipart.rb
+  273 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/request.rb
+  274 /app/vendor/bundle/ruby/4.1.0+8/gems/roda-3.102.0/lib/roda/cache.rb
+  275 /app/vendor/bundle/ruby/4.1.0+8/gems/roda-3.102.0/lib/roda/request.rb
+  276 /app/vendor/bundle/ruby/4.1.0+8/gems/roda-3.102.0/lib/roda/response.rb
+  277 /app/vendor/bundle/ruby/4.1.0+8/gems/roda-3.102.0/lib/roda/plugins.rb
+  278 /app/vendor/bundle/ruby/4.1.0+8/gems/roda-3.102.0/lib/roda/version.rb
+  279 /app/vendor/bundle/ruby/4.1.0+8/gems/roda-3.102.0/lib/roda.rb
+  280 /app/vendor/bundle/ruby/4.1.0+8/gems/pg-1.7.1/lib/pg/postgresql_lib_path.rb
+  281 /app/vendor/bundle/ruby/4.1.0+8/gems/pg-1.7.1/lib/pg_ext.so
+  282 /app/vendor/bundle/ruby/4.1.0+8/gems/pg-1.7.1/lib/pg/exceptions.rb
+  283 /app/vendor/bundle/ruby/4.1.0+8/gems/pg-1.7.1/lib/pg/coder.rb
+  284 /app/vendor/bundle/ruby/4.1.0+8/gems/pg-1.7.1/lib/pg/type_map_by_column.rb
+  285 /app/vendor/bundle/ruby/4.1.0+8/gems/pg-1.7.1/lib/pg/connection.rb
+  286 /app/vendor/bundle/ruby/4.1.0+8/gems/pg-1.7.1/lib/pg/cancel_connection.rb
+  287 /app/vendor/bundle/ruby/4.1.0+8/gems/pg-1.7.1/lib/pg/result.rb
+  288 /app/vendor/bundle/ruby/4.1.0+8/gems/pg-1.7.1/lib/pg/tuple.rb
+  289 /app/vendor/bundle/ruby/4.1.0+8/gems/pg-1.7.1/lib/pg.rb
+  290 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-client-0.29.0/lib/redis_client/version.rb
+  291 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-client-0.29.0/lib/redis_client/command_builder.rb
+  292 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-client-0.29.0/lib/redis_client/url_config.rb
+  293 /usr/local/lib/ruby/4.1.0+8/digest/version.rb
+  294 /usr/local/lib/ruby/4.1.0+8/x86_64-linux/digest.so
+  295 /usr/local/lib/ruby/4.1.0+8/digest/loader.rb
+  296 /usr/local/lib/ruby/4.1.0+8/digest.rb
+  297 /usr/local/lib/ruby/4.1.0+8/x86_64-linux/openssl.so
+  298 /usr/local/lib/ruby/4.1.0+8/openssl/bn.rb
+  299 /usr/local/lib/ruby/4.1.0+8/openssl/cipher.rb
+  300 /usr/local/lib/ruby/4.1.0+8/openssl/digest.rb
+  301 /usr/local/lib/ruby/4.1.0+8/openssl/hmac.rb
+  302 /usr/local/lib/ruby/4.1.0+8/openssl/pkcs5.rb
+  303 /usr/local/lib/ruby/4.1.0+8/openssl/marshal.rb
+  304 /usr/local/lib/ruby/4.1.0+8/openssl/pkey.rb
+  305 /usr/local/lib/ruby/4.1.0+8/openssl/buffering.rb
+  306 /usr/local/lib/ruby/4.1.0+8/ipaddr.rb
+  307 /usr/local/lib/ruby/4.1.0+8/openssl/ssl.rb
+  308 /usr/local/lib/ruby/4.1.0+8/openssl/version.rb
+  309 /usr/local/lib/ruby/4.1.0+8/openssl/x509.rb
+  310 /usr/local/lib/ruby/4.1.0+8/openssl.rb
+  311 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-client-0.29.0/lib/redis_client/config.rb
+  312 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-client-0.29.0/lib/redis_client/pid_cache.rb
+  313 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-client-0.29.0/lib/redis_client/sentinel_config.rb
+  314 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-client-0.29.0/lib/redis_client/middlewares.rb
+  315 /usr/local/lib/ruby/4.1.0+8/timeout.rb
+  316 /app/vendor/bundle/ruby/4.1.0+8/gems/connection_pool-3.0.2/lib/connection_pool/version.rb
+  317 /app/vendor/bundle/ruby/4.1.0+8/gems/connection_pool-3.0.2/lib/connection_pool/timed_stack.rb
+  318 /app/vendor/bundle/ruby/4.1.0+8/gems/connection_pool-3.0.2/lib/connection_pool/wrapper.rb
+  319 /app/vendor/bundle/ruby/4.1.0+8/gems/connection_pool-3.0.2/lib/connection_pool/fork.rb
+  320 /app/vendor/bundle/ruby/4.1.0+8/gems/connection_pool-3.0.2/lib/connection_pool.rb
+  321 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-client-0.29.0/lib/redis_client/pooled.rb
+  322 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-client-0.29.0/lib/redis_client/circuit_breaker.rb
+  323 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-client-0.29.0/lib/redis_client/connection_mixin.rb
+  324 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-client-0.29.0/lib/redis_client/ruby_connection/buffered_io.rb
+  325 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-client-0.29.0/lib/redis_client/ruby_connection/resp3.rb
+  326 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-client-0.29.0/lib/redis_client/ruby_connection.rb
+  327 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-client-0.29.0/lib/redis_client.rb
+  328 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-client-0.29.0/lib/redis-client.rb
+  329 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/errors.rb
+  330 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/bitmaps.rb
+  331 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/cluster.rb
+  332 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/connection.rb
+  333 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/geo.rb
+  334 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/hashes.rb
+  335 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/hyper_log_log.rb
+  336 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/keys.rb
+  337 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/lists.rb
+  338 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/pubsub.rb
+  339 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/scripting.rb
+  340 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/server.rb
+  341 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/sets.rb
+  342 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/sorted_sets.rb
+  343 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/streams.rb
+  344 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/strings.rb
+  345 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands/transactions.rb
+  346 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/commands.rb
+  347 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/version.rb
+  348 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/client.rb
+  349 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/pipeline.rb
+  350 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis/subscribe.rb
+  351 /app/vendor/bundle/ruby/4.1.0+8/gems/redis-5.4.1/lib/redis.rb
+  352 /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/version.rb
+  353 /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/common.rb
+  354 /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/ext/parser.so
+  355 /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/ext/generator/state.rb
+  356 /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/ext/generator.so
+  357 /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/ext.rb
+  358 /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json.rb
+  359 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/version.rb
+  360 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/constants.rb
+  361 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/errors.rb
+  362 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/utility/engine.rb
+  363 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/synchronization/abstract_object.rb
+  364 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/utility/native_extension_loader.rb
+  365 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/utility/monotonic_time.rb
+  366 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/synchronization/full_memory_barrier.rb
+  367 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/synchronization/safe_initialization.rb
+  368 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/synchronization/volatile.rb
+  369 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic_reference/atomic_direct_update.rb
+  370 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic_reference/numeric_cas_wrapper.rb
+  371 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic_reference/mutex_atomic.rb
+  372 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/atomic_reference.rb
+  373 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/synchronization/object.rb
+  374 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/synchronization/abstract_lockable_object.rb
+  375 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/synchronization/mutex_lockable_object.rb
+  376 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/synchronization/jruby_lockable_object.rb
+  377 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/synchronization/lockable_object.rb
+  378 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/event.rb
+  379 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/concern/dereferenceable.rb
+  380 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/concern/obligation.rb
+  381 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/concern/logging.rb
+  382 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/concern/deprecation.rb
+  383 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/executor_service.rb
+  384 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/abstract_executor_service.rb
+  385 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/serial_executor_service.rb
+  386 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/immediate_executor.rb
+  387 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/delay.rb
+  388 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/ruby_executor_service.rb
+  389 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/collection/timeout_queue.rb
+  390 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/ruby_thread_pool_executor.rb
+  391 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/thread_pool_executor.rb
+  392 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/fixed_thread_pool.rb
+  393 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/cached_thread_pool.rb
+  394 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/utility/processor_counter.rb
+  395 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/configuration.rb
+  396 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/mutex_atomic_boolean.rb
+  397 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/atomic_boolean.rb
+  398 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/utility/native_integer.rb
+  399 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/mutex_atomic_fixnum.rb
+  400 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/atomic_fixnum.rb
+  401 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/cyclic_barrier.rb
+  402 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/mutex_count_down_latch.rb
+  403 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/java_count_down_latch.rb
+  404 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/count_down_latch.rb
+  405 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/synchronization/lock.rb
+  406 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/read_write_lock.rb
+  407 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/locals.rb
+  408 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/fiber_local_var.rb
+  409 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/thread_local_var.rb
+  410 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/lock_local_var.rb
+  411 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/reentrant_read_write_lock.rb
+  412 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/mutex_semaphore.rb
+  413 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/semaphore.rb
+  414 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomics.rb
+  415 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/simple_executor_service.rb
+  416 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/indirect_immediate_executor.rb
+  417 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/java_executor_service.rb
+  418 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/java_single_thread_executor.rb
+  419 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/java_thread_pool_executor.rb
+  420 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/ruby_single_thread_executor.rb
+  421 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/safe_task_executor.rb
+  422 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/serialized_execution.rb
+  423 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/serialized_execution_delegator.rb
+  424 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/single_thread_executor.rb
+  425 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/collection/copy_on_write_observer_set.rb
+  426 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/collection/copy_on_notify_observer_set.rb
+  427 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/concern/observable.rb
+  428 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/ivar.rb
+  429 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/options.rb
+  430 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/scheduled_task.rb
+  431 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/collection/java_non_concurrent_priority_queue.rb
+  432 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/collection/ruby_non_concurrent_priority_queue.rb
+  433 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/collection/non_concurrent_priority_queue.rb
+  434 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executor/timer_set.rb
+  435 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/executors.rb
+  436 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/synchronization/condition.rb
+  437 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/synchronization.rb
+  438 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atomic/atomic_markable_reference.rb
+  439 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/agent.rb
+  440 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/atom.rb
+  441 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/thread_safe/util.rb
+  442 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/array.rb
+  443 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/hash.rb
+  444 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/thread_safe/util/data_structures.rb
+  445 /usr/local/lib/ruby/4.1.0+8/set/subclass_compatible.rb
+  446 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/set.rb
+  447 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/collection/map/non_concurrent_map_backend.rb
+  448 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/collection/map/mri_map_backend.rb
+  449 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/map.rb
+  450 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/tuple.rb
+  451 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/async.rb
+  452 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/future.rb
+  453 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/dataflow.rb
+  454 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/maybe.rb
+  455 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/exchanger.rb
+  456 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/synchronization/abstract_struct.rb
+  457 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/immutable_struct.rb
+  458 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/mutable_struct.rb
+  459 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/mvar.rb
+  460 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/promise.rb
+  461 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/settable_struct.rb
+  462 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/timer_task.rb
+  463 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/tvar.rb
+  464 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/collection/lock_free_stack.rb
+  465 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/re_include.rb
+  466 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/promises.rb
+  467 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent/thread_safe/synchronized_delegator.rb
+  468 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent.rb
+  469 /app/vendor/bundle/ruby/4.1.0+8/gems/concurrent-ruby-1.3.6/lib/concurrent-ruby/concurrent-ruby.rb
+  470 /usr/local/lib/ruby/4.1.0+8/x86_64-linux/zlib.so
+  471 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/body_proxy.rb
+  472 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/head.rb
+  473 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/files.rb
+  474 /app/vendor/bundle/ruby/4.1.0+8/gems/roda-3.102.0/lib/roda/plugins/public.rb
+  475 /app/vendor/bundle/ruby/4.1.0+8/gems/roda-3.102.0/lib/roda/plugins/request_headers.rb
+  476 /app/vendor/bundle/ruby/4.1.0+8/gems/roda-3.102.0/lib/roda/plugins/plain_hash_response_headers.rb
+  477 /app/vendor/bundle/ruby/4.1.0+8/gems/roda-3.102.0/lib/roda/plugins/halt.rb
+  478 /app/vendor/bundle/ruby/4.1.0+8/gems/roda-3.102.0/lib/roda/plugins/send_file.rb
+  479 /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/iso_8859_1.so
+  480 /app/vendor/bundle/ruby/4.1.0+8/gems/roda-3.102.0/lib/roda/plugins/response_attachment.rb
+  481 /app/vendor/bundle/ruby/4.1.0+8/gems/roda-3.102.0/lib/roda/plugins/all_verbs.rb
+  482 /app/app.rb
+  483 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack.rb
+  484 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/urlmap.rb
+  485 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/builder.rb
+  486 /app/vendor/bundle/ruby/4.1.0+8/gems/rack-3.2.9/lib/rack/deflater.rb
+
+* Process memory map:
+
+649383697000-649383698000 r--p 00000000 00:46 3048950                    /usr/local/bin/ruby
+649383698000-649383699000 r-xp 00001000 00:46 3048950                    /usr/local/bin/ruby
+649383699000-64938369a000 r--p 00002000 00:46 3048950                    /usr/local/bin/ruby
+64938369a000-64938369b000 r--p 00002000 00:46 3048950                    /usr/local/bin/ruby
+64938369b000-64938369c000 rw-p 00003000 00:46 3048950                    /usr/local/bin/ruby
+733abe400000-733abec00000 rw-p 00000000 00:00 0 
+733abed00000-733ac3c00000 rw-p 00000000 00:00 0 
+733ac3c91000-733ac5a00000 r--s 00000000 00:46 3713460                    /usr/local/lib/libruby.so.4.1.0
+733ac5a00000-733ac5c00000 rw-p 00000000 00:00 0                          [anon:Ruby:GC:default:page_pool_arena]
+733ac5c00000-733ac6200000 rw-p 00000000 00:00 0 
+733ac62ff000-733ac6300000 ---p 00000000 00:00 0 
+733ac6300000-733ac6400000 rw-p 00000000 00:00 0 
+733ac6400000-733ac6800000 rw-p 00000000 00:00 0 
+733ac68f5000-733ac68f6000 ---p 00000000 00:00 0 
+733ac68f6000-733ac69f6000 rw-p 00000000 00:00 0 
+733ac69f6000-733ac69f7000 ---p 00000000 00:00 0 
+733ac69f7000-733ac6af7000 rw-p 00000000 00:00 0 
+733ac6af7000-733ac6af8000 ---p 00000000 00:00 0 
+733ac6af8000-733ac6bf8000 rw-p 00000000 00:00 0 
+733ac6bf8000-733ac6bf9000 ---p 00000000 00:00 0 
+733ac6bf9000-733ac6cf9000 rw-p 00000000 00:00 0 
+733ac6cf9000-733ac6cfa000 ---p 00000000 00:00 0 
+733ac6cfa000-733ac6dfa000 rw-p 00000000 00:00 0 
+733ac6dfa000-733ac6dfb000 ---p 00000000 00:00 0 
+733ac6dfb000-733ac6efb000 rw-p 00000000 00:00 0 
+733ac6efb000-733ac6efc000 ---p 00000000 00:00 0 
+733ac6efc000-733ac6ffc000 rw-p 00000000 00:00 0 
+733ac6ffc000-733ac6ffd000 ---p 00000000 00:00 0 
+733ac6ffd000-733ac70fd000 rw-p 00000000 00:00 0 
+733ac70fd000-733ac70fe000 ---p 00000000 00:00 0 
+733ac70fe000-733ac71fe000 rw-p 00000000 00:00 0 
+733ac71fe000-733ac71ff000 ---p 00000000 00:00 0 
+733ac71ff000-733ac72ff000 rw-p 00000000 00:00 0 
+733ac72ff000-733ac7300000 ---p 00000000 00:00 0 
+733ac7300000-733ac7400000 rw-p 00000000 00:00 0 
+733ac7400000-733ac7800000 rw-p 00000000 00:00 0 
+733ac78e5000-733ac78e6000 ---p 00000000 00:00 0 
+733ac78e6000-733ac79e6000 rw-p 00000000 00:00 0 
+733ac79e6000-733ac79e7000 ---p 00000000 00:00 0 
+733ac79e7000-733ac7ae7000 rw-p 00000000 00:00 0 
+733ac7ae7000-733ac7ae8000 ---p 00000000 00:00 0 
+733ac7ae8000-733ac7be8000 rw-p 00000000 00:00 0 
+733ac7be8000-733ac7be9000 ---p 00000000 00:00 0 
+733ac7be9000-733ac7ce9000 rw-p 00000000 00:00 0 
+733ac7ce9000-733ac7cea000 ---p 00000000 00:00 0 
+733ac7cea000-733ac7dea000 rw-p 00000000 00:00 0 
+733ac7dea000-733ac7deb000 ---p 00000000 00:00 0 
+733ac7deb000-733ac7eeb000 rw-p 00000000 00:00 0 
+733ac7eeb000-733ac7eec000 ---p 00000000 00:00 0 
+733ac7eec000-733ac7fec000 rw-p 00000000 00:00 0 
+733ac7fec000-733ac7fed000 ---p 00000000 00:00 0 
+733ac7fed000-733ac80ed000 rw-p 00000000 00:00 0 
+733ac80ed000-733ac80ee000 ---p 00000000 00:00 0 
+733ac80ee000-733ac81ee000 rw-p 00000000 00:00 0 
+733ac81ee000-733ac81ef000 ---p 00000000 00:00 0 
+733ac81ef000-733ac82ef000 rw-p 00000000 00:00 0 
+733ac82ef000-733ac82f0000 ---p 00000000 00:00 0 
+733ac82f0000-733ac83f0000 rw-p 00000000 00:00 0 
+733ac83f0000-733ac83f1000 ---p 00000000 00:00 0 
+733ac83f1000-733ac84f1000 rw-p 00000000 00:00 0 
+733ac84f1000-733ac84f2000 ---p 00000000 00:00 0 
+733ac84f2000-733ac85f2000 rw-p 00000000 00:00 0 
+733ac85f2000-733ac85f3000 ---p 00000000 00:00 0 
+733ac85f3000-733ac86f3000 rw-p 00000000 00:00 0 
+733ac86f3000-733ac86f4000 ---p 00000000 00:00 0 
+733ac86f4000-733ac87f4000 rw-p 00000000 00:00 0 
+733ac87f4000-733ac87f5000 ---p 00000000 00:00 0 
+733ac87f5000-733ac88f5000 rw-p 00000000 00:00 0 
+733ac88f5000-733ac88f6000 ---p 00000000 00:00 0 
+733ac88f6000-733ac89f6000 rw-p 00000000 00:00 0 
+733ac89f6000-733ac89f7000 ---p 00000000 00:00 0 
+733ac89f7000-733ac8af7000 rw-p 00000000 00:00 0 
+733ac8af7000-733ac8af8000 ---p 00000000 00:00 0 
+733ac8af8000-733ac8bf8000 rw-p 00000000 00:00 0 
+733ac8bf8000-733ac8bf9000 ---p 00000000 00:00 0 
+733ac8bf9000-733ac8cf9000 rw-p 00000000 00:00 0 
+733ac8cf9000-733ac8cfa000 ---p 00000000 00:00 0 
+733ac8cfa000-733ac8dfa000 rw-p 00000000 00:00 0 
+733ac8dfa000-733ac8dfb000 ---p 00000000 00:00 0 
+733ac8dfb000-733ac8efb000 rw-p 00000000 00:00 0 
+733ac8efb000-733ac8efc000 ---p 00000000 00:00 0 
+733ac8efc000-733ac8ffc000 rw-p 00000000 00:00 0 
+733ac8ffc000-733ac8ffd000 ---p 00000000 00:00 0 
+733ac8ffd000-733ac90fd000 rw-p 00000000 00:00 0 
+733ac90fd000-733ac90fe000 ---p 00000000 00:00 0 
+733ac90fe000-733ac91fe000 rw-p 00000000 00:00 0 
+733ac91fe000-733ac91ff000 ---p 00000000 00:00 0 
+733ac91ff000-733ac92ff000 rw-p 00000000 00:00 0 
+733ac92ff000-733ac9300000 ---p 00000000 00:00 0 
+733ac9300000-733ac9400000 rw-p 00000000 00:00 0 
+733ac9400000-733ac9c00000 rw-p 00000000 00:00 0 
+733ac9cff000-733ac9d00000 ---p 00000000 00:00 0 
+733ac9d00000-733ac9e00000 rw-p 00000000 00:00 0 
+733ac9e00000-733aca200000 rw-p 00000000 00:00 0 
+733aca618000-733aca800000 r--s 00000000 00:46 19437514                   /usr/lib/x86_64-linux-gnu/libc.so.6
+733aca800000-733acb000000 rw-p 00000000 00:00 0 
+733acb000000-733acb101000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acb101000-733acb102000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acb102000-733acb202000 rw-p 00000000 00:00 0 
+733acb202000-733acb302000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acb302000-733acb303000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acb303000-733acb403000 rw-p 00000000 00:00 0 
+733acb403000-733acb503000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acb503000-733acb504000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acb504000-733acb604000 rw-p 00000000 00:00 0 
+733acb604000-733acb704000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acb704000-733acb705000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acb705000-733acb805000 rw-p 00000000 00:00 0 
+733acb805000-733acb905000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acb905000-733acb906000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acb906000-733acba06000 rw-p 00000000 00:00 0 
+733acba06000-733acbb06000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acbb06000-733acbb07000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acbb07000-733acbc07000 rw-p 00000000 00:00 0 
+733acbc07000-733acbd07000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acbd07000-733acbd08000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acbd08000-733acbe08000 rw-p 00000000 00:00 0 
+733acbe08000-733acbf08000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acbf08000-733acbf09000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acbf09000-733acc009000 rw-p 00000000 00:00 0 
+733acc009000-733acc109000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acc109000-733acc10a000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acc10a000-733acc20a000 rw-p 00000000 00:00 0 
+733acc20a000-733acc30a000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acc30a000-733acc30b000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acc30b000-733acc40b000 rw-p 00000000 00:00 0 
+733acc40b000-733acc50b000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acc50b000-733acc50c000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acc50c000-733acc60c000 rw-p 00000000 00:00 0 
+733acc60c000-733acc70c000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acc70c000-733acc70d000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acc70d000-733acc80d000 rw-p 00000000 00:00 0 
+733acc80d000-733acc90d000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acc90d000-733acc90e000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acc90e000-733acca0e000 rw-p 00000000 00:00 0 
+733acca0e000-733accb0e000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733accb0e000-733accb0f000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733accb0f000-733accc0f000 rw-p 00000000 00:00 0 
+733accc0f000-733accd0f000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733accd0f000-733accd10000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733accd10000-733acce10000 rw-p 00000000 00:00 0 
+733acce10000-733accf10000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733accf10000-733accf11000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733accf11000-733acd011000 rw-p 00000000 00:00 0 
+733acd011000-733acd111000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acd111000-733acd112000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acd112000-733acd212000 rw-p 00000000 00:00 0 
+733acd212000-733acd312000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acd312000-733acd313000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acd313000-733acd413000 rw-p 00000000 00:00 0 
+733acd413000-733acd513000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acd513000-733acd514000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acd514000-733acd614000 rw-p 00000000 00:00 0 
+733acd614000-733acd714000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acd714000-733acd715000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acd715000-733acd815000 rw-p 00000000 00:00 0 
+733acd815000-733acd915000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acd915000-733acd916000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acd916000-733acda16000 rw-p 00000000 00:00 0 
+733acda16000-733acdb16000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acdb16000-733acdb17000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acdb17000-733acdc17000 rw-p 00000000 00:00 0 
+733acdc17000-733acdd17000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acdd17000-733acdd18000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acdd18000-733acde18000 rw-p 00000000 00:00 0 
+733acde18000-733acdf18000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acdf18000-733acdf19000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acdf19000-733ace019000 rw-p 00000000 00:00 0 
+733ace019000-733ace119000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ace119000-733ace11a000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ace11a000-733ace21a000 rw-p 00000000 00:00 0 
+733ace21a000-733ace31a000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ace31a000-733ace31b000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ace31b000-733ace41b000 rw-p 00000000 00:00 0 
+733ace41b000-733ace51b000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ace51b000-733ace51c000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ace51c000-733ace61c000 rw-p 00000000 00:00 0 
+733ace61c000-733ace71c000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ace71c000-733ace71d000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ace71d000-733ace81d000 rw-p 00000000 00:00 0 
+733ace81d000-733ace91d000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ace91d000-733ace91e000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ace91e000-733acea1e000 rw-p 00000000 00:00 0 
+733acea1e000-733aceb1e000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733aceb1e000-733aceb1f000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733aceb1f000-733acec1f000 rw-p 00000000 00:00 0 
+733acec1f000-733aced1f000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733aced1f000-733aced20000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733aced20000-733acee20000 rw-p 00000000 00:00 0 
+733acee20000-733acef20000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acef20000-733acef21000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acef21000-733acf021000 rw-p 00000000 00:00 0 
+733acf021000-733acf121000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acf121000-733acf122000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acf122000-733acf222000 rw-p 00000000 00:00 0 
+733acf222000-733acf322000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acf322000-733acf323000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acf323000-733acf423000 rw-p 00000000 00:00 0 
+733acf423000-733acf523000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acf523000-733acf524000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acf524000-733acf624000 rw-p 00000000 00:00 0 
+733acf624000-733acf724000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acf724000-733acf725000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acf725000-733acf825000 rw-p 00000000 00:00 0 
+733acf825000-733acf925000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acf925000-733acf926000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acf926000-733acfa26000 rw-p 00000000 00:00 0 
+733acfa26000-733acfb26000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acfb26000-733acfb27000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acfb27000-733acfc27000 rw-p 00000000 00:00 0 
+733acfc27000-733acfd27000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acfd27000-733acfd28000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acfd28000-733acfe28000 rw-p 00000000 00:00 0 
+733acfe28000-733acff28000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acff28000-733acff29000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733acff29000-733ad0029000 rw-p 00000000 00:00 0 
+733ad0029000-733ad0129000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad0129000-733ad012a000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad012a000-733ad022a000 rw-p 00000000 00:00 0 
+733ad022a000-733ad032a000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad032a000-733ad032b000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad032b000-733ad042b000 rw-p 00000000 00:00 0 
+733ad042b000-733ad052b000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad052b000-733ad052c000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad052c000-733ad062c000 rw-p 00000000 00:00 0 
+733ad062c000-733ad072c000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad072c000-733ad072d000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad072d000-733ad082d000 rw-p 00000000 00:00 0 
+733ad082d000-733ad092d000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad092d000-733ad092e000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad092e000-733ad0a2e000 rw-p 00000000 00:00 0 
+733ad0a2e000-733ad0b2e000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad0b2e000-733ad0b2f000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad0b2f000-733ad0c2f000 rw-p 00000000 00:00 0 
+733ad0c2f000-733ad0d2f000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad0d2f000-733ad0d30000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad0d30000-733ad0e30000 rw-p 00000000 00:00 0 
+733ad0e30000-733ad0f30000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad0f30000-733ad0f31000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad0f31000-733ad1031000 rw-p 00000000 00:00 0 
+733ad1031000-733ad1131000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1131000-733ad1132000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1132000-733ad1232000 rw-p 00000000 00:00 0 
+733ad1232000-733ad1332000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1332000-733ad1333000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1333000-733ad1433000 rw-p 00000000 00:00 0 
+733ad1433000-733ad1533000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1533000-733ad1534000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1534000-733ad1634000 rw-p 00000000 00:00 0 
+733ad1634000-733ad1734000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1734000-733ad1735000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1735000-733ad1835000 rw-p 00000000 00:00 0 
+733ad1835000-733ad1935000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1935000-733ad1936000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1936000-733ad1a36000 rw-p 00000000 00:00 0 
+733ad1a36000-733ad1b36000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1b36000-733ad1b37000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1b37000-733ad1c37000 rw-p 00000000 00:00 0 
+733ad1c37000-733ad1d37000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1d37000-733ad1d38000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1d38000-733ad1e38000 rw-p 00000000 00:00 0 
+733ad1e38000-733ad1f38000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1f38000-733ad1f39000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad1f39000-733ad2039000 rw-p 00000000 00:00 0 
+733ad2039000-733ad2139000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad2139000-733ad213a000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad213a000-733ad223a000 rw-p 00000000 00:00 0 
+733ad223a000-733ad233a000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad233a000-733ad233b000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad233b000-733ad243b000 rw-p 00000000 00:00 0 
+733ad243b000-733ad253b000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad253b000-733ad253c000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad253c000-733ad263c000 rw-p 00000000 00:00 0 
+733ad263c000-733ad273c000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad273c000-733ad273d000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad273d000-733ad283d000 rw-p 00000000 00:00 0 
+733ad283d000-733ad293d000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad293d000-733ad293e000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad293e000-733ad2a3e000 rw-p 00000000 00:00 0 
+733ad2a3e000-733ad2b3e000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad2b3e000-733ad2b3f000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad2b3f000-733ad2c3f000 rw-p 00000000 00:00 0 
+733ad2c3f000-733ad2d3f000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad2d3f000-733ad2d40000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad2d40000-733ad2e40000 rw-p 00000000 00:00 0 
+733ad2e40000-733ad2f40000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad2f40000-733ad2f41000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad2f41000-733ad3041000 rw-p 00000000 00:00 0 
+733ad3041000-733ad3141000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad3141000-733ad3142000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad3142000-733ad3242000 rw-p 00000000 00:00 0 
+733ad3242000-733ad3342000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad3342000-733ad3343000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad3343000-733ad3443000 rw-p 00000000 00:00 0 
+733ad3443000-733ad3543000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad3543000-733ad3544000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad3544000-733ad3644000 rw-p 00000000 00:00 0 
+733ad3644000-733ad3744000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad3744000-733ad3745000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad3745000-733ad3845000 rw-p 00000000 00:00 0 
+733ad3845000-733ad3945000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad3945000-733ad3946000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad3946000-733ad3a46000 rw-p 00000000 00:00 0 
+733ad3a46000-733ad3b46000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad3b46000-733ad3b47000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad3b47000-733ad3c47000 rw-p 00000000 00:00 0 
+733ad3c47000-733ad3d47000 rw-p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad3d47000-733ad3d48000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733ad3d48000-733ad3e48000 rw-p 00000000 00:00 0 
+733ad3e48000-733aeb000000 ---p 00000000 00:00 0                          [anon:Ruby:nt_alloc_thread_stack_chunk]
+733aeb000000-733aeb800000 rw-p 00000000 00:00 0 
+733aeb889000-733aebb89000 rw-p 00000000 00:00 0 
+733aebb89000-733aebc20000 r-xp 00000000 00:00 0                          [anon:Ruby:rb_jit_reserve_addr_space]
+733aebc20000-733aebc38000 r-xp 00000000 00:00 0                          [anon:Ruby:rb_jit_reserve_addr_space]
+733aebc38000-733af3b89000 ---p 00000000 00:00 0                          [anon:Ruby:rb_jit_reserve_addr_space]
+733af3c90000-733af3cc8000 r--s 00000000 00:46 3048950                    /usr/local/bin/ruby
+733af3cc8000-733af46c8000 rw-p 00000000 00:00 0 
+733af46c8000-733af46c9000 r--p 00000000 00:46 4072342                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/iso_8859_1.so
+733af46c9000-733af46ca000 r-xp 00001000 00:46 4072342                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/iso_8859_1.so
+733af46ca000-733af46cb000 r--p 00002000 00:46 4072342                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/iso_8859_1.so
+733af46cb000-733af46cc000 r--p 00002000 00:46 4072342                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/iso_8859_1.so
+733af46cc000-733af46cd000 rw-p 00003000 00:46 4072342                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/iso_8859_1.so
+733af46cd000-733af46d1000 r--p 00000000 00:46 4072415                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/zlib.so
+733af46d1000-733af46de000 r-xp 00004000 00:46 4072415                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/zlib.so
+733af46de000-733af46e1000 r--p 00011000 00:46 4072415                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/zlib.so
+733af46e1000-733af46e2000 r--p 00014000 00:46 4072415                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/zlib.so
+733af46e2000-733af46e3000 rw-p 00015000 00:46 4072415                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/zlib.so
+733af46e3000-733af46e5000 r--p 00000000 00:46 2238113                    /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/ext/generator.so
+733af46e5000-733af46ef000 r-xp 00002000 00:46 2238113                    /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/ext/generator.so
+733af46ef000-733af46f2000 r--p 0000c000 00:46 2238113                    /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/ext/generator.so
+733af46f2000-733af46f3000 r--p 0000e000 00:46 2238113                    /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/ext/generator.so
+733af46f3000-733af46f4000 rw-p 0000f000 00:46 2238113                    /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/ext/generator.so
+733af46f4000-733af46f7000 r--p 00000000 00:46 2238114                    /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/ext/parser.so
+733af46f7000-733af4700000 r-xp 00003000 00:46 2238114                    /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/ext/parser.so
+733af4700000-733af4705000 r--p 0000c000 00:46 2238114                    /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/ext/parser.so
+733af4705000-733af4706000 r--p 00011000 00:46 2238114                    /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/ext/parser.so
+733af4706000-733af4707000 rw-p 00012000 00:46 2238114                    /app/vendor/bundle/ruby/4.1.0+8/gems/json-3.2.0/lib/json/ext/parser.so
+733af4707000-733af4c07000 rw-p 00000000 00:00 0 
+733af4c07000-733af4c1c000 r--p 00000000 00:46 4072405                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/openssl.so
+733af4c1c000-733af4c5e000 r-xp 00015000 00:46 4072405                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/openssl.so
+733af4c5e000-733af4c71000 r--p 00057000 00:46 4072405                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/openssl.so
+733af4c71000-733af4c75000 r--p 0006a000 00:46 4072405                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/openssl.so
+733af4c75000-733af4c76000 rw-p 0006e000 00:46 4072405                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/openssl.so
+733af4c76000-733af4c79000 r--p 00000000 00:46 19437566                   /usr/lib/x86_64-linux-gnu/libresolv.so.2
+733af4c79000-733af4c81000 r-xp 00003000 00:46 19437566                   /usr/lib/x86_64-linux-gnu/libresolv.so.2
+733af4c81000-733af4c83000 r--p 0000b000 00:46 19437566                   /usr/lib/x86_64-linux-gnu/libresolv.so.2
+733af4c83000-733af4c84000 r--p 0000d000 00:46 19437566                   /usr/lib/x86_64-linux-gnu/libresolv.so.2
+733af4c84000-733af4c85000 rw-p 0000e000 00:46 19437566                   /usr/lib/x86_64-linux-gnu/libresolv.so.2
+733af4c85000-733af4c87000 rw-p 00000000 00:00 0 
+733af4c87000-733af4c89000 r--p 00000000 00:46 9187603                    /usr/lib/x86_64-linux-gnu/libkeyutils.so.1.10
+733af4c89000-733af4c8b000 r-xp 00002000 00:46 9187603                    /usr/lib/x86_64-linux-gnu/libkeyutils.so.1.10
+733af4c8b000-733af4c8c000 r--p 00004000 00:46 9187603                    /usr/lib/x86_64-linux-gnu/libkeyutils.so.1.10
+733af4c8c000-733af4c8d000 r--p 00004000 00:46 9187603                    /usr/lib/x86_64-linux-gnu/libkeyutils.so.1.10
+733af4c8d000-733af4c8e000 rw-p 00005000 00:46 9187603                    /usr/lib/x86_64-linux-gnu/libkeyutils.so.1.10
+733af4c8e000-733af4c91000 r--p 00000000 00:46 9187654                    /usr/lib/x86_64-linux-gnu/libsasl2.so.2.0.25
+733af4c91000-733af4ca2000 r-xp 00003000 00:46 9187654                    /usr/lib/x86_64-linux-gnu/libsasl2.so.2.0.25
+733af4ca2000-733af4ca8000 r--p 00014000 00:46 9187654                    /usr/lib/x86_64-linux-gnu/libsasl2.so.2.0.25
+733af4ca8000-733af4ca9000 r--p 00019000 00:46 9187654                    /usr/lib/x86_64-linux-gnu/libsasl2.so.2.0.25
+733af4ca9000-733af4caa000 rw-p 0001a000 00:46 9187654                    /usr/lib/x86_64-linux-gnu/libsasl2.so.2.0.25
+733af4caa000-733af4cad000 r--p 00000000 00:46 9187609                    /usr/lib/x86_64-linux-gnu/liblber.so.2.0.200
+733af4cad000-733af4cb5000 r-xp 00003000 00:46 9187609                    /usr/lib/x86_64-linux-gnu/liblber.so.2.0.200
+733af4cb5000-733af4cb9000 r--p 0000b000 00:46 9187609                    /usr/lib/x86_64-linux-gnu/liblber.so.2.0.200
+733af4cb9000-733af4cba000 r--p 0000e000 00:46 9187609                    /usr/lib/x86_64-linux-gnu/liblber.so.2.0.200
+733af4cba000-733af4cbb000 rw-p 0000f000 00:46 9187609                    /usr/lib/x86_64-linux-gnu/liblber.so.2.0.200
+733af4cbb000-733af4cbe000 r--p 00000000 00:46 9187607                    /usr/lib/x86_64-linux-gnu/libkrb5support.so.0.1
+733af4cbe000-733af4cc4000 r-xp 00003000 00:46 9187607                    /usr/lib/x86_64-linux-gnu/libkrb5support.so.0.1
+733af4cc4000-733af4cc7000 r--p 00009000 00:46 9187607                    /usr/lib/x86_64-linux-gnu/libkrb5support.so.0.1
+733af4cc7000-733af4cc8000 r--p 0000b000 00:46 9187607                    /usr/lib/x86_64-linux-gnu/libkrb5support.so.0.1
+733af4cc8000-733af4cc9000 rw-p 0000c000 00:46 9187607                    /usr/lib/x86_64-linux-gnu/libkrb5support.so.0.1
+733af4cc9000-733af4ccd000 r--p 00000000 00:46 9187601                    /usr/lib/x86_64-linux-gnu/libk5crypto.so.3.1
+733af4ccd000-733af4ce8000 r-xp 00004000 00:46 9187601                    /usr/lib/x86_64-linux-gnu/libk5crypto.so.3.1
+733af4ce8000-733af4cf5000 r--p 0001f000 00:46 9187601                    /usr/lib/x86_64-linux-gnu/libk5crypto.so.3.1
+733af4cf5000-733af4cf6000 r--p 0002c000 00:46 9187601                    /usr/lib/x86_64-linux-gnu/libk5crypto.so.3.1
+733af4cf6000-733af4cf7000 rw-p 0002d000 00:46 9187601                    /usr/lib/x86_64-linux-gnu/libk5crypto.so.3.1
+733af4cf7000-733af4d1a000 r--p 00000000 00:46 9187605                    /usr/lib/x86_64-linux-gnu/libkrb5.so.3.3
+733af4d1a000-733af4d78000 r-xp 00023000 00:46 9187605                    /usr/lib/x86_64-linux-gnu/libkrb5.so.3.3
+733af4d78000-733af4dbf000 r--p 00081000 00:46 9187605                    /usr/lib/x86_64-linux-gnu/libkrb5.so.3.3
+733af4dbf000-733af4dcc000 r--p 000c8000 00:46 9187605                    /usr/lib/x86_64-linux-gnu/libkrb5.so.3.3
+733af4dcc000-733af4dcf000 rw-p 000d5000 00:46 9187605                    /usr/lib/x86_64-linux-gnu/libkrb5.so.3.3
+733af4dcf000-733af4ddf000 r--p 00000000 00:46 9187611                    /usr/lib/x86_64-linux-gnu/libldap.so.2.0.200
+733af4ddf000-733af4e1b000 r-xp 00010000 00:46 9187611                    /usr/lib/x86_64-linux-gnu/libldap.so.2.0.200
+733af4e1b000-733af4e2e000 r--p 0004c000 00:46 9187611                    /usr/lib/x86_64-linux-gnu/libldap.so.2.0.200
+733af4e2e000-733af4e30000 r--p 0005f000 00:46 9187611                    /usr/lib/x86_64-linux-gnu/libldap.so.2.0.200
+733af4e30000-733af4e31000 rw-p 00061000 00:46 9187611                    /usr/lib/x86_64-linux-gnu/libldap.so.2.0.200
+733af4e31000-733af4e33000 rw-p 00000000 00:00 0 
+733af4e33000-733af4e3f000 r--p 00000000 00:46 9187588                    /usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2.2
+733af4e3f000-733af4e77000 r-xp 0000c000 00:46 9187588                    /usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2.2
+733af4e77000-733af4e85000 r--p 00044000 00:46 9187588                    /usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2.2
+733af4e85000-733af4e87000 r--p 00051000 00:46 9187588                    /usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2.2
+733af4e87000-733af4e89000 rw-p 00053000 00:46 9187588                    /usr/lib/x86_64-linux-gnu/libgssapi_krb5.so.2.2
+733af4e89000-733af4e95000 r--p 00000000 00:46 9187642                    /usr/lib/x86_64-linux-gnu/libpq.so.5.17
+733af4e95000-733af4ebd000 r-xp 0000c000 00:46 9187642                    /usr/lib/x86_64-linux-gnu/libpq.so.5.17
+733af4ebd000-733af4ede000 r--p 00034000 00:46 9187642                    /usr/lib/x86_64-linux-gnu/libpq.so.5.17
+733af4ede000-733af4ee2000 r--p 00054000 00:46 9187642                    /usr/lib/x86_64-linux-gnu/libpq.so.5.17
+733af4ee2000-733af4ee3000 rw-p 00058000 00:46 9187642                    /usr/lib/x86_64-linux-gnu/libpq.so.5.17
+733af4ee3000-733af4eec000 r--p 00000000 00:46 2238220                    /app/vendor/bundle/ruby/4.1.0+8/gems/pg-1.7.1/lib/pg_ext.so
+733af4eec000-733af4f10000 r-xp 00009000 00:46 2238220                    /app/vendor/bundle/ruby/4.1.0+8/gems/pg-1.7.1/lib/pg_ext.so
+733af4f10000-733af4f1d000 r--p 0002d000 00:46 2238220                    /app/vendor/bundle/ruby/4.1.0+8/gems/pg-1.7.1/lib/pg_ext.so
+733af4f1d000-733af4f1f000 r--p 00039000 00:46 2238220                    /app/vendor/bundle/ruby/4.1.0+8/gems/pg-1.7.1/lib/pg_ext.so
+733af4f1f000-733af4f20000 rw-p 0003b000 00:46 2238220                    /app/vendor/bundle/ruby/4.1.0+8/gems/pg-1.7.1/lib/pg_ext.so
+733af4f20000-733af5120000 rw-p 00000000 00:00 0                          [anon:Ruby:GC:default:page_pool_arena]
+733af5120000-733af5125000 r--p 00000000 00:46 19437597                   /usr/lib/x86_64-linux-gnu/libzstd.so.1.5.7
+733af5125000-733af51d4000 r-xp 00005000 00:46 19437597                   /usr/lib/x86_64-linux-gnu/libzstd.so.1.5.7
+733af51d4000-733af51e8000 r--p 000b4000 00:46 19437597                   /usr/lib/x86_64-linux-gnu/libzstd.so.1.5.7
+733af51e8000-733af51e9000 r--p 000c8000 00:46 19437597                   /usr/lib/x86_64-linux-gnu/libzstd.so.1.5.7
+733af51e9000-733af51ea000 rw-p 000c9000 00:46 19437597                   /usr/lib/x86_64-linux-gnu/libzstd.so.1.5.7
+733af51ea000-733af52e1000 r--p 00000000 00:46 19437522                   /usr/lib/x86_64-linux-gnu/libcrypto.so.3
+733af52e1000-733af5667000 r-xp 000f7000 00:46 19437522                   /usr/lib/x86_64-linux-gnu/libcrypto.so.3
+733af5667000-733af579f000 r--p 0047d000 00:46 19437522                   /usr/lib/x86_64-linux-gnu/libcrypto.so.3
+733af579f000-733af5822000 r--p 005b4000 00:46 19437522                   /usr/lib/x86_64-linux-gnu/libcrypto.so.3
+733af5822000-733af5825000 rw-p 00637000 00:46 19437522                   /usr/lib/x86_64-linux-gnu/libcrypto.so.3
+733af5825000-733af5828000 rw-p 00000000 00:00 0 
+733af5828000-733af584b000 r--p 00000000 00:46 19437577                   /usr/lib/x86_64-linux-gnu/libssl.so.3
+733af584b000-733af58f6000 r-xp 00023000 00:46 19437577                   /usr/lib/x86_64-linux-gnu/libssl.so.3
+733af58f6000-733af5929000 r--p 000ce000 00:46 19437577                   /usr/lib/x86_64-linux-gnu/libssl.so.3
+733af5929000-733af5934000 r--p 00100000 00:46 19437577                   /usr/lib/x86_64-linux-gnu/libssl.so.3
+733af5934000-733af5938000 rw-p 0010b000 00:46 19437577                   /usr/lib/x86_64-linux-gnu/libssl.so.3
+733af5938000-733af5946000 r--p 00000000 00:46 2235265                    /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so
+733af5946000-733af5aac000 r-xp 0000e000 00:46 2235265                    /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so
+733af5aac000-733af5b09000 r--p 00174000 00:46 2235265                    /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so
+733af5b09000-733af5b0c000 r--p 001d1000 00:46 2235265                    /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so
+733af5b0c000-733af5b0e000 rw-p 001d4000 00:46 2235265                    /app/vendor/bundle/ruby/4.1.0+8/gems/iodine-0.8.7/lib/iodine/iodine.so
+733af5b0e000-733af6c00000 rw-p 00000000 00:00 0 
+733af6c00000-733af7000000 rw-p 00000000 00:00 0 
+733af7004000-733af7006000 r--p 00000000 00:46 9187559                    /usr/lib/x86_64-linux-gnu/libcom_err.so.2.1
+733af7006000-733af7007000 r-xp 00002000 00:46 9187559                    /usr/lib/x86_64-linux-gnu/libcom_err.so.2.1
+733af7007000-733af7008000 r--p 00003000 00:46 9187559                    /usr/lib/x86_64-linux-gnu/libcom_err.so.2.1
+733af7008000-733af7009000 r--p 00003000 00:46 9187559                    /usr/lib/x86_64-linux-gnu/libcom_err.so.2.1
+733af7009000-733af700a000 rw-p 00004000 00:46 9187559                    /usr/lib/x86_64-linux-gnu/libcom_err.so.2.1
+733af700a000-733af700e000 r--p 00000000 00:46 4072320                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/date_core.so
+733af700e000-733af703e000 r-xp 00004000 00:46 4072320                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/date_core.so
+733af703e000-733af7047000 r--p 00034000 00:46 4072320                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/date_core.so
+733af7047000-733af7048000 r--p 0003c000 00:46 4072320                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/date_core.so
+733af7048000-733af7049000 rw-p 0003d000 00:46 4072320                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/date_core.so
+733af7049000-733af704a000 rw-p 00000000 00:00 0 
+733af704a000-733af7051000 r--p 00000000 00:46 4072412                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/socket.so
+733af7051000-733af7076000 r-xp 00007000 00:46 4072412                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/socket.so
+733af7076000-733af707e000 r--p 0002c000 00:46 4072412                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/socket.so
+733af707e000-733af707f000 r--p 00034000 00:46 4072412                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/socket.so
+733af707f000-733af7080000 rw-p 00035000 00:46 4072412                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/socket.so
+733af7080000-733af7280000 rw-p 00000000 00:00 0                          [anon:Ruby:GC:default:page_pool_arena]
+733af7280000-733af7a00000 rw-p 00000000 00:00 0 
+733af7a01000-733af7a03000 r--p 00000000 00:46 4072329                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/digest.so
+733af7a03000-733af7a05000 r-xp 00002000 00:46 4072329                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/digest.so
+733af7a05000-733af7a06000 r--p 00004000 00:46 4072329                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/digest.so
+733af7a06000-733af7a07000 r--p 00004000 00:46 4072329                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/digest.so
+733af7a07000-733af7a08000 rw-p 00005000 00:46 4072329                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/digest.so
+733af7a08000-733af7a09000 r--p 00000000 00:46 4072394                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/erb/escape.so
+733af7a09000-733af7a0a000 r-xp 00001000 00:46 4072394                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/erb/escape.so
+733af7a0a000-733af7a0b000 r--p 00002000 00:46 4072394                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/erb/escape.so
+733af7a0b000-733af7a0c000 r--p 00002000 00:46 4072394                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/erb/escape.so
+733af7a0c000-733af7a0d000 rw-p 00003000 00:46 4072394                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/erb/escape.so
+733af7a0d000-733af7a0e000 r--p 00000000 00:46 4072317                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/cgi/escape.so
+733af7a0e000-733af7a10000 r-xp 00001000 00:46 4072317                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/cgi/escape.so
+733af7a10000-733af7a11000 r--p 00003000 00:46 4072317                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/cgi/escape.so
+733af7a11000-733af7a12000 r--p 00003000 00:46 4072317                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/cgi/escape.so
+733af7a12000-733af7a13000 rw-p 00004000 00:46 4072317                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/cgi/escape.so
+733af7a13000-733af7a15000 r--p 00000000 00:46 4072414                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/strscan.so
+733af7a15000-733af7a19000 r-xp 00002000 00:46 4072414                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/strscan.so
+733af7a19000-733af7a1a000 r--p 00006000 00:46 4072414                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/strscan.so
+733af7a1a000-733af7a1b000 r--p 00007000 00:46 4072414                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/strscan.so
+733af7a1b000-733af7a1c000 rw-p 00008000 00:46 4072414                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/strscan.so
+733af7a1c000-733af7a1e000 r--p 00000000 00:46 4072395                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/etc.so
+733af7a1e000-733af7a21000 r-xp 00002000 00:46 4072395                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/etc.so
+733af7a21000-733af7a23000 r--p 00005000 00:46 4072395                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/etc.so
+733af7a23000-733af7a24000 r--p 00006000 00:46 4072395                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/etc.so
+733af7a24000-733af7a25000 rw-p 00007000 00:46 4072395                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/etc.so
+733af7a25000-733af7a27000 r--p 00000000 00:46 4072413                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/stringio.so
+733af7a27000-733af7a2c000 r-xp 00002000 00:46 4072413                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/stringio.so
+733af7a2c000-733af7a2e000 r--p 00007000 00:46 4072413                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/stringio.so
+733af7a2e000-733af7a2f000 r--p 00008000 00:46 4072413                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/stringio.so
+733af7a2f000-733af7a30000 rw-p 00009000 00:46 4072413                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/stringio.so
+733af7a30000-733af7d30000 rw-p 00000000 00:00 0 
+733af7d30000-733af7f30000 rw-p 00000000 00:00 0                          [anon:Ruby:GC:default:page_pool_arena]
+733af7f31000-733af7f32000 r--p 00000000 00:46 4072379                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/trans/transdb.so
+733af7f32000-733af7f33000 r-xp 00001000 00:46 4072379                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/trans/transdb.so
+733af7f33000-733af7f34000 r--p 00002000 00:46 4072379                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/trans/transdb.so
+733af7f34000-733af7f35000 r--p 00002000 00:46 4072379                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/trans/transdb.so
+733af7f35000-733af7f36000 rw-p 00003000 00:46 4072379                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/trans/transdb.so
+733af7f36000-733af7f37000 r--p 00000000 00:46 4072335                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/encdb.so
+733af7f37000-733af7f38000 r-xp 00001000 00:46 4072335                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/encdb.so
+733af7f38000-733af7f39000 r--p 00002000 00:46 4072335                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/encdb.so
+733af7f39000-733af7f3a000 r--p 00002000 00:46 4072335                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/encdb.so
+733af7f3a000-733af7f3b000 rw-p 00003000 00:46 4072335                    /usr/local/lib/ruby/4.1.0+8/x86_64-linux/enc/encdb.so
+733af7f3b000-733af7f3c000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af7f3c000-733af7fdd000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af7fdd000-733af7fde000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af7fde000-733af807f000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af807f000-733af8080000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8080000-733af8121000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8121000-733af8122000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8122000-733af81c3000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af81c3000-733af81c4000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af81c4000-733af8265000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8265000-733af8266000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8266000-733af8307000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8307000-733af8308000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8308000-733af83a9000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af83a9000-733af83aa000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af83aa000-733af844b000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af844b000-733af844c000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af844c000-733af84ed000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af84ed000-733af84ee000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af84ee000-733af858f000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af858f000-733af8590000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8590000-733af8631000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8631000-733af8632000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8632000-733af86d3000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af86d3000-733af86d4000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af86d4000-733af8775000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8775000-733af8776000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8776000-733af8817000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8817000-733af8818000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8818000-733af88b9000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af88b9000-733af88ba000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af88ba000-733af895b000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af895b000-733af895c000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af895c000-733af89fd000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af89fd000-733af89fe000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af89fe000-733af8a9f000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8a9f000-733af8aa0000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8aa0000-733af8b41000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8b41000-733af8b42000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8b42000-733af8be3000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8be3000-733af8be4000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8be4000-733af8c85000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8c85000-733af8c86000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8c86000-733af8d27000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8d27000-733af8d28000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8d28000-733af8dc9000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8dc9000-733af8dca000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8dca000-733af8e6b000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8e6b000-733af8e6c000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8e6c000-733af8f0d000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8f0d000-733af8f0e000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8f0e000-733af8faf000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8faf000-733af8fb0000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af8fb0000-733af9051000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af9051000-733af9052000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af9052000-733af90f3000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af90f3000-733af90f4000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af90f4000-733af9195000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af9195000-733af9196000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af9196000-733af9237000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af9237000-733af9238000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af9238000-733af92d9000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af92d9000-733af92da000 ---p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af92da000-733af937b000 rw-p 00000000 00:00 0                          [anon:Ruby:fiber_pool_allocate_memory]
+733af937b000-733af937c000 ---p 00000000 00:00 0 
+733af937c000-733af9b7c000 rw-p 00000000 00:00 0 
+733af9b7c000-733af9dfc000 rw-p 00000000 00:00 0 
+733af9dfc000-733af9e00000 rw-p 00000000 00:00 0                          [anon:Ruby:const_path_tree]
+733af9e00000-733afa000000 rw-p 00000000 00:00 0                          [anon:Ruby:GC:default:page_pool_arena]
+733afa000000-733b0a000000 rw-p 00000000 00:00 0                          [anon:Ruby:Init_default_shapes:shape_cache]
+733b0a000000-733b0ac00000 rw-p 00000000 00:00 0                          [anon:Ruby:Init_default_shapes:shape_list]
+733b0ac00000-733b0b000000 rw-p 00000000 00:00 0 
+733b0b002000-733b0b009000 r--s 00000000 00:46 19437485                   /usr/lib/x86_64-linux-gnu/gconv/gconv-modules.cache
+733b0b009000-733b0b063000 r--p 00000000 00:46 19437173                   /usr/lib/locale/C.utf8/LC_CTYPE
+733b0b063000-733b0b06a000 rw-p 00000000 00:00 0 
+733b0b06a000-733b0b06e000 r--p 00000000 00:46 19437529                   /usr/lib/x86_64-linux-gnu/libgcc_s.so.1
+733b0b06e000-733b0b091000 r-xp 00004000 00:46 19437529                   /usr/lib/x86_64-linux-gnu/libgcc_s.so.1
+733b0b091000-733b0b095000 r--p 00027000 00:46 19437529                   /usr/lib/x86_64-linux-gnu/libgcc_s.so.1
+733b0b095000-733b0b096000 r--p 0002b000 00:46 19437529                   /usr/lib/x86_64-linux-gnu/libgcc_s.so.1
+733b0b096000-733b0b097000 rw-p 0002c000 00:46 19437529                   /usr/lib/x86_64-linux-gnu/libgcc_s.so.1
+733b0b097000-733b0b134000 r--p 00000000 00:46 19437579                   /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33
+733b0b134000-733b0b25d000 r-xp 0009d000 00:46 19437579                   /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33
+733b0b25d000-733b0b2eb000 r--p 001c6000 00:46 19437579                   /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33
+733b0b2eb000-733b0b2f6000 r--p 00254000 00:46 19437579                   /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33
+733b0b2f6000-733b0b2f9000 rw-p 0025f000 00:46 19437579                   /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33
+733b0b2f9000-733b0b2fd000 rw-p 00000000 00:00 0 
+733b0b2fd000-733b0b325000 r--p 00000000 00:46 19437514                   /usr/lib/x86_64-linux-gnu/libc.so.6
+733b0b325000-733b0b488000 r-xp 00028000 00:46 19437514                   /usr/lib/x86_64-linux-gnu/libc.so.6
+733b0b488000-733b0b4de000 r--p 0018b000 00:46 19437514                   /usr/lib/x86_64-linux-gnu/libc.so.6
+733b0b4de000-733b0b4e2000 r--p 001e0000 00:46 19437514                   /usr/lib/x86_64-linux-gnu/libc.so.6
+733b0b4e2000-733b0b4e4000 rw-p 001e4000 00:46 19437514                   /usr/lib/x86_64-linux-gnu/libc.so.6
+733b0b4e4000-733b0b4f1000 rw-p 00000000 00:00 0 
+733b0b4f1000-733b0b502000 r--p 00000000 00:46 19437540                   /usr/lib/x86_64-linux-gnu/libm.so.6
+733b0b502000-733b0b57f000 r-xp 00011000 00:46 19437540                   /usr/lib/x86_64-linux-gnu/libm.so.6
+733b0b57f000-733b0b5df000 r--p 0008e000 00:46 19437540                   /usr/lib/x86_64-linux-gnu/libm.so.6
+733b0b5df000-733b0b5e0000 r--p 000ed000 00:46 19437540                   /usr/lib/x86_64-linux-gnu/libm.so.6
+733b0b5e0000-733b0b5e1000 rw-p 000ee000 00:46 19437540                   /usr/lib/x86_64-linux-gnu/libm.so.6
+733b0b5e1000-733b0b5e3000 r--p 00000000 00:46 19437521                   /usr/lib/x86_64-linux-gnu/libcrypt.so.1.1.0
+733b0b5e3000-733b0b5f9000 r-xp 00002000 00:46 19437521                   /usr/lib/x86_64-linux-gnu/libcrypt.so.1.1.0
+733b0b5f9000-733b0b613000 r--p 00018000 00:46 19437521                   /usr/lib/x86_64-linux-gnu/libcrypt.so.1.1.0
+733b0b613000-733b0b614000 r--p 00031000 00:46 19437521                   /usr/lib/x86_64-linux-gnu/libcrypt.so.1.1.0
+733b0b614000-733b0b615000 rw-p 00032000 00:46 19437521                   /usr/lib/x86_64-linux-gnu/libcrypt.so.1.1.0
+733b0b615000-733b0b61f000 rw-p 00000000 00:00 0 
+733b0b61f000-733b0b62b000 r--p 00000000 00:46 19437531                   /usr/lib/x86_64-linux-gnu/libgmp.so.10.5.0
+733b0b62b000-733b0b690000 r-xp 0000c000 00:46 19437531                   /usr/lib/x86_64-linux-gnu/libgmp.so.10.5.0
+733b0b690000-733b0b6a7000 r--p 00071000 00:46 19437531                   /usr/lib/x86_64-linux-gnu/libgmp.so.10.5.0
+733b0b6a7000-733b0b6a8000 r--p 00088000 00:46 19437531                   /usr/lib/x86_64-linux-gnu/libgmp.so.10.5.0
+733b0b6a8000-733b0b6a9000 rw-p 00089000 00:46 19437531                   /usr/lib/x86_64-linux-gnu/libgmp.so.10.5.0
+733b0b6a9000-733b0b6ac000 r--p 00000000 00:46 19437595                   /usr/lib/x86_64-linux-gnu/libz.so.1.3.1
+733b0b6ac000-733b0b6c0000 r-xp 00003000 00:46 19437595                   /usr/lib/x86_64-linux-gnu/libz.so.1.3.1
+733b0b6c0000-733b0b6c7000 r--p 00017000 00:46 19437595                   /usr/lib/x86_64-linux-gnu/libz.so.1.3.1
+733b0b6c7000-733b0b6c8000 r--p 0001d000 00:46 19437595                   /usr/lib/x86_64-linux-gnu/libz.so.1.3.1
+733b0b6c8000-733b0b6c9000 rw-p 0001e000 00:46 19437595                   /usr/lib/x86_64-linux-gnu/libz.so.1.3.1
+733b0b6c9000-733b0b72d000 r--p 00000000 00:46 3713460                    /usr/local/lib/libruby.so.4.1.0
+733b0b72d000-733b0bdc4000 r-xp 00064000 00:46 3713460                    /usr/local/lib/libruby.so.4.1.0
+733b0bdc4000-733b0bfb1000 r--p 006fb000 00:46 3713460                    /usr/local/lib/libruby.so.4.1.0
+733b0bfb1000-733b0bfde000 r--p 008e8000 00:46 3713460                    /usr/local/lib/libruby.so.4.1.0
+733b0bfde000-733b0bfe2000 rw-p 00915000 00:46 3713460                    /usr/local/lib/libruby.so.4.1.0
+733b0bfe2000-733b0bfff000 rw-p 00000000 00:00 0 
+733b0bfff000-733b0c008000 r--p 00000000 00:46 9187599                    /usr/lib/x86_64-linux-gnu/libjemalloc.so.2
+733b0c008000-733b0c0af000 r-xp 00009000 00:46 9187599                    /usr/lib/x86_64-linux-gnu/libjemalloc.so.2
+733b0c0af000-733b0c0c7000 r--p 000b0000 00:46 9187599                    /usr/lib/x86_64-linux-gnu/libjemalloc.so.2
+733b0c0c7000-733b0c0cd000 r--p 000c7000 00:46 9187599                    /usr/lib/x86_64-linux-gnu/libjemalloc.so.2
+733b0c0cd000-733b0c0ce000 rw-p 000cd000 00:46 9187599                    /usr/lib/x86_64-linux-gnu/libjemalloc.so.2
+733b0c0ce000-733b0c12e000 rw-p 00000000 00:00 0 
+733b0c12e000-733b0c12f000 rw-p 00000000 00:00 0 
+733b0c12f000-733b0c130000 rw-p 00000000 00:00 0 
+733b0c130000-733b0c132000 rw-p 00000000 00:00 0 
+733b0c132000-733b0c136000 r--p 00000000 00:00 0                          [vvar]
+733b0c136000-733b0c138000 r--p 00000000 00:00 0                          [vvar_vclock]
+733b0c138000-733b0c13a000 r-xp 00000000 00:00 0                          [vdso]
+733b0c13a000-733b0c13b000 r--p 00000000 00:46 19437494                   /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+733b0c13b000-733b0c163000 r-xp 00001000 00:46 19437494                   /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+733b0c163000-733b0c16e000 r--p 00029000 00:46 19437494                   /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+733b0c16e000-733b0c170000 r--p 00034000 00:46 19437494                   /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+733b0c170000-733b0c171000 rw-p 00036000 00:46 19437494                   /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+733b0c171000-733b0c172000 rw-p 00000000 00:00 0 
+7ffda756c000-7ffda758d000 rw-p 00000000 00:00 0                          [stack]
+ffffffffff600000-ffffffffff601000 --xp 00000000 00:00 0                  [vsyscall]
+
+
+[2mWARNING:[0m  (1) abnormal worker exit detected for 515
+[2mWARNING:[0m  (1) worker exit detected, replacing worker 515
+INFO:     (1) spawning 1 workers.
+INFO:     (9445) worker starting up.
+INFO:     (9445) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (9445) started listening @ 0.0.0.0:8080

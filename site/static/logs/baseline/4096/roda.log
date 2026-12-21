@@ -1,77 +1,572 @@
-[1] Puma starting in cluster mode...
-[1] * Puma version: 8.2.0 ("Windows 96")
-[1] * Ruby version: ruby 4.1.0preview2 (2026-12-08 master 30054fe83a) +YJIT +PRISM [x86_64-linux]
-[1] *  Min threads: 4
-[1] *  Max threads: 4
-[1] *  Environment: production
-[1] *   Master PID: 1
-[1] *      Workers: 64
-[1] *     Restarts: (✔) hot (✖) phased (✖) refork
-[1] * Preloading application
-[1] * Listening on http://0.0.0.0:8080
-[1] * Listening on ssl://0.0.0.0:8081?cert=/certs/server.crt&key=/certs/server.key
-[1] Use Ctrl-C to stop
-[1] - Worker 0 (PID: 9) booted in 0.09s, phase: 0
-[1] - Worker 1 (PID: 12) booted in 0.09s, phase: 0
-[1] - Worker 2 (PID: 16) booted in 0.09s, phase: 0
-[1] - Worker 3 (PID: 22) booted in 0.09s, phase: 0
-[1] - Worker 4 (PID: 32) booted in 0.09s, phase: 0
-[1] - Worker 5 (PID: 41) booted in 0.09s, phase: 0
-[1] - Worker 6 (PID: 50) booted in 0.09s, phase: 0
-[1] - Worker 7 (PID: 69) booted in 0.09s, phase: 0
-[1] - Worker 8 (PID: 85) booted in 0.09s, phase: 0
-[1] - Worker 9 (PID: 95) booted in 0.09s, phase: 0
-[1] - Worker 10 (PID: 110) booted in 0.08s, phase: 0
-[1] - Worker 11 (PID: 121) booted in 0.08s, phase: 0
-[1] - Worker 12 (PID: 134) booted in 0.08s, phase: 0
-[1] - Worker 13 (PID: 153) booted in 0.08s, phase: 0
-[1] - Worker 14 (PID: 169) booted in 0.08s, phase: 0
-[1] - Worker 15 (PID: 177) booted in 0.08s, phase: 0
-[1] - Worker 16 (PID: 182) booted in 0.08s, phase: 0
-[1] - Worker 17 (PID: 194) booted in 0.08s, phase: 0
-[1] - Worker 18 (PID: 205) booted in 0.08s, phase: 0
-[1] - Worker 19 (PID: 214) booted in 0.07s, phase: 0
-[1] - Worker 20 (PID: 229) booted in 0.07s, phase: 0
-[1] - Worker 21 (PID: 245) booted in 0.07s, phase: 0
-[1] - Worker 22 (PID: 255) booted in 0.07s, phase: 0
-[1] - Worker 23 (PID: 270) booted in 0.07s, phase: 0
-[1] - Worker 24 (PID: 280) booted in 0.07s, phase: 0
-[1] - Worker 25 (PID: 291) booted in 0.07s, phase: 0
-[1] - Worker 26 (PID: 302) booted in 0.07s, phase: 0
-[1] - Worker 27 (PID: 311) booted in 0.06s, phase: 0
-[1] - Worker 28 (PID: 325) booted in 0.06s, phase: 0
-[1] - Worker 29 (PID: 349) booted in 0.06s, phase: 0
-[1] - Worker 30 (PID: 364) booted in 0.06s, phase: 0
-[1] - Worker 31 (PID: 368) booted in 0.06s, phase: 0
-[1] - Worker 32 (PID: 376) booted in 0.06s, phase: 0
-[1] - Worker 33 (PID: 384) booted in 0.06s, phase: 0
-[1] - Worker 34 (PID: 400) booted in 0.05s, phase: 0
-[1] - Worker 35 (PID: 412) booted in 0.05s, phase: 0
-[1] - Worker 36 (PID: 420) booted in 0.05s, phase: 0
-[1] - Worker 37 (PID: 432) booted in 0.05s, phase: 0
-[1] - Worker 38 (PID: 440) booted in 0.05s, phase: 0
-[1] - Worker 39 (PID: 451) booted in 0.05s, phase: 0
-[1] - Worker 40 (PID: 464) booted in 0.05s, phase: 0
-[1] - Worker 41 (PID: 480) booted in 0.05s, phase: 0
-[1] - Worker 42 (PID: 489) booted in 0.04s, phase: 0
-[1] - Worker 43 (PID: 505) booted in 0.04s, phase: 0
-[1] - Worker 44 (PID: 514) booted in 0.04s, phase: 0
-[1] - Worker 45 (PID: 525) booted in 0.04s, phase: 0
-[1] - Worker 46 (PID: 538) booted in 0.04s, phase: 0
-[1] - Worker 47 (PID: 548) booted in 0.04s, phase: 0
-[1] - Worker 48 (PID: 560) booted in 0.04s, phase: 0
-[1] - Worker 49 (PID: 572) booted in 0.04s, phase: 0
-[1] - Worker 50 (PID: 584) booted in 0.03s, phase: 0
-[1] - Worker 51 (PID: 596) booted in 0.03s, phase: 0
-[1] - Worker 52 (PID: 609) booted in 0.03s, phase: 0
-[1] - Worker 53 (PID: 621) booted in 0.03s, phase: 0
-[1] - Worker 54 (PID: 634) booted in 0.03s, phase: 0
-[1] - Worker 55 (PID: 644) booted in 0.03s, phase: 0
-[1] - Worker 56 (PID: 656) booted in 0.03s, phase: 0
-[1] - Worker 57 (PID: 669) booted in 0.03s, phase: 0
-[1] - Worker 58 (PID: 680) booted in 0.03s, phase: 0
-[1] - Worker 59 (PID: 692) booted in 0.02s, phase: 0
-[1] - Worker 60 (PID: 704) booted in 0.02s, phase: 0
-[1] - Worker 61 (PID: 717) booted in 0.02s, phase: 0
-[1] - Worker 62 (PID: 728) booted in 0.02s, phase: 0
-[1] - Worker 63 (PID: 740) booted in 0.02s, phase: 0
+INFO:     
+	Starting the iodine server.
+	Version: 0.8.7
+	Engine: epoll
+	Workers: 128	(cluster mode)
+	Threads: 1+3	(per worker)
+	Press ^C to exit.
+INFO:     (1) spawning 128 workers.
+* Pre-loading configuration @ config/boot.rb
+* Starting iodine @ ./config.ru
+INFO:     (9) worker starting up.
+INFO:     (14) worker starting up.
+INFO:     (19) worker starting up.
+INFO:     (24) worker starting up.
+INFO:     (29) worker starting up.
+INFO:     (34) worker starting up.
+INFO:     (39) worker starting up.
+INFO:     (44) worker starting up.
+INFO:     (50) worker starting up.
+INFO:     (56) worker starting up.
+INFO:     (62) worker starting up.
+INFO:     (68) worker starting up.
+INFO:     (74) worker starting up.
+INFO:     (80) worker starting up.
+INFO:     (86) worker starting up.
+INFO:     (93) worker starting up.
+INFO:     (100) worker starting up.
+INFO:     (107) worker starting up.
+INFO:     (114) worker starting up.
+INFO:     (121) worker starting up.
+INFO:     (128) worker starting up.
+INFO:     (9) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (9) started listening @ 0.0.0.0:8080
+INFO:     (135) worker starting up.
+INFO:     (14) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (14) started listening @ 0.0.0.0:8080
+INFO:     (144) worker starting up.
+INFO:     (19) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (19) started listening @ 0.0.0.0:8080
+INFO:     (24) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (24) started listening @ 0.0.0.0:8080
+INFO:     (153) worker starting up.
+INFO:     (29) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (29) started listening @ 0.0.0.0:8080
+INFO:     (161) worker starting up.
+INFO:     (34) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (34) started listening @ 0.0.0.0:8080
+INFO:     (169) worker starting up.
+INFO:     (39) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (39) started listening @ 0.0.0.0:8080
+INFO:     (178) worker starting up.
+INFO:     (44) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (44) started listening @ 0.0.0.0:8080
+INFO:     (186) worker starting up.
+INFO:     (50) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (50) started listening @ 0.0.0.0:8080
+INFO:     (195) worker starting up.
+INFO:     (56) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (56) started listening @ 0.0.0.0:8080
+INFO:     (62) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (62) started listening @ 0.0.0.0:8080
+INFO:     (204) worker starting up.
+INFO:     (68) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (68) started listening @ 0.0.0.0:8080
+INFO:     (74) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (74) started listening @ 0.0.0.0:8080
+INFO:     (211) worker starting up.
+INFO:     (80) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (80) started listening @ 0.0.0.0:8080
+INFO:     (220) worker starting up.
+INFO:     (86) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (86) started listening @ 0.0.0.0:8080
+INFO:     (228) worker starting up.
+INFO:     (93) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (93) started listening @ 0.0.0.0:8080
+INFO:     (236) worker starting up.
+INFO:     (100) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (100) started listening @ 0.0.0.0:8080
+INFO:     (107) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (107) started listening @ 0.0.0.0:8080
+INFO:     (247) worker starting up.
+INFO:     (114) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (114) started listening @ 0.0.0.0:8080
+INFO:     (121) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (121) started listening @ 0.0.0.0:8080
+INFO:     (255) worker starting up.
+INFO:     (128) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (128) started listening @ 0.0.0.0:8080
+INFO:     (266) worker starting up.
+INFO:     (135) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (135) started listening @ 0.0.0.0:8080
+INFO:     (144) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (144) started listening @ 0.0.0.0:8080
+INFO:     (277) worker starting up.
+INFO:     (153) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (153) started listening @ 0.0.0.0:8080
+INFO:     (161) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (161) started listening @ 0.0.0.0:8080
+INFO:     (285) worker starting up.
+INFO:     (169) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (169) started listening @ 0.0.0.0:8080
+INFO:     (294) worker starting up.
+INFO:     (178) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (178) started listening @ 0.0.0.0:8080
+INFO:     (186) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (186) started listening @ 0.0.0.0:8080
+INFO:     (304) worker starting up.
+INFO:     (195) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (195) started listening @ 0.0.0.0:8080
+INFO:     (315) worker starting up.
+INFO:     (204) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (204) started listening @ 0.0.0.0:8080
+INFO:     (322) worker starting up.
+INFO:     (211) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (211) started listening @ 0.0.0.0:8080
+INFO:     (220) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (220) started listening @ 0.0.0.0:8080
+INFO:     (329) worker starting up.
+INFO:     (228) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (228) started listening @ 0.0.0.0:8080
+INFO:     (336) worker starting up.
+INFO:     (236) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (236) started listening @ 0.0.0.0:8080
+INFO:     (343) worker starting up.
+INFO:     (247) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (247) started listening @ 0.0.0.0:8080
+INFO:     (352) worker starting up.
+INFO:     (358) worker starting up.
+INFO:     (255) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (255) started listening @ 0.0.0.0:8080
+INFO:     (364) worker starting up.
+INFO:     (266) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (266) started listening @ 0.0.0.0:8080
+INFO:     (374) worker starting up.
+INFO:     (277) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (277) started listening @ 0.0.0.0:8080
+INFO:     (382) worker starting up.
+INFO:     (285) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (285) started listening @ 0.0.0.0:8080
+INFO:     (391) worker starting up.
+INFO:     (294) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (294) started listening @ 0.0.0.0:8080
+INFO:     (399) worker starting up.
+INFO:     (304) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (304) started listening @ 0.0.0.0:8080
+INFO:     (407) worker starting up.
+INFO:     (315) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (315) started listening @ 0.0.0.0:8080
+INFO:     (415) worker starting up.
+INFO:     (322) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (322) started listening @ 0.0.0.0:8080
+INFO:     (424) worker starting up.
+INFO:     (329) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (329) started listening @ 0.0.0.0:8080
+INFO:     (433) worker starting up.
+INFO:     (336) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (336) started listening @ 0.0.0.0:8080
+INFO:     (343) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (343) started listening @ 0.0.0.0:8080
+INFO:     (442) worker starting up.
+INFO:     (352) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (352) started listening @ 0.0.0.0:8080
+INFO:     (358) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (358) started listening @ 0.0.0.0:8080
+INFO:     (452) worker starting up.
+INFO:     (364) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (364) started listening @ 0.0.0.0:8080
+INFO:     (457) worker starting up.
+INFO:     (466) worker starting up.
+INFO:     (374) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (374) started listening @ 0.0.0.0:8080
+INFO:     (474) worker starting up.
+INFO:     (382) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (382) started listening @ 0.0.0.0:8080
+INFO:     (481) worker starting up.
+INFO:     (391) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (391) started listening @ 0.0.0.0:8080
+INFO:     (488) worker starting up.
+INFO:     (399) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (399) started listening @ 0.0.0.0:8080
+INFO:     (494) worker starting up.
+INFO:     (503) worker starting up.
+INFO:     (407) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (407) started listening @ 0.0.0.0:8080
+INFO:     (510) worker starting up.
+INFO:     (415) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (415) started listening @ 0.0.0.0:8080
+INFO:     (519) worker starting up.
+INFO:     (424) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (424) started listening @ 0.0.0.0:8080
+INFO:     (528) worker starting up.
+INFO:     (433) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (433) started listening @ 0.0.0.0:8080
+INFO:     (538) worker starting up.
+INFO:     (442) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (442) started listening @ 0.0.0.0:8080
+INFO:     (546) worker starting up.
+INFO:     (452) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (452) started listening @ 0.0.0.0:8080
+INFO:     (457) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (457) started listening @ 0.0.0.0:8080
+INFO:     (555) worker starting up.
+INFO:     (466) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (466) started listening @ 0.0.0.0:8080
+INFO:     (564) worker starting up.
+INFO:     (474) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (474) started listening @ 0.0.0.0:8080
+INFO:     (570) worker starting up.
+INFO:     (481) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (481) started listening @ 0.0.0.0:8080
+INFO:     (578) worker starting up.
+INFO:     (488) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (488) started listening @ 0.0.0.0:8080
+INFO:     (587) worker starting up.
+INFO:     (494) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (494) started listening @ 0.0.0.0:8080
+INFO:     (594) worker starting up.
+INFO:     (503) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (503) started listening @ 0.0.0.0:8080
+INFO:     (601) worker starting up.
+INFO:     (510) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (510) started listening @ 0.0.0.0:8080
+INFO:     (609) worker starting up.
+INFO:     (519) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (519) started listening @ 0.0.0.0:8080
+INFO:     (615) worker starting up.
+INFO:     (528) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (528) started listening @ 0.0.0.0:8080
+INFO:     (623) worker starting up.
+INFO:     (630) worker starting up.
+INFO:     (538) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (538) started listening @ 0.0.0.0:8080
+INFO:     (638) worker starting up.
+INFO:     (546) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (546) started listening @ 0.0.0.0:8080
+INFO:     (646) worker starting up.
+INFO:     (555) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (555) started listening @ 0.0.0.0:8080
+INFO:     (655) worker starting up.
+INFO:     (564) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (564) started listening @ 0.0.0.0:8080
+INFO:     (663) worker starting up.
+INFO:     (570) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (570) started listening @ 0.0.0.0:8080
+INFO:     (672) worker starting up.
+INFO:     (578) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (578) started listening @ 0.0.0.0:8080
+INFO:     (680) worker starting up.
+INFO:     (587) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (587) started listening @ 0.0.0.0:8080
+INFO:     (688) worker starting up.
+INFO:     (594) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (594) started listening @ 0.0.0.0:8080
+INFO:     (695) worker starting up.
+INFO:     (601) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (601) started listening @ 0.0.0.0:8080
+INFO:     (703) worker starting up.
+INFO:     (609) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (609) started listening @ 0.0.0.0:8080
+INFO:     (712) worker starting up.
+INFO:     (615) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (615) started listening @ 0.0.0.0:8080
+INFO:     (719) worker starting up.
+INFO:     (623) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (623) started listening @ 0.0.0.0:8080
+INFO:     (727) worker starting up.
+INFO:     (630) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (630) started listening @ 0.0.0.0:8080
+INFO:     (735) worker starting up.
+INFO:     (638) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (638) started listening @ 0.0.0.0:8080
+INFO:     (743) worker starting up.
+INFO:     (646) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (646) started listening @ 0.0.0.0:8080
+INFO:     (751) worker starting up.
+INFO:     (655) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (655) started listening @ 0.0.0.0:8080
+INFO:     (760) worker starting up.
+INFO:     (663) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (663) started listening @ 0.0.0.0:8080
+INFO:     (768) worker starting up.
+INFO:     (672) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (672) started listening @ 0.0.0.0:8080
+INFO:     (775) worker starting up.
+INFO:     (680) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (680) started listening @ 0.0.0.0:8080
+INFO:     (784) worker starting up.
+INFO:     (688) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (688) started listening @ 0.0.0.0:8080
+INFO:     (792) worker starting up.
+INFO:     (695) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (695) started listening @ 0.0.0.0:8080
+INFO:     (800) worker starting up.
+INFO:     (703) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (703) started listening @ 0.0.0.0:8080
+INFO:     (808) worker starting up.
+INFO:     (712) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (712) started listening @ 0.0.0.0:8080
+INFO:     (816) worker starting up.
+INFO:     (719) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (719) started listening @ 0.0.0.0:8080
+INFO:     (727) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (727) started listening @ 0.0.0.0:8080
+INFO:     (825) worker starting up.
+INFO:     (735) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (735) started listening @ 0.0.0.0:8080
+INFO:     (833) worker starting up.
+INFO:     (743) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (743) started listening @ 0.0.0.0:8080
+INFO:     (841) worker starting up.
+INFO:     (751) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (751) started listening @ 0.0.0.0:8080
+INFO:     (760) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (760) started listening @ 0.0.0.0:8080
+INFO:     (852) worker starting up.
+INFO:     (768) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (768) started listening @ 0.0.0.0:8080
+INFO:     (860) worker starting up.
+INFO:     (775) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (775) started listening @ 0.0.0.0:8080
+INFO:     (868) worker starting up.
+INFO:     (784) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (784) started listening @ 0.0.0.0:8080
+INFO:     (792) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (792) started listening @ 0.0.0.0:8080
+INFO:     (878) worker starting up.
+INFO:     (800) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (800) started listening @ 0.0.0.0:8080
+INFO:     (887) worker starting up.
+INFO:     (808) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (808) started listening @ 0.0.0.0:8080
+INFO:     (895) worker starting up.
+INFO:     (816) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (816) started listening @ 0.0.0.0:8080
+INFO:     (903) worker starting up.
+INFO:     (825) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (825) started listening @ 0.0.0.0:8080
+INFO:     (833) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (833) started listening @ 0.0.0.0:8080
+INFO:     (910) worker starting up.
+INFO:     (918) worker starting up.
+INFO:     (841) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (841) started listening @ 0.0.0.0:8080
+INFO:     (925) worker starting up.
+INFO:     (852) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (852) started listening @ 0.0.0.0:8080
+INFO:     (933) worker starting up.
+INFO:     (860) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (860) started listening @ 0.0.0.0:8080
+INFO:     (941) worker starting up.
+INFO:     (868) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (868) started listening @ 0.0.0.0:8080
+INFO:     (948) worker starting up.
+INFO:     (956) worker starting up.
+INFO:     (878) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (878) started listening @ 0.0.0.0:8080
+INFO:     (964) worker starting up.
+INFO:     (887) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (887) started listening @ 0.0.0.0:8080
+INFO:     (971) worker starting up.
+INFO:     (895) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (895) started listening @ 0.0.0.0:8080
+INFO:     (979) worker starting up.
+INFO:     (903) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (903) started listening @ 0.0.0.0:8080
+INFO:     (987) worker starting up.
+INFO:     (910) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (910) started listening @ 0.0.0.0:8080
+INFO:     (995) worker starting up.
+INFO:     (918) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (918) started listening @ 0.0.0.0:8080
+INFO:     (1003) worker starting up.
+INFO:     (925) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (925) started listening @ 0.0.0.0:8080
+INFO:     (933) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (933) started listening @ 0.0.0.0:8080
+INFO:     (941) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (941) started listening @ 0.0.0.0:8080
+INFO:     (948) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (948) started listening @ 0.0.0.0:8080
+INFO:     (956) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (956) started listening @ 0.0.0.0:8080
+INFO:     (964) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (964) started listening @ 0.0.0.0:8080
+INFO:     (971) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (971) started listening @ 0.0.0.0:8080
+INFO:     (979) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (979) started listening @ 0.0.0.0:8080
+INFO:     (987) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (987) started listening @ 0.0.0.0:8080
+INFO:     (995) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (995) started listening @ 0.0.0.0:8080
+INFO:     (1003) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (1003) started listening @ 0.0.0.0:8080
+[1m[7mFATAL:[0m    (727) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[1m[7mFATAL:[0m    (727) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[2mWARNING:[0m  (1) abnormal worker exit detected for 727
+[2mWARNING:[0m  (1) worker exit detected, replacing worker 727
+INFO:     (1) spawning 1 workers.
+INFO:     (4730) worker starting up.
+INFO:     (4730) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (4730) started listening @ 0.0.0.0:8080
+[1m[7mFATAL:[0m    (910) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[1m[7mFATAL:[0m    (910) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[2mWARNING:[0m  (1) abnormal worker exit detected for 910
+[2mWARNING:[0m  (1) worker exit detected, replacing worker 910
+INFO:     (1) spawning 1 workers.
+INFO:     (7926) worker starting up.
+INFO:     (7926) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (7926) started listening @ 0.0.0.0:8080
+[1m[7mFATAL:[0m    (178) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[1m[7mFATAL:[0m    (178) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[2mWARNING:[0m  (1) abnormal worker exit detected for 178
+[2mWARNING:[0m  (1) worker exit detected, replacing worker 178
+INFO:     (1) spawning 1 workers.
+INFO:     (9107) worker starting up.
+INFO:     (9107) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (9107) started listening @ 0.0.0.0:8080
+[1m[7mFATAL:[0m    (555) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[1m[7mFATAL:[0m    (555) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[2mWARNING:[0m  (1) abnormal worker exit detected for 555
+[2mWARNING:[0m  (1) worker exit detected, replacing worker 555
+INFO:     (1) spawning 1 workers.
+INFO:     (10632) worker starting up.
+INFO:     (10632) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (10632) started listening @ 0.0.0.0:8080
+[1m[7mFATAL:[0m    (719) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[1m[7mFATAL:[0m    (719) fio_stream_packet_s `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[2mWARNING:[0m  (1) abnormal worker exit detected for 719
+[2mWARNING:[0m  (1) worker exit detected, replacing worker 719
+INFO:     (1) spawning 1 workers.
+INFO:     (12306) worker starting up.
+INFO:     (12306) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (12306) started listening @ 0.0.0.0:8080
+[1m[7mFATAL:[0m    (775) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+INFO:     (775) stopped listening @ 0.0.0.0:8080
+INFO:     (775) stopped listening @ https://0.0.0.0:8081
+[1m[7mFATAL:[0m    (775) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[2mWARNING:[0m  (1) abnormal worker exit detected for 775
+[2mWARNING:[0m  (1) worker exit detected, replacing worker 775
+INFO:     (1) spawning 1 workers.
+INFO:     (15658) worker starting up.
+INFO:     (15658) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (15658) started listening @ 0.0.0.0:8080
+[1m[7mFATAL:[0m    (751) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+INFO:     (751) stopped listening @ 0.0.0.0:8080
+INFO:     (751) stopped listening @ https://0.0.0.0:8081
+[1m[7mFATAL:[0m    (751) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[2mWARNING:[0m  (1) abnormal worker exit detected for 751
+[2mWARNING:[0m  (1) worker exit detected, replacing worker 751
+[1m[7mFATAL:[0m    (29) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[1m[7mFATAL:[0m    (29) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+INFO:     (1) spawning 1 workers.
+[2mWARNING:[0m  (1) abnormal worker exit detected for 29
+[2mWARNING:[0m  (1) worker exit detected, replacing worker 29
+INFO:     (18773) worker starting up.
+INFO:     (18822) worker starting up.
+INFO:     (18773) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (18773) started listening @ 0.0.0.0:8080
+INFO:     (18822) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (18822) started listening @ 0.0.0.0:8080
+[1m[7mFATAL:[0m    (93) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[1m[7mFATAL:[0m    (93) fio_stream_packet_s `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[2mWARNING:[0m  (1) abnormal worker exit detected for 93
+[2mWARNING:[0m  (1) worker exit detected, replacing worker 93
+[1m[7mFATAL:[0m    (14) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+INFO:     (14) stopped listening @ 0.0.0.0:8080
+INFO:     (14) stopped listening @ https://0.0.0.0:8081
+[1m[7mFATAL:[0m    (14) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[2mWARNING:[0m  (1) abnormal worker exit detected for 14
+[2mWARNING:[0m  (1) worker exit detected, replacing worker 14
+INFO:     (1) spawning 2 workers.
+[1m[7mFATAL:[0m    (825) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+INFO:     (19967) worker starting up.
+INFO:     (825) stopped listening @ 0.0.0.0:8080
+INFO:     (825) stopped listening @ https://0.0.0.0:8081
+[1m[7mFATAL:[0m    (825) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+INFO:     (20019) worker starting up.
+INFO:     (19967) started listening @ https://0.0.0.0:8081 (TLS)
+[2mWARNING:[0m  (1) abnormal worker exit detected for 825
+[2mWARNING:[0m  (1) worker exit detected, replacing worker 825
+INFO:     (19967) started listening @ 0.0.0.0:8080
+INFO:     (20019) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (20019) started listening @ 0.0.0.0:8080
+INFO:     (1) spawning 1 workers.
+INFO:     (21118) worker starting up.
+INFO:     (21118) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (21118) started listening @ 0.0.0.0:8080
+[1m[7mFATAL:[0m    (570) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+INFO:     (570) stopped listening @ 0.0.0.0:8080
+INFO:     (570) stopped listening @ https://0.0.0.0:8081
+[1m[7mFATAL:[0m    (570) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[2mWARNING:[0m  (1) abnormal worker exit detected for 570
+[2mWARNING:[0m  (1) worker exit detected, replacing worker 570
+INFO:     (1) spawning 1 workers.
+INFO:     (23488) worker starting up.
+INFO:     (23488) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (23488) started listening @ 0.0.0.0:8080
+[1m[7mFATAL:[0m    (852) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+INFO:     (852) stopped listening @ 0.0.0.0:8080
+INFO:     (852) stopped listening @ https://0.0.0.0:8081
+[1m[7mFATAL:[0m    (852) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[2mWARNING:[0m  (1) abnormal worker exit detected for 852
+[2mWARNING:[0m  (1) worker exit detected, replacing worker 852
+INFO:     (1) spawning 1 workers.
+INFO:     (24789) worker starting up.
+INFO:     (24789) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (24789) started listening @ 0.0.0.0:8080
+[1m[7mFATAL:[0m    (688) fio_string_default_allocations `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[1m[7mFATAL:[0m    (688) fio_stream_packet_s `free` after `free` detected!
+[1m[7mFATAL:[0m         errno(0): Success
+
+[2mWARNING:[0m  (1) abnormal worker exit detected for 688
+[2mWARNING:[0m  (1) worker exit detected, replacing worker 688
+INFO:     (1) spawning 1 workers.
+INFO:     (27955) worker starting up.
+INFO:     (27955) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (27955) started listening @ 0.0.0.0:8080
