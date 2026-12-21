@@ -27,7 +27,7 @@ Port 8080 is HTTP and port 8081 is the same app over HTTPS (HTTP/1.1, ALPN `http
 ## Notes
 
 - Everything goes through Cpeak's documented API: the router for the paths, `req.params` and `req.query` for the path and query parameters, `req.chunk()` for the request bodies, `res.json()` and `res.end()` for the responses
-- JSON is serialized per request by `res.json()`, and compressed per request by Cpeak's own compression, with gzip set to level 1 (nginx's default) instead of Cpeak's default 6
+- JSON is serialized per request by `res.json()`, and compressed per request by Cpeak's own compression, with gzip set to level 1 (nginx's default) instead of Cpeak's default 6. Cpeak's `isal` feature is on, so Intel's ISA-L does the gzip instead of libdeflate
 - `/delay/{ms}` waits with `cpeak::sleep`, which parks the request and not the thread
 - The worker count is Cpeak's default: one per core, each with its own `SO_REUSEPORT` listener on Linux. There is no socket code in the entry
 - A Cpeak app speaks either HTTP or HTTPS, so the routes are in a function that builds the app once for each port
