@@ -2441,9 +2441,9 @@
     "dir": "rapis",
     "description": "Rapis is an async Python framework on Granian's RSGI interface. It binds typed handler parameters and serializes JSON with msgspec.",
     "repo": "https://github.com/sheptalo/rapis",
-    "type": "emerging",
+    "type": "experimental",
     "engine": "Granian",
-    "mode": "standard",
+    "mode": "tuned",
     "completeness": {
       "routing": true,
       "middleware": true,
