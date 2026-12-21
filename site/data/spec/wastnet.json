@@ -18,9 +18,7 @@
       "failed": [],
       "listeners": {
         "tls": {
-          "passed": 146,
-          "total": 146,
-          "failed": []
+          "error": "Error: tls: DialWithDialer timed out"
         },
         "h2c": {
           "passed": 146,
