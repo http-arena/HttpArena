@@ -330,7 +330,7 @@
   },
   "bootgly": {
     "dir": "bootgly",
-    "description": "Bootgly is a dependency-free PHP 8.4+ framework with its own non-blocking HTTP server, router, middlewares and async PostgreSQL driver, all in pure PHP.",
+    "description": "Bootgly is a dependency-free PHP 8.5+ framework with its own non-blocking HTTP server, router, middlewares and async PostgreSQL driver, all in pure PHP.",
     "repo": "https://github.com/bootgly/bootgly",
     "type": "emerging",
     "engine": "Bootgly HTTP Server CLI",
@@ -1939,6 +1939,20 @@
     "engine": "naati",
     "website": "https://malotho.github.io/naati/"
   },
+  "necronomicon": {
+    "dir": "necronomicon",
+    "description": "Necronomicon, an HTTP/1.1 server framework in COBOL (GnuCOBOL 3.2). One worker process per CPU, each with its own SO_REUSEPORT listener and epoll loop; a one-pass HTTP/1.1 parser (keep-alive, pipelining, chunked bodies, 100-continue); routes with {path} and ?query parameters bound before the handler runs; handlers that answer later through a timer heap; gzip middleware (libdeflate); TLS through OpenSSL; a JSON document model with its own parser and writer. Every system call is CALLed from COBOL into the C library.",
+    "repo": "https://github.com/MDA2AV/Necronomicon",
+    "type": "experimental",
+    "engine": "",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
   "nestjs": {
     "dir": "nestjs",
     "description": "NestJS 11 on the Express platform adapter, default configuration. Routing and parameter decorators through the Nest API, controller return values serialized by the framework, gzip through the compression middleware the Nest docs recommend.",
@@ -2251,7 +2265,7 @@
   },
   "plod": {
     "dir": "plod",
-    "description": "Plod: a REST framework for Goose, a memory-safe systems language with no heap allocator or garbage collector, with routes, scopes, middleware, and extractors in the manner of Actix, over goose-http's io_uring loop, one worker per CPU. JSON is serialized per request with plod::format_fields, through Goose's standard json writer, and compressed through plod::compressed at default levels; static files come through plod::cached_files, from a per-worker memory cache checked against the disk, with their .br and .gz siblings; /async-db runs on goose-postgres's async pool, /fortunes renders its page through goose-template, a Handlebars engine in Goose that escapes HTML by default, and production-stack's cache-aside is in process. HTTP/3 is goose-http's own QUIC, written in Goose over goose-tls's handshake and libcrypto's packet protection, with QPACK's static table, on UDP 8443 beside h2. The gateway profiles put stock nginx in front of it, with nginx's own HTTP/3 for gateway-h3.",
+    "description": "Plod: a REST framework for Goose, a memory-safe systems language with no heap allocator or garbage collector, with routes, scopes, middleware, and extractors in the manner of Actix, over goose-http's io_uring loop, one worker per CPU. JSON is serialized per request with plod::format_fields, through Goose's standard json writer, and compressed through plod::compressed at default levels; static files come through plod::cached_files, from a memory cache the workers share, checked against the disk, with their .br and .gz siblings; /async-db runs on goose-postgres's async pool, /fortunes renders its page through goose-template, a Handlebars engine in Goose that escapes HTML by default, and production-stack's cache-aside is in process. HTTP/3 is goose-http's own QUIC, written in Goose over goose-tls's handshake and libcrypto's packet protection, with QPACK's static table, on UDP 8443 beside h2. The gateway profiles put stock nginx in front of it, with nginx's own HTTP/3 for gateway-h3.",
     "repo": "https://github.com/kaitk/plod",
     "type": "experimental",
     "engine": "goose-http",
@@ -3291,6 +3305,14 @@
       "request": true,
       "response": true
     }
+  },
+  "velvet": {
+    "dir": "velvet",
+    "description": "Bare-metal formally proved Velvet (.vlv) HTTP/1.1 + pure-Velvet .secret TLS 1.3 kTLS engine on Linux io_uring (COOP_TASKRUN|SINGLE_ISSUER|DEFER_TASKRUN|NO_SQARRAY, sparse direct fixed files up to 1.57M slots, registered ring fd, IOU_PBUF_RING_MMAP multishot RECV, 1-SQE/0-CQE client-EOF close, per-slot IORING_OP_TIMEOUT, 6 B/conn CON-1M state, plus pure-Velvet constant-time X25519 + RSA-2048-PSS CRT + AES-128-GCM TLS 1.3 handshake with Linux kTLS offload and zero-copy POST /echo prepend). Compiles to an ~89 KB static zero-libc, zero-OpenSSL x86_64 ELF64 binary on scratch.",
+    "repo": "https://github.com/velvet-lang/velvet-releases",
+    "type": "engine",
+    "engine": "io_uring",
+    "website": "https://velvetcuriosity.com"
   },
   "vertx-graalvm": {
     "dir": "vertx-graalvm",
