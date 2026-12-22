@@ -41,6 +41,6 @@ class ApplicationController < RageController::API
 
   def self.pool_size
     processors = Integer(::Concurrent.available_processor_count)
-    pool_size = (2 * Math.log(256 / processors)).floor
+    ENV.fetch('DATABASE_MAX_CONN', 256).to_i / processors
   end
 end
