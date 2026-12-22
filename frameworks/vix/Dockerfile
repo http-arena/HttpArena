@@ -7,11 +7,17 @@ RUN apt-get -qq update && \
 
 # V 0.5.3 at commit 9118ffb, the compiler version this entry is built with.
 ARG V_COMMIT=9118ffbc1c261f04b065e324ad2abaa2f5e9ae72
+ARG VC_COMMIT=9002ea40aa64d6f2f1b110f4a37c61d433e571b7
 RUN git init -q /opt/v && cd /opt/v && \
     git remote add origin https://github.com/vlang/v && \
     git fetch --depth 1 origin ${V_COMMIT} && \
     git checkout -q FETCH_HEAD && \
-    make
+    git init -q /opt/v/vc && cd /opt/v/vc && \
+    git remote add origin https://github.com/vlang/vc && \
+    git fetch --depth 1 origin ${VC_COMMIT} && \
+    git checkout -q FETCH_HEAD && \
+    cd /opt/v && \
+    make local=1
 ENV PATH=/opt/v:$PATH
 
 # vix is pinned to the v0.3.1 release.
