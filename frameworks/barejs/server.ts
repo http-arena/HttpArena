@@ -114,8 +114,21 @@ function buildApp() {
   const bareStatic = staticFile("/data", { etag: false, cacheMetadata: false });
 
   const serveStatic = async (ctx: Context) => {
-    const name = ctx.params.name || "";
-    if (name.length === 0 || name.includes("/") || name.includes("..")) {
+    const rawName = ctx.params.name || "";
+    let name: string;
+    try {
+      name = decodeURIComponent(rawName);
+    } catch {
+      return new Response("Bad Request", { status: 400, headers: { "content-type": "text/plain" } });
+    }
+    if (
+      rawName.length === 0 ||
+      name.length === 0 ||
+      name.includes("/") ||
+      name.includes("\\") ||
+      name.includes("..") ||
+      name.includes("\0")
+    ) {
       return new Response("Not Found", { status: 404, headers: { "content-type": "text/plain" } });
     }
 

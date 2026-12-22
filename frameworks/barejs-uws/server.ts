@@ -1,14 +1,11 @@
 import cluster from "node:cluster";
 import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import os from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import Handlebars from "handlebars";
 import { Pool } from "pg";
 import { BareJS, compress, staticFile, type Context } from "barejs";
-
-const require = createRequire(import.meta.url);
 
 type Item = {
   id: number;
@@ -100,13 +97,16 @@ function pickPrecompressedEncoding(accept: string | null): "br" | "gzip" | null 
   return null;
 }
 
-function buildApp() {
-  const dataset = loadDataset();
+function createPool(): Pool | undefined {
   const workerCount = Math.max(1, integer(process.env.BARE_WORKERS, cpuCount()));
   const totalMax = Math.min(integer(process.env.DATABASE_MAX_CONN, 256) || 256, 240);
   const perWorker = Math.max(1, Math.floor(totalMax / workerCount));
   const databaseUrl = process.env.DATABASE_URL;
-  const pool = databaseUrl ? new Pool({ connectionString: databaseUrl, max: perWorker }) : undefined;
+  return databaseUrl ? new Pool({ connectionString: databaseUrl, max: perWorker }) : undefined;
+}
+
+function buildApp(pool: Pool | undefined) {
+  const dataset = loadDataset();
 
   const fortunesSource = readFileSync("/app/views/fortunes.hbs", "utf8");
   const renderFortunes = Handlebars.compile(fortunesSource);
@@ -116,8 +116,21 @@ function buildApp() {
   const bareStatic = staticFile("/data", { etag: false, cacheMetadata: false });
 
   const serveStatic = async (ctx: Context) => {
-    const name = ctx.params.name || "";
-    if (name.length === 0 || name.includes("/") || name.includes("..")) {
+    const rawName = ctx.params.name || "";
+    let name: string;
+    try {
+      name = decodeURIComponent(rawName);
+    } catch {
+      return new Response("Bad Request", { status: 400, headers: { "content-type": "text/plain" } });
+    }
+    if (
+      rawName.length === 0 ||
+      name.length === 0 ||
+      name.includes("/") ||
+      name.includes("\\") ||
+      name.includes("..") ||
+      name.includes("\0")
+    ) {
       return new Response("Not Found", { status: 404, headers: { "content-type": "text/plain" } });
     }
 
@@ -193,10 +206,12 @@ function buildApp() {
   app.get("/delay/:ms", async (ctx: Context) => {
     const ms = Math.max(0, integer(ctx.params.ms, 0));
     if (ms > 0) await delay(ms);
-    return String(ms);
+    return ctx.setHeader("content-type", "text/plain; charset=utf-8").text(String(ms));
   });
 
-  app.get("/baseline11", (ctx: Context) => String(sumQuery(ctx.query)));
+  app.get("/baseline11", (ctx: Context) =>
+    ctx.setHeader("content-type", "text/plain; charset=utf-8").text(String(sumQuery(ctx.query))),
+  );
 
   app.post("/baseline11", async (ctx: Context) => {
     const text = (await ctx.req.text()).trim();
@@ -205,7 +220,9 @@ function buildApp() {
     return String(total);
   });
 
-  app.get("/baseline2", (ctx: Context) => String(sumQuery(ctx.query)));
+  app.get("/baseline2", (ctx: Context) =>
+    ctx.setHeader("content-type", "text/plain; charset=utf-8").text(String(sumQuery(ctx.query))),
+  );
 
   // Built-in BareJS compression middleware scoped to /json/:count
   app.get(
@@ -283,103 +300,9 @@ function buildApp() {
   return app;
 }
 
-const STATUS_LINES: Record<number, string> = {
-  200: "200 OK",
-  204: "204 No Content",
-  400: "400 Bad Request",
-  404: "404 Not Found",
-  405: "405 Method Not Allowed",
-  413: "413 Payload Too Large",
-  500: "500 Internal Server Error",
-};
-
-function startTlsListener(app: BareJS): void {
-  const uWS = require("uWebSockets.js");
-  const sslApp = uWS.SSLApp({
-    key_file_name: "/certs/server.key",
-    cert_file_name: "/certs/server.crt",
-  });
-
-  const maxBody = 128 * 1024 * 1024;
-
-  sslApp.any("/*", (res: any, req: any) => {
-    let aborted = false;
-    res.onAborted(() => {
-      aborted = true;
-    });
-
-    const method = req.getMethod().toUpperCase();
-    const urlPath = req.getUrl();
-    const queryStr = req.getQuery();
-    const headers: Record<string, string> = {};
-    req.forEach((k: string, v: string) => {
-      headers[k] = v;
-    });
-    const host = headers["host"] || "localhost";
-    const fullUrl = `https://${host}${urlPath}${queryStr ? `?${queryStr}` : ""}`;
-
-    const dispatch = (bodyBuf?: Buffer) => {
-      if (aborted) return;
-      const webReq = new Request(fullUrl, {
-        method,
-        headers,
-        body: bodyBuf && bodyBuf.length > 0 ? (bodyBuf as any) : undefined,
-      });
-      Promise.resolve(app.fetch(webReq))
-        .then(async (webRes) => {
-          if (aborted) return;
-          const body = webRes.body ? Buffer.from(await webRes.arrayBuffer()) : undefined;
-          if (aborted) return;
-          res.cork(() => {
-            res.writeStatus(STATUS_LINES[webRes.status] || String(webRes.status));
-            webRes.headers.forEach((v, k) => {
-              if (k !== "content-length" && k !== "transfer-encoding") {
-                res.writeHeader(k, v);
-              }
-            });
-            res.end(body ?? "");
-          });
-        })
-        .catch(() => {
-          if (!aborted) {
-            res.cork(() => {
-              res.writeStatus("500 Internal Server Error").end("Internal Server Error");
-            });
-          }
-        });
-    };
-
-    if (method === "GET" || method === "HEAD") {
-      dispatch();
-      return;
-    }
-
-    const chunks: Buffer[] = [];
-    let totalLen = 0;
-    let rejected = false;
-    res.onData((ab: ArrayBuffer, isLast: boolean) => {
-      if (aborted || rejected) return;
-      const chunk = Buffer.from(new Uint8Array(ab));
-      totalLen += chunk.length;
-      if (totalLen > maxBody) {
-        rejected = true;
-        res.cork(() => {
-          res.writeStatus("413 Payload Too Large").end("Payload Too Large");
-        });
-        return;
-      }
-      if (chunk.length > 0) chunks.push(chunk);
-      if (isLast) {
-        dispatch(chunks.length === 0 ? undefined : chunks.length === 1 ? chunks[0] : Buffer.concat(chunks));
-      }
-    });
-  });
-
-  sslApp.listen("0.0.0.0", 8081, () => {});
-}
-
 function runWorker(): void {
-  const app = buildApp();
+  const pool = createPool();
+  const app = buildApp(pool);
 
   // Primary HTTP/1.1 + WebSocket listener on :8080 via BareJS built-in uWebSockets.js driver
   app.listen(8080, "0.0.0.0", true, {
@@ -388,7 +311,15 @@ function runWorker(): void {
   });
 
   if (existsSync("/certs/server.key") && existsSync("/certs/server.crt")) {
-    startTlsListener(app);
+    const tlsApp = buildApp(pool);
+    tlsApp.listen(8081, "0.0.0.0", true, {
+      engine: "uws",
+      maxRequestBodySize: 128 * 1024 * 1024,
+      tls: {
+        keyFileName: "/certs/server.key",
+        certFileName: "/certs/server.crt",
+      },
+    });
   }
 }
 
