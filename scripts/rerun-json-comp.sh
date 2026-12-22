@@ -25,14 +25,12 @@ cd "$(dirname "$0")/.."
 ./scripts/benchmark.sh ngx-php json-comp --save
 ./scripts/benchmark.sh php json-comp --save
 ./scripts/benchmark.sh pyronova json-comp --save
-./scripts/benchmark.sh quarkus-jvm json-comp --save
 ./scripts/benchmark.sh rage json-comp --save
 ./scripts/benchmark.sh rails json-comp --save
 ./scripts/benchmark.sh ring-http-exchange json-comp --save
 ./scripts/benchmark.sh roda json-comp --save
 ./scripts/benchmark.sh servicestack json-comp --save
 ./scripts/benchmark.sh sinatra json-comp --save
-./scripts/benchmark.sh slimeweb json-comp --save
 ./scripts/benchmark.sh spring-boot json-comp --save
 ./scripts/benchmark.sh swoole json-comp --save
 ./scripts/benchmark.sh uvicorn json-comp --save
