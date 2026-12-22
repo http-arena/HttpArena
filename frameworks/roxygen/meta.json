@@ -3,15 +3,17 @@
   "language": "Rust",
   "type": "engine",
   "engine": "roxygen",
-  "description": "Meta's Roxygen, an HTTP/1.1 and HTTP/2 library that brings Proxygen's design to Rust. Serves h2c and HTTP/2 over rustls on Roxygen's owned HTTP/2 driver, which polls every stream of a connection from one future instead of running a task per request.",
+  "description": "Meta's Roxygen serves HTTP/2 with rustls, cleartext h2c, and HTTP/3 over mvfstr. The TLS and QUIC listeners share the same worker threads and request handlers.",
   "repo": "https://github.com/facebookincubator/roxygen",
   "enabled": true,
-  "spec": ["h2"],
+  "spec": ["h2", "h3"],
   "tests": [
     "baseline-h2",
     "static-h2",
     "baseline-h2c",
-    "json-h2c"
+    "json-h2c",
+    "baseline-h3",
+    "static-h3"
   ],
   "maintainers": ["mjoras"]
 }
