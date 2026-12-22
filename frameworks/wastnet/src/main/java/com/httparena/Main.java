@@ -29,6 +29,9 @@ import io.github.wycst.wastnet.socket.tcp.NioConfig;
  * others'. Only one port carries load at a time, so each one keeps a full worker pool.
  */
 public final class Main {
+ 
+    // Just triggering Docker rebuild for each modification (pulling remote snapshots in real-time)
+    static final String version = "4";
 
     private static final String CERT_FILE = "/certs/server.crt";
     private static final String KEY_FILE = "/certs/server.key";
@@ -44,7 +47,8 @@ public final class Main {
                 .scanPackages("com.httparena");
 
         // Static files go through the framework's own resource handler.
-        router.resource(new HttpResourceRoute("/static", STATIC_DIR).detectPreCompressed(true));
+        // Using WatchService to sense file changes instead of using stat calls
+        router.resource(new HttpResourceRoute("/static", STATIC_DIR).watchEnabled(true));
 
         NioConfig h1 = config().option(HttpOptions.GZIP, true); // "json-comp" needs HttpOptions.GZIP to be enabled
         HTTPServer.of(8080, h1)

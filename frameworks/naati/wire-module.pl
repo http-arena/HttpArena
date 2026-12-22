@@ -1,6 +1,4 @@
 #!/usr/bin/env perl
-# Wires the compiled-in HttpArena Goose handler module (src/http/harena.goose)
-# into naati at Docker build time, matching how nginx compiles ngx_http_httparena_module.c.
 use strict;
 use warnings;
 
@@ -50,13 +48,13 @@ patch_file('src/http/hmods.goose', sub {
 
 patch_file('src/http/hstate.goose', sub {
     my ($s) = @_;
-    $$s =~ s{(let CS_H2BODY = 23;[^\n]*\n)}{$1let CS_WS = 24;        // upgraded WebSocket echo connection (http/harena.goose)\n}
+    $$s =~ s{(let CS_H2BODY = 23;[^\n]*\n)}{$1let CS_WS = 24;\n}
         or die "hstate.goose CS_WS failed";
 });
 
 patch_file('src/http/hout.goose', sub {
     my ($s) = @_;
-    $$s =~ s{(let RC_H2BODY = -13;[^\n]*\n)}{$1let RC_WS = -14;       // connection upgraded to WebSocket (http/harena.goose)\n}
+    $$s =~ s{(let RC_H2BODY = -13;[^\n]*\n)}{$1let RC_WS = -14;\n}
         or die "hout.goose RC_WS failed";
 });
 
@@ -64,7 +62,7 @@ patch_file('src/http/hconn.goose', sub {
     my ($s) = @_;
     $$s =~ s{(import http\.hmods;\n)}{$1import http.harena;\n}
         or die "hconn.goose import failed";
-    $$s =~ s{(if rc == RC_H2BODY \{\n        if c\.held > 0 \{ pf_flush_held\(c\); \}\n        c\.st = CS_H2BODY;\n        h2_body_wait_park\(idx, hc_locs\[r\.loc\]\.client_body_timeout\);\n        return;\n    \}\n)}{$1    if rc == RC_WS { arena_ws_enter(idx); return; }\n}
+    $$s =~ s{(if rc == RC_H2BODY \{\n        if c\.held > 0 \{ pf_flush_held\(c\); \}\n        c\.st = CS_H2BODY;\n        h2_body_wait_park\(idx, hc_locs\[r\.loc\]\.client_body_timeout\);\n        return;\n    \}\n)}{$1    if rc == RC_WS { arena_ws_enter(idx); return; }\n}g
         or die "hconn.goose RC_WS hook failed";
     $$s =~ s{(if st == CS_H2 \{ h2_timeout\(idx\); return; \}\n)}{$1    if st == CS_WS { hn_close(idx); return; }\n}
         or die "hconn.goose CS_WS timeout hook failed";
@@ -72,6 +70,8 @@ patch_file('src/http/hconn.goose', sub {
         or die "hconn.goose CS_WS drive hook failed";
     $$s =~ s{(else if st == CS_H2 \{ h2_shutdown\(i\); \}\n)}{$1        else if st == CS_WS { hn_close(i); }\n}
         or die "hconn.goose CS_WS close_idle hook failed";
+    $$s =~ s{(\} else if st == CS_H2 \{\n)}{\} else if st == CS_WS \{\n        want = rdhup | EPOLLIN;\n        if c.ob_pos < c.ob_len || tl_has_pending_write(c.ssl) \{ want = want | EPOLLOUT; \}\n    $1}
+        or die "hconn.goose CS_WS ep_sync hook failed";
     $$s =~ s{(else if st == CS_WAIT \|\| st == CS_KEEPALIVE \|\| st == CS_READ \{ hn_close\(i\); \})}{else if st == CS_WAIT || st == CS_KEEPALIVE || st == CS_READ || st == CS_WS { hn_close(i); }}
         or die "hconn.goose CS_WS close_all hook failed";
 });

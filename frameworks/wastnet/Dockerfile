@@ -5,10 +5,10 @@ COPY pom.xml .
 # cannot resolve snapshots, so skip it and let `mvn package` fetch deps (incl.
 # the snapshot) directly. The snapshot repo is declared in pom.xml.
 COPY src ./src
-RUN mvn -B -q package -DskipTests
+RUN mvn -B -q -U package -DskipTests
 
 FROM eclipse-temurin:25-jdk
 WORKDIR /app
 COPY --from=build /app/target/wastnet-httparena.jar app.jar
 EXPOSE 8080 8081 8082 8443
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=50", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-jar", "app.jar"]

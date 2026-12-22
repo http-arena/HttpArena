@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# A December Hackathon entry (meta.json lists htcpcp) has scripts of its own: scripts/hackathon/.
+grep -qs '"htcpcp"' "$(dirname "$0")/../frameworks/${1:-.}/meta.json" && exec "$(dirname "$0")/hackathon/validate.sh" "$@"
+
 FRAMEWORK="$1"
 IMAGE_NAME="httparena-${FRAMEWORK}"
 CONTAINER_NAME="httparena-validate-${FRAMEWORK}"
@@ -209,7 +212,7 @@ if has_test "baseline-h2" || has_test "static-h2" || has_test "baseline-h3" || h
 fi
 
 needs_h1tls=false
-if has_test "json-tls" || has_test "static-tls" || has_test "8gbit" || has_test "connections-1m-tls"; then
+if has_test "json-tls" || has_test "static-tls" || has_test "8gbit"; then
     needs_h1tls=true
 fi
 
@@ -552,6 +555,30 @@ restore_static_probe() {
 #   * for the compressed pass, the .br and .gz twins are replaced alongside the
 #     original, so an entry that caches variants cannot hide behind them.
 #
+# Path traversal on a static listener. scripts/validate-traversal.py sends
+# "../" in the encodings file handlers have been fooled by, byte for byte, and
+# fails if anything from outside /data/static comes back: the dataset, the
+# TLS private key under /certs, /proc/version or /etc/passwd.
+#
+# $1 label  $2 port  $3 h1|h2  $4 docs url
+traversal_check() {
+    local label="$1" port="$2" proto="$3" docs="$4" out passed failed
+    out=$(DATA_DIR="$DATA_DIR" python3 "$SCRIPT_DIR/validate-traversal.py" localhost "$port" "$proto" "$label" 2>&1) || true
+    grep -v '^traversal: ' <<< "$out" || true
+    passed=$(grep -oP '^traversal: \K\d+(?= passed)' <<< "$out" | tail -1 || true)
+    failed=$(grep -oP '^traversal: \d+ passed, \K\d+(?= failed)' <<< "$out" | tail -1 || true)
+    if [ -z "$passed" ] || [ -z "$failed" ]; then
+        # No summary line: the script itself broke, which must not read as a pass.
+        fail_with_link "[$label refuses path traversal]: validate-traversal.py stopped before its summary" "$docs"
+        return
+    fi
+    PASS=$((PASS + passed))
+    FAIL=$((FAIL + failed))
+    if [ "$failed" -gt 0 ]; then
+        echo "        → $docs"
+    fi
+}
+
 # $1 label  $2 url prefix  $3 docs url  $4 target file  $5 accept-encoding
 # $6.. extra curl args
 static_staleness_probe() {
@@ -780,23 +807,31 @@ tls_sni_probe() {
 
 # Resumption decides what a reconnecting client pays. Noted rather than failed:
 # TLS 1.3 tickets are off by default in several stacks.
+#
+# A TLS 1.3 server sends its ticket after the handshake, and s_client stops at
+# the end of its input unless told otherwise, often before the ticket lands.
+# So each connection sends a request that asks the server to close, and
+# -ign_eof keeps s_client reading until it does. s_client writes -sess_out as
+# soon as a ticket arrives, so a server that ignores the close still has its
+# ticket kept when the timeout ends the connection.
 tls_resumption_probe() {
     local docs="$1" sess out
+    local req=$'GET /json/1 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n'
     sess=$(mktemp)
-    timeout 8 openssl s_client -connect "localhost:$TLS_CHECK_PORT" -servername localhost \
-        -sess_out "$sess" </dev/null >/dev/null 2>&1 || true
+    printf '%s' "$req" | timeout 8 openssl s_client -connect "localhost:$TLS_CHECK_PORT" -servername localhost \
+        -ign_eof -sess_out "$sess" >/dev/null 2>&1 || true
     if [ ! -s "$sess" ]; then
-        echo "  NOTE [tls_check session resumption]: no session ticket issued, so every connection pays a full handshake"
+        echo "  NOTE [tls_check session resumption]: no session ticket received, so every connection pays a full handshake"
         rm -f "$sess"; return 0
     fi
-    out=$(timeout 8 openssl s_client -connect "localhost:$TLS_CHECK_PORT" -servername localhost \
-          -sess_in "$sess" </dev/null 2>/dev/null || true)
+    out=$(printf '%s' "$req" | timeout 8 openssl s_client -connect "localhost:$TLS_CHECK_PORT" -servername localhost \
+          -ign_eof -sess_in "$sess" 2>/dev/null || true)
     rm -f "$sess"
     if grep -q "Reused" <<< "$out"; then
         echo "  PASS [tls_check session resumption] (ticket issued and accepted)"
         PASS=$((PASS + 1))
     else
-        echo "  NOTE [tls_check session resumption]: a ticket was issued but not accepted on reconnect"
+        echo "  NOTE [tls_check session resumption]: a session ticket was received, but a second connection presenting it was not resumed"
     fi
 }
 
@@ -953,7 +988,7 @@ tls_posture_probe() {
     TLS_CHECKED=true
 
     local expected_fp
-    expected_fp=$(openssl x509 -in "$CERTS_DIR/server.crt" -noout -fingerprint -sha256 2>/dev/null | sed 's/.*=//')
+    expected_fp=$(openssl x509 -in "$CERTS_DIR/server.crt" -noout -fingerprint -sha256 2>/dev/null | sed 's/.*=//' || true)
     if [ -z "$expected_fp" ]; then
         echo "  SKIP [$label TLS posture] (cannot read $CERTS_DIR/server.crt)"
         return 0
@@ -961,7 +996,7 @@ tls_posture_probe() {
 
     local out
     out=$(timeout 10 openssl s_client -connect "localhost:$port" -servername localhost \
-              ${want_alpn:+-alpn "$want_alpn"} </dev/null 2>/dev/null)
+              ${want_alpn:+-alpn "$want_alpn"} </dev/null 2>/dev/null || true)
     if [ -z "$out" ]; then
         fail_with_link "[$label TLS posture]: no TLS handshake completed on port $port" "$docs"
         return 0
@@ -1251,7 +1286,7 @@ wait_h2() {
 # The fixed-rate profiles drive GET /baseline11, so they need the same
 # handler to be correct and gets its coverage from this section rather than
 # one of its own -- there is nothing about it a request-shaped check can see.
-if has_test "baseline" || has_test "limited-conn" || has_test "latency-1m" || has_test "latency-10k" || has_test "connections-5m" || has_test "connections-1m-tls" || has_test "connections-1m"; then
+if has_test "baseline" || has_test "limited-conn" || has_test "uneven-con" || has_test "latency-1m" || has_test "latency-10k" || has_test "connections-1m"; then
     BASELINE_DOCS="$DOCS_BASE/h1/baseline/validation"
     echo "[test] baseline endpoints"
     check "GET /baseline11?a=13&b=42" "55" "$BASELINE_DOCS" \
@@ -1354,40 +1389,19 @@ fi
 
 # ───── Held connections: a listener on every loopback address ─────
 
-# connections-5m spreads its five million connections over 127.0.0.1-
-# 127.0.0.160 (connections-1m its million over .1-.32), because one source
-# address holds at most ~64K connections to one destination. A server bound to
-# 127.0.0.1 or "localhost" passes every check above and refuses all of these
-# but the first, so the profiles ask for a listener on 0.0.0.0 or [::] and this
-# is where an entry finds out. Both ends of the widest range.
+# connections-1m spreads its million connections over 127.0.0.1-127.0.0.32,
+# because one source address holds at most ~64K connections to one
+# destination. A server bound to 127.0.0.1 or "localhost" passes every check
+# above and refuses all of these but the first, so the profile asks for a
+# listener on 0.0.0.0 or [::] and this is where an entry finds out. Both ends
+# of the range.
 HELD_DOCS="$DOCS_BASE/h1/connections/validation"
-if has_test "connections-5m" || has_test "connections-1m"; then
+if has_test "connections-1m"; then
     echo "[test] held connections: listener on every address"
     check "GET /baseline11 on 127.0.0.2" "55" "$HELD_DOCS" \
         "http://127.0.0.2:$PORT/baseline11?a=13&b=42"
-    check "GET /baseline11 on 127.0.0.160" "55" "$HELD_DOCS" \
-        "http://127.0.0.160:$PORT/baseline11?a=13&b=42"
-fi
-# connections-1m-tls: a million over TLS on the h1 TLS port (127.0.0.1-.32),
-# where the baseline GET has to answer too, and over TLS 1.3 - the only
-# version gcannon offers - or every handshake of the run fails.
-if has_test "connections-1m-tls"; then
-    echo "[test] held connections over TLS: listener on every address, TLS 1.3"
-    check "GET /baseline11 over TLS 1.3 on 127.0.0.2" "55" "$HELD_DOCS" \
-        -k --tlsv1.3 --http1.1 "https://127.0.0.2:$H1TLS_PORT/baseline11?a=13&b=42"
-    check "GET /baseline11 over TLS 1.3 on 127.0.0.32" "55" "$HELD_DOCS" \
-        -k --tlsv1.3 --http1.1 "https://127.0.0.32:$H1TLS_PORT/baseline11?a=13&b=42"
-fi
-
-# ───── Pipelined (GET /pipeline) ─────
-
-if has_test "pipelined"; then
-    PIPELINED_DOCS="$DOCS_BASE/h1/pipelined/validation"
-    echo "[test] pipelined endpoint"
-    check "GET /pipeline" "ok" "$PIPELINED_DOCS" \
-        "http://localhost:$PORT/pipeline"
-    check_header "GET /pipeline Content-Type" "Content-Type" "text/plain" "$PIPELINED_DOCS" \
-        "http://localhost:$PORT/pipeline"
+    check "GET /baseline11 on 127.0.0.32" "55" "$HELD_DOCS" \
+        "http://127.0.0.32:$PORT/baseline11?a=13&b=42"
 fi
 
 # ───── Async delay (GET /delay/{ms}) ─────
@@ -1545,10 +1559,11 @@ fi
 
 # ───── JSON Processing (GET /json) ─────
 #
-# The `json` profile was removed, but this check was not: /json/{count} is still
-# the endpoint json-comp compresses, and this is the strict form of the body
-# check - every field diffed against data/dataset.json rather than only against
-# the response's own arithmetic.
+# The old GET `json` profile was removed (`json` is now the POST round trip
+# further down), but this check was not: /json/{count} is still the endpoint
+# json-comp compresses, and this is the strict form of the body check - every
+# field diffed against data/dataset.json rather than only against the
+# response's own arithmetic.
 #
 # Gated on json-comp ALONE, and deliberately not on json-h2c. This block probes
 # plaintext :8080, and an h2c-only entry has no HTTP/1.1 listener there at all -
@@ -1776,6 +1791,32 @@ print(f'{count} {valid} {faithful}')
     fi
 fi
 
+# ───── JSON (POST /json over HTTP/1.1) ─────
+#
+# The checks are in scripts/validate-json.py. It draws its own documents on
+# every run, each with a structure of its own, from the generator that writes
+# the benchmark's bodies (scripts/json_bodies.py), compares every answer with
+# what it sent, and sends the benchmark's bodies as well.
+
+if has_test "json"; then
+    JSONPOST_DOCS="$DOCS_BASE/h1/json/validation"
+    echo "[test] json endpoint (POST /json)"
+    JSONPOST_OUTPUT=$(python3 "$SCRIPT_DIR/validate-json.py" localhost "$PORT" 2>&1) || true
+    echo "$JSONPOST_OUTPUT"
+    JSONPOST_PASS=$(grep -oP '\d+(?= passed)' <<< "$JSONPOST_OUTPUT" | tail -1 || true)
+    JSONPOST_FAIL=$(grep -oP '\d+(?= failed)' <<< "$JSONPOST_OUTPUT" | tail -1 || true)
+    if [ -z "$JSONPOST_PASS" ] || [ -z "$JSONPOST_FAIL" ]; then
+        # No summary line: the script itself broke, which must not read as zero failures.
+        fail_with_link "[json]: validate-json.py stopped before its summary" "$JSONPOST_DOCS"
+    else
+        PASS=$((PASS + JSONPOST_PASS))
+        FAIL=$((FAIL + JSONPOST_FAIL))
+        if [ "$JSONPOST_FAIL" -gt 0 ]; then
+            echo "        → $JSONPOST_DOCS"
+        fi
+    fi
+fi
+
 # ───── 8Gbit (POST /echo over TLS) ─────
 #
 # The profile loads both directions at once, so what has to be established is
@@ -1845,6 +1886,7 @@ if has_test "8gbit"; then
     # An empty body is still a body: the response must be a 200 with nothing in
     # it, not a 411 or a hang.
     _code=$(curl -sk --http1.1 --max-time 30 -o /dev/null -w '%{http_code}' -X POST --data-binary "" \
+            -H "Content-Type: application/octet-stream" \
             "https://localhost:$H1TLS_PORT/echo" 2>/dev/null || echo 000)
     if [ "$_code" = "200" ]; then
         echo "  PASS [POST /echo empty body] (200)"
@@ -2138,6 +2180,8 @@ if has_test "static-tls"; then
         "hero.webp" "identity" -k
     static_staleness_probe "static-tls variant follows the disk" "https://localhost:$H1TLS_PORT" "$STATICTLS_DOCS" \
         "app.js" "br;q=1, gzip;q=0.8" -k
+
+    traversal_check "static-tls" "$H1TLS_PORT" h1 "$STATICTLS_DOCS"
 fi
 
 
@@ -2170,6 +2214,8 @@ if has_test "static-h2"; then
         # 404 for missing files
         check_status "GET /static/nonexistent.txt" "404" "$STATIC_H2_DOCS" \
             -sk --http2 "https://localhost:$H2PORT/static/nonexistent.txt"
+
+        traversal_check "static-h2" "$H2PORT" h2 "$STATIC_H2_DOCS"
     fi
 fi
 

@@ -60,17 +60,15 @@ class ResolveTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
         self.pr, self.main = root / "pr", root / "main"
-        self.meta(self.pr, "paozhu", type="experimental", tests=["baseline", "json-tls", "connections-5m", "not-a-test"], spec=["h1"])
+        self.meta(self.pr, "paozhu", type="experimental", tests=["baseline", "json-tls", "not-a-test"], spec=["h1"])
         self.meta(self.main, "paozhu", type="flagship", tests=["baseline"])
         self.meta(self.pr, "newcomer", type="flagship", tests=["baseline", "async"], resilience=True)
         self.meta(self.pr, "retired", type="emerging", tests=["baseline"], enabled=False)
-        self.meta(self.pr, "allowed", type="engine", tests=["connections-5m"])
         (self.pr / "scripts" / "lib").mkdir(parents=True)
         (self.pr / "scripts" / "lib" / "profiles.sh").write_text(
             'declare -A PROFILES=(\n    [baseline]="1|0|0-31,64-95|4096|"\n    [json-tls]="1|0|0-31,64-95|4096,16384|json-tls"\n'
-            '    [async]="1|0|$DB_SERVER_CPUS|32000|async"\n    [connections-5m]="1|0|0-31|5000000|connections-5m"\n)\n'
-            "PROFILE_ORDER=(\n    baseline json-tls\n    # a comment\n    async\n    connections-5m\n)\n")
-        (self.pr / "scripts" / "connections-5m-allowlist.json").write_text(json.dumps({"frameworks": ["allowed"]}))
+            '    [async]="1|0|$DB_SERVER_CPUS|32000|async"\n)\n'
+            "PROFILE_ORDER=(\n    baseline json-tls\n    # a comment\n    async\n)\n")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -99,9 +97,17 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual(self.resolve("paozhu", "baseline")[0]["cooldown"], 2 * 15 + 30)
         self.assertEqual(self.resolve("paozhu", spec_only=True)[0]["cooldown"], 0)
 
+    def test_a_warm_up_round_adds_the_run_cool_down_after_it(self):
+        self.pace(30, 15)
+        path = self.pr / "scripts" / "lib" / "profiles.sh"
+        path.write_text(path.read_text() + "declare -A PROFILE_WARMUP=(\n    [json-tls]=1\n)\n")
+        # json-tls's two connection counts each warm up once, then cool down like a run
+        self.assertEqual(self.resolve("paozhu")[0]["cooldown"], 3 * 2 * 15 + 3 * 30 + 2 * 15)
+        self.assertEqual(self.resolve("paozhu", "baseline")[0]["cooldown"], 2 * 15 + 30)
+
     def test_every_test_the_entry_subscribes_to_that_benchmark_sh_knows(self):
         [unit] = self.resolve("paozhu")
-        self.assertEqual(unit["profiles"], ["baseline", "json-tls"])   # 5m not allowed, not-a-test unknown
+        self.assertEqual(unit["profiles"], ["baseline", "json-tls"])   # not-a-test unknown
         self.assertTrue(unit["spec"])
 
     def test_the_type_comes_from_main_when_main_has_the_entry(self):
@@ -111,9 +117,6 @@ class ResolveTests(unittest.TestCase):
     def test_named_tests_are_kept_only_where_the_entry_subscribes(self):
         units = self.resolve("paozhu,newcomer", "async,json-tls")
         self.assertEqual([(u["framework"], u["profiles"]) for u in units], [("paozhu", ["json-tls"]), ("newcomer", ["async"])])
-
-    def test_connections_5m_only_for_the_allowlist(self):
-        self.assertEqual(self.resolve("allowed")[0]["profiles"], ["connections-5m"])
 
     def test_a_meta_json_that_leads_out_of_the_tree_is_not_read(self):
         outside = Path(self.tmp.name) / "outside.json"

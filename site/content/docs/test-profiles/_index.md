@@ -14,14 +14,15 @@ Many profiles run at more than one connection count to show how frameworks scale
 
 ## API Specification
 
-All benchmark endpoints are described in machine-readable OpenAPI 3.0 specifications. Each spec covers request/response schemas, status codes, standard and tuned implementation rules, and links back to the relevant documentation pages.
+All benchmark endpoints are described in machine-readable OpenAPI 3.0 and AsyncAPI 3.1 specifications. Each spec covers request/response schemas, status codes, standard and tuned implementation rules, and links back to the relevant documentation pages.
 
-The endpoints are split across two files:
+The endpoints are split across three files:
 
 | Spec | Profiles covered | |
 |------|-----------------|---|
-| [openapi.json](/openapi.json) | All HTTP/1.1, HTTP/2, HTTP/3, gRPC, and WebSocket profiles | [Browse](https://redocly.github.io/redoc/?url=https://http-arena.com/openapi.json) |
+| [openapi.json](/openapi.json) | All HTTP/1.1, HTTP/2, HTTP/3, and gRPC profiles | [Browse](https://redocly.github.io/redoc/?url=https://http-arena.com/openapi.json) |
 | [openapi-gateway.json](/openapi-gateway.json) | Gateway profiles (production-stack) | [Browse](https://redocly.github.io/redoc/?url=https://http-arena.com/openapi-gateway.json) |
+| [asyncapi.json](/asyncapi.json) | WebSocket profiles | [Browse](https://studio.asyncapi.com/?url=https://http-arena.com/asyncapi.json) |
 
 ## Benchmark parameters
 
@@ -31,7 +32,7 @@ Five load generators are dispatched per profile - each one is built for a specif
 |-----------|-------|
 | Load generators | `gcannon` (HTTP/1.1, WebSocket), `wrk` (`static-tls`, `json-tls`), `zrk` (fixed-rate: `latency-*`, `8gbit`), `h2load` (HTTP/2, h2c, gRPC, gateway), `h2load-h3` (HTTP/3 / QUIC) |
 | Threads | 64 for every generator (`$THREADS` / `$H2THREADS` / `$H3THREADS`), 32 on the [database profiles](database/) (`$DB_THREADS`) |
-| Duration | 5s default; `async` and `async-db` 10s, `latency-*` 20s |
+| Duration | 5s default; `async` and `async-db` 10s, `json` 15s after one unmeasured 15s warm-up round, `latency-*` 20s |
 | Runs | 3 per (profile, connection count) - the best run is kept (highest RPS, or highest score on the fixed-rate profiles) |
 | Networking | Docker `--network host` for all containers (server + load generator + Postgres + Redis sidecars) |
 

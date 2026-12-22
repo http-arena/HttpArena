@@ -4,38 +4,15 @@
 # and gRPC plaintext (indirectly via -H and -d, though we use h2load for
 # that in practice). This file owns the gcannon ↔ driver interface.
 
-# connections-5m: five million keep-alive connections
-# with 1.25M req/s paced over them, one request per connection every four
-# seconds, so what is left to measure is what holding the rest of the fleet
-# costs. Four seconds stays inside the 5s keep-alive default of Node, uvicorn
-# and actix: at five (1M req/s) actix's timeouts raced every request, 51,410
-# reconnects at 16,000 connections against none at four. Needs gcannon >= 0.8.2
-# (--rate with every thread spread over the interval, --addr-span,
-# --connect-limit, --warmup-max, --settle); scripts/conn_hold.py checks.
-#
-# One source address holds ~64.5K connections to one destination, so the
-# fleet spans 127.0.0.1-127.0.0.CONN5M_ADDRS (31,250 on each of 160, the
-# density the million-connection runs held). First connects are capped per
-# thread so five million SYNs never land at once, and the warmup waits for all
-# of them to open: up to CONN5M_WARMUP_MAX. The load then runs CONN5M_SETTLE
-# more seconds before the 20s window opens: genhttp-ioxide's first 5M run,
-# measured from the moment the last connection opened, answered 670K more
-# requests in the window than were sent in it (p50 10 ms, p90 390 ms) - the
-# connect phase's backlog, not the steady state.
-GCANNON_RATE_CONNECTIONS_5M="${GCANNON_RATE_CONNECTIONS_5M:-1250000}"
-CONN5M_ADDRS="${CONN5M_ADDRS:-160}"
-CONN5M_CONNECT_LIMIT="${CONN5M_CONNECT_LIMIT:-64}"
-CONN5M_WARMUP_MAX="${CONN5M_WARMUP_MAX:-300}"
-CONN5M_SETTLE="${CONN5M_SETTLE:-30}"
-
-# connections-1m and connections-1m-tls: how many connections a server holds,
-# grown a step at a time with gcannon's step ramp (>= 0.12.0: --ramp-p99 with
-# --rate). From CONN_RAMP_START connections, CONN_RAMP_STEP more a step, up to
-# the profile's million. --rate is the rate at the million, 250K req/s: every
-# connection sends one request every four seconds, so a step of n connections
-# offers n/4 req/s. Each step waits up to CONN_RAMP_WARMUP_MAX (_TLS, where
-# every connection handshakes first) for its new connections, runs
-# CONN_RAMP_SETTLE more seconds, then measures CONN_RAMP_WINDOW. The ramp stops
+# connections-1m: how many connections a server holds, grown a step at a time
+# with gcannon's step ramp (>= 0.12.0: --ramp-p99 with --rate). From
+# CONN_RAMP_START connections, CONN_RAMP_STEP more a step, up to the profile's
+# million. --rate is the rate at the million, 250K req/s: every connection
+# sends one request every four seconds, so a step of n connections offers n/4
+# req/s. Four seconds stays inside the 5s keep-alive default of Node, uvicorn
+# and actix: at five, actix's timeouts raced every request. Each step waits up
+# to CONN_RAMP_WARMUP_MAX for its new connections, runs CONN_RAMP_SETTLE more
+# seconds, then measures CONN_RAMP_WINDOW. The ramp stops
 # at the first step that fails: connections not set up in time, closed by the
 # server, errors, a request left unanswered, or a p99 over CONN_RAMP_P99 (1 s: the
 # score's p99 term is already zero by ~120 ms, so the threshold only stops a
@@ -45,18 +22,45 @@ CONN5M_SETTLE="${CONN5M_SETTLE:-30}"
 # settling. The million always takes every window, and gcannon reports the best
 # (lowest p99). scripts/conn_hold.py reports that window of the last step that
 # passed: how many connections it held, and the server's CPU and memory over
-# exactly that window. Over 127.0.0.1-.CONN1M_ADDRS, 31,250 to an address at the
-# million. Both share CONN5M_CONNECT_LIMIT.
+# exactly that window. Over 127.0.0.1-.CONN1M_ADDRS (one source address holds
+# ~64.5K connections to one destination), 31,250 to an address at the million.
+# First connects are capped per thread, CONN1M_CONNECT_LIMIT, so a step's
+# SYNs never land at once.
 GCANNON_RATE_CONNECTIONS_1M="${GCANNON_RATE_CONNECTIONS_1M:-250000}"
 CONN1M_ADDRS="${CONN1M_ADDRS:-32}"
+CONN1M_CONNECT_LIMIT="${CONN1M_CONNECT_LIMIT:-64}"
 CONN_RAMP_START="${CONN_RAMP_START:-1024}"
 CONN_RAMP_STEP="${CONN_RAMP_STEP:-100000}"
 CONN_RAMP_WINDOW="${CONN_RAMP_WINDOW:-10}"
 CONN_RAMP_SETTLE="${CONN_RAMP_SETTLE:-5}"
 CONN_RAMP_WARMUP_MAX="${CONN_RAMP_WARMUP_MAX:-60}"
-CONN_RAMP_WARMUP_MAX_TLS="${CONN_RAMP_WARMUP_MAX_TLS:-90}"
 CONN_RAMP_P99="${CONN_RAMP_P99:-1s}"
 CONN_RAMP_TRIES="${CONN_RAMP_TRIES:-3}"
+
+# uneven-con: the baseline GET in a closed loop, measured twice (gcannon >= 0.13.2,
+# --skew). The load runs UNEVEN_SETTLE seconds once every connection is up, then
+# UNEVEN_WINDOW with all of them busy. gcannon then reads which CPU answers each
+# connection (SO_INCOMING_CPU, over loopback the CPU the server's thread sent
+# from; --skew-cpus, the server's cpuset, leaves out readings that name one of
+# gcannon's own CPUs), and all but UNEVEN_KEEP of the server's CPUs go quiet,
+# with exactly UNEVEN_ACTIVE connections left busy, evenly over the CPUs kept:
+# the same for every server. The quiet ones send nothing more and stay open.
+# UNEVEN_SKEW_SETTLE later, the second window runs on the busy ones. scripts/window_cpu.py reads the server's CPU
+# over each window at gcannon's marks. About 45 s in all, so the run gets a
+# longer timeout than the 45 s every other gcannon run has.
+UNEVEN_WINDOW="${UNEVEN_WINDOW:-10}"
+UNEVEN_SETTLE="${UNEVEN_SETTLE:-5}"
+UNEVEN_KEEP="${UNEVEN_KEEP:-2}"
+UNEVEN_ACTIVE="${UNEVEN_ACTIVE:-1024}"
+UNEVEN_CONNECT_LIMIT="${UNEVEN_CONNECT_LIMIT:-64}"
+UNEVEN_WARMUP_MAX="${UNEVEN_WARMUP_MAX:-60}"
+UNEVEN_SKEW_SETTLE="${UNEVEN_SKEW_SETTLE:-10}"
+
+# json: the seed gcannon fills the placeholders from, so every run sends the
+# same values; and how many answers scripts/json_checker.py must have checked,
+# all of them right, for a run to count.
+JSON_SEED="${JSON_SEED:-2026}"
+JSON_CHECK_MIN="${JSON_CHECK_MIN:-20}"
 
 # ── Build arguments ─────────────────────────────────────────────────────────
 
@@ -64,8 +68,8 @@ CONN_RAMP_TRIES="${CONN_RAMP_TRIES:-3}"
 # Emits one token per line — caller captures with `mapfile -t gc_args`.
 #
 # req_per_conn is only honored for endpoints that don't hardcode their own -r.
-# Today that's the empty (baseline/limited-conn) and ws-echo (echo-ws-limited)
-# cases.
+# Today that's the empty (baseline/limited-conn), json and ws-echo
+# (echo-ws-limited) cases.
 gcannon_build_args() {
     local endpoint="$1" conns="$2" pipeline="$3" duration="$4" req_per_conn="${5:-0}"
     local -a args
@@ -79,10 +83,6 @@ gcannon_build_args() {
                   --raw "$REQUESTS_DIR/get.raw,$REQUESTS_DIR/post_cl.raw,$REQUESTS_DIR/post_chunked.raw"
                   -c "$conns" -t "$THREADS" -d "$duration" -p "$pipeline")
             [ "$req_per_conn" -gt 0 ] 2>/dev/null && args+=(-r "$req_per_conn")
-            ;;
-        pipeline)
-            args=("http://localhost:$PORT/pipeline"
-                  -c "$conns" -t "$THREADS" -d "$duration" -p "$pipeline")
             ;;
         async-db)
             args=("http://localhost:$PORT"
@@ -120,6 +120,19 @@ gcannon_build_args() {
             args=("http://localhost:$PORT/fortunes"
                   -c "$conns" -t "$THREADS" -d "$duration" -p "$pipeline")
             ;;
+        json)
+            # POST /json?k=<k> with the corpus's 4096 requests in requests/json/
+            # (scripts/json_bodies.py writes them before the run: gcannon_run).
+            # gcannon moves a connection to the next request each time it
+            # reconnects, so with -r (the profile's 25) the connections walk
+            # the whole corpus between them. Every request's k and every
+            # record's id are placeholders, a random 9-digit number each time
+            # (gcannon >= 0.15.0), from a fixed seed: the same values, the
+            # same work, every run. Each run is PROFILE_DURATION long.
+            args=("http://localhost:$PORT"
+                  --raw-dir "$REQUESTS_DIR/json" --seed "$JSON_SEED"
+                  -c "$conns" -t "$THREADS" -d "$duration" -p "$pipeline" -r "$req_per_conn")
+            ;;
         json-compressed)
             args=("http://localhost:$PORT"
                   --raw "$REQUESTS_DIR/json-gzip-25.raw,$REQUESTS_DIR/json-gzip-40.raw,$REQUESTS_DIR/json-gzip-50.raw"
@@ -134,39 +147,45 @@ gcannon_build_args() {
             # redoes the HTTP/1.1 upgrade, which is what that profile measures.
             [ "$req_per_conn" -gt 0 ] 2>/dev/null && args+=(-r "$req_per_conn")
             ;;
-        connections-5m)
+        uneven-con)
+            # One request, the baseline GET (as CON-1M's). A connection keeps its
+            # request for life, so with baseline's three the connections left
+            # busy after the skew could carry another mix than the first
+            # window's. 64,000 connections, the most one source address holds to
+            # one port here (see async in profiles.sh): each of the server's CPUs
+            # holds about 1,000, so the two kept have twice the 512 each that
+            # stay busy. Their first connects are paced, --connect-limit per
+            # thread, so that no listen backlog overflows.
+            args=("http://127.0.0.1:$PORT/baseline11?a=1&b=2"
+                  -c "$conns" -t "$THREADS" -d "${UNEVEN_WINDOW}s" -p "$pipeline"
+                  --connect-limit "$UNEVEN_CONNECT_LIMIT" --warmup-max "${UNEVEN_WARMUP_MAX}s"
+                  --settle "${UNEVEN_SETTLE}s" --skew-keep "$UNEVEN_KEEP" --skew-active "$UNEVEN_ACTIVE"
+                  --skew-settle "${UNEVEN_SKEW_SETTLE}s" --json)
+            # The server's CPUs, when it was given them: the profile's cpuset,
+            # unless this box is too small for it (framework_start then gives
+            # the server every CPU, as it does here)
+            local top
+            top=$(grep -oE '[0-9]+' <<< "${PROF_CPU:-}" | sort -n | tail -1)
+            if [[ "${PROF_CPU:-}" == *[-,]* ]] && [ -n "$top" ] && [ "$top" -lt "$(nproc)" ]; then
+                args+=(--skew-cpus "$PROF_CPU")
+            fi
+            ;;
+        connections-1m)
             # The baseline GET: what varies here is how many connections are
             # held, so the request stays the one subscribers are already
             # validated on. gcannon_run hands the --args-- part to
             # scripts/conn_hold.py, which owns everything around the load.
+            # -c is the ceiling and -d each step's window.
             local url="http://127.0.0.1:$PORT/baseline11?a=1&b=2"
-            args=(--hold-- "$endpoint" "$conns" "$GCANNON_RATE_CONNECTIONS_5M" "$PORT"
-                  "$CONN5M_WARMUP_MAX" "$CONN5M_ADDRS"
-                  --args-- "$url"
-                  -c "$conns" -t "$THREADS" -d 20s
-                  --rate "$GCANNON_RATE_CONNECTIONS_5M" --addr-span "$CONN5M_ADDRS"
-                  --connect-limit "$CONN5M_CONNECT_LIMIT"
-                  --warmup-max "${CONN5M_WARMUP_MAX}s" --settle "${CONN5M_SETTLE}s" --json)
-            ;;
-        connections-1m|connections-1m-tls)
-            # The same GET grown a step at a time: plaintext on PORT, or TLS 1.3
-            # on H1TLS_PORT (https:// makes gcannon handshake, then hand the
-            # session to kernel TLS). -c is the ceiling and -d each step's window.
-            local url="http://127.0.0.1:$PORT/baseline11?a=1&b=2"
-            local hport="$PORT" warm="$CONN_RAMP_WARMUP_MAX"
-            if [ "$endpoint" = "connections-1m-tls" ]; then
-                url="https://127.0.0.1:$H1TLS_PORT/baseline11?a=1&b=2"
-                hport="$H1TLS_PORT" warm="$CONN_RAMP_WARMUP_MAX_TLS"
-            fi
-            args=(--hold-- "$endpoint" "$conns" "$GCANNON_RATE_CONNECTIONS_1M" "$hport"
-                  "$warm" "$CONN1M_ADDRS"
+            args=(--hold-- "$endpoint" "$conns" "$GCANNON_RATE_CONNECTIONS_1M" "$PORT"
+                  "$CONN_RAMP_WARMUP_MAX" "$CONN1M_ADDRS"
                   --args-- "$url"
                   -c "$conns" -t "$THREADS" -d "${CONN_RAMP_WINDOW}s"
                   --ramp "$CONN_RAMP_START" --ramp-step "+$CONN_RAMP_STEP" --ramp-p99 "$CONN_RAMP_P99"
                   --ramp-tries "$CONN_RAMP_TRIES"
                   --rate "$GCANNON_RATE_CONNECTIONS_1M" --addr-span "$CONN1M_ADDRS"
-                  --connect-limit "$CONN5M_CONNECT_LIMIT"
-                  --warmup-max "${warm}s" --settle "${CONN_RAMP_SETTLE}s" --json)
+                  --connect-limit "$CONN1M_CONNECT_LIMIT"
+                  --warmup-max "${CONN_RAMP_WARMUP_MAX}s" --settle "${CONN_RAMP_SETTLE}s" --json)
             ;;
         *)
             fail "gcannon_build_args: unknown endpoint '$endpoint'"
@@ -186,11 +205,34 @@ gcannon_run() {
         return 0
     fi
     local -a args=("$@")
+    # json: the corpus has to be there, and the one the profile measures
+    # (scripts/json_bodies.py checks its fingerprint), and gcannon runs under
+    # scripts/json_checker.py, which checks answers while the load runs. The
+    # checker sits on gcannon's CPUs, away from the server's.
+    local -a check=()
+    if [[ -n "${REQUESTS_DIR:-}" && " ${args[*]} " == *" --raw-dir $REQUESTS_DIR/json "* ]]; then
+        if ! taskset -c "$GCANNON_CPUS" python3 "$SCRIPT_DIR/json_bodies.py" --ensure "$REQUESTS_DIR/json" >&2; then
+            echo "JSONCHECK {\"checked\": 0, \"wrong\": 0, \"errors\": 0, \"first_error\": \"the json corpus could not be written\"}"
+            return 0
+        fi
+        check=(taskset -c "$GCANNON_CPUS" python3 "$SCRIPT_DIR/json_checker.py"
+               --corpus "$REQUESTS_DIR/json" --port "$PORT" --)
+    fi
+    # --skew (uneven-con) measures two windows with a wait between them, and
+    # scripts/window_cpu.py reads the server's CPU over each at gcannon's marks
+    local limit=45
+    local -a wrap=()
+    if [[ " ${args[*]} " == *" --skew "* || " ${args[*]} " == *" --skew-keep "* ]]; then
+        limit=$(( UNEVEN_WARMUP_MAX + UNEVEN_SETTLE + 2 * UNEVEN_WINDOW + UNEVEN_SKEW_SETTLE + 60 ))
+        local cpu_stat=""
+        [ -n "${CONTAINER_NAME:-}" ] && cpu_stat=$(_cgroup_cpu_path "$CONTAINER_NAME" 2>/dev/null)
+        [ -n "$cpu_stat" ] && wrap=(python3 "$SCRIPT_DIR/window_cpu.py" --cpu-stat "$cpu_stat" --)
+    fi
     if [ "$GCANNON_MODE" = "native" ]; then
-        timeout 45 taskset -c "$GCANNON_CPUS" \
+        timeout "$limit" "${wrap[@]}" "${check[@]}" taskset -c "$GCANNON_CPUS" \
             env LD_LIBRARY_PATH=/usr/lib "$GCANNON" "${args[@]}" 2>&1 || true
     else
-        timeout 45 docker run --rm --init --network host \
+        timeout "$limit" "${wrap[@]}" "${check[@]}" docker run --rm --init --network host \
             --cpuset-cpus="$GCANNON_CPUS" \
             --security-opt seccomp=unconfined \
             --ulimit memlock=-1:-1 --ulimit nofile=1048576:1048576 \
@@ -199,7 +241,7 @@ gcannon_run() {
     fi
 }
 
-# The held-connection profiles: gcannon under scripts/conn_hold.py,
+# The held-connection profile: gcannon under scripts/conn_hold.py,
 # which probes the listener, refuses a run the host cannot hold, raises the
 # open-file limit for the fleet, and reads the server cgroup's CPU at
 # gcannon's window markers. stdout is the wrapper's JSON summary; stderr
@@ -209,7 +251,7 @@ _gcannon_hold_run() {
     shift 6
     [ "${1:-}" = "--args--" ] && shift
     local nofile mem
-    read -r nofile mem <<< "$(held_conn_limits "$profile")"
+    read -r nofile mem <<< "$(held_conn_limits)"
     local -a prefix
     if [ "$GCANNON_MODE" = "native" ]; then
         prefix=(taskset -c "$GCANNON_CPUS" env LD_LIBRARY_PATH=/usr/lib "$GCANNON")
@@ -223,19 +265,11 @@ _gcannon_hold_run() {
     if [ -n "${CONTAINER_NAME:-}" ]; then
         cpu_stat=$(_cgroup_cpu_path "$CONTAINER_NAME" 2>/dev/null) || cpu_stat=""
     fi
-    # Kernel memory per connection: both sockets and a conntrack entry, and
-    # over TLS a kernel TLS context on each side that uses one (gcannon's
-    # always, the server's when it offloads too).
+    # Kernel memory per connection: both sockets and a conntrack entry.
     local kernel_kib=8
-    [ "$profile" = "connections-1m-tls" ] && kernel_kib=16
-    # The whole run's ceiling: one window after a warmup, or a step ramp's every
-    # step at its slowest, measured twice.
-    local limit=$(( warm + CONN5M_SETTLE + 20 + 300 ))
-    case "$profile" in
-        connections-1m|connections-1m-tls)
-            local steps=$(( (conns - CONN_RAMP_START + CONN_RAMP_STEP - 1) / CONN_RAMP_STEP + 1 ))
-            limit=$(( steps * (warm + CONN_RAMP_SETTLE + CONN_RAMP_TRIES * CONN_RAMP_WINDOW) + 300 )) ;;
-    esac
+    # The whole run's ceiling: the step ramp's every step at its slowest.
+    local steps=$(( (conns - CONN_RAMP_START + CONN_RAMP_STEP - 1) / CONN_RAMP_STEP + 1 ))
+    local limit=$(( steps * (warm + CONN_RAMP_SETTLE + CONN_RAMP_TRIES * CONN_RAMP_WINDOW) + 300 ))
     timeout "$limit" python3 "$SCRIPT_DIR/conn_hold.py" \
         --profile "$profile" --conns "$conns" --rate "$rate" --port "$hport" \
         --probe "127.0.0.2,127.0.0.$addrs" --span "127.0.0.1-127.0.0.$addrs" \
@@ -246,9 +280,9 @@ _gcannon_hold_run() {
 
 # ── Parse output ────────────────────────────────────────────────────────────
 
-# The held-connection profiles: the fixed-rate keys benchmark.sh reads (the same ones
-# zrk_parse emits for the latency profiles), from conn_hold.py's summary, and on the
-# ramped ones how far the ramp got and the server's memory at that step.
+# The held-connection profile: the fixed-rate keys benchmark.sh reads (the same ones
+# zrk_parse emits for the latency profiles), from conn_hold.py's summary, and how far
+# the ramp got and the server's memory at that step.
 _gcannon_hold_parse() {
     python3 - "$1" <<'PY'
 import json, sys
@@ -291,15 +325,109 @@ if d.get("hold_error"):
 PY
 }
 
+# uneven-con: gcannon's --json report, whose figures are the second window's (the
+# one with all but two of the server's CPUs quiet), and its skew block: the first
+# window's rate, the ratio of the two, and what went quiet. With window_cpu.py's
+# server_cpu, the server's CPU over each window: the second's replaces the
+# whole run's sampled average (cpu_pct_window, cpu_usec_window). Fails without
+# the skew block, which is what a gcannon older than 0.13.0 leaves out.
+_gcannon_skew_parse() {
+    python3 - "$1" <<'PY'
+import json, sys
+raw = sys.argv[1]
+s, e = raw.find("{"), raw.rfind("}")
+try:
+    d = json.loads(raw[s:e + 1]) if s >= 0 and e > s else {}
+except ValueError:
+    d = {}
+k = d.get("skew")
+if not k:
+    lines = [l for l in raw.splitlines() if l.strip()]
+    sys.stderr.write("[gcannon] no skew report in the output (uneven-con needs gcannon >= 0.13.2): %s\n"
+                     % (lines[0][:300] if lines else "<empty>"))
+    sys.exit(1)
+lat = d.get("latency_us") or {}
+st = d.get("status") or {}
+# gcannon's rps counts every answer; this one the 2xx alone (MIN_2XX_SHARE,
+# scripts/lib/common.sh), times their share. The first window's even_rps has no
+# status classes to take them from.
+answered = d.get("responses") or 0
+print("rps=%d" % round((d.get("rps") or 0) * ((st.get("2xx") or 0) / answered if answered else 0)))
+print("avg_lat=%.1fus" % (lat.get("avg") or 0))
+print("p50_lat=%.1fus" % (lat.get("p50") or 0))
+print("p99_lat=%.1fus" % (lat.get("p99") or 0))
+print("p999_lat=%.1fus" % (lat.get("p999") or 0))
+print("reconnects=%d" % (d.get("reconnects") or 0))
+print("bandwidth=%.2fMB/s" % ((d.get("bandwidth_bps") or 0) / 1e6))
+for c in ("2xx", "3xx", "4xx", "5xx"):
+    print("status_%s=%d" % (c, st.get(c) or 0))
+print("duration=%.0fs" % (d.get("elapsed_sec") or 0))
+even = k.get("even") or {}
+print("even_rps=%d" % round(even.get("rps") or 0))
+print("even_p99_lat=%.1fus" % (even.get("p99_us") or 0))
+print("skew_ratio=%.4f" % (k.get("ratio") or 0))
+print("skew_cpus=%d" % (k.get("cpus") or 0))
+print("skew_cpus_quiet=%d" % (k.get("cpus_quiet") or 0))
+print("skew_connections_quiet=%d" % (k.get("connections_quiet") or 0))
+print("skew_connections_unplaced=%d" % (k.get("connections_unplaced") or 0))
+print("skew_agreement=%.4f" % (k.get("agreement") or 0))
+print("skew_quiet_closed=%d" % (k.get("quiet_closed_by_server") or 0))
+print("skew_busy_closed=%d" % (k.get("busy_closed_by_server") or 0))
+cpu = d.get("server_cpu") or {}
+sk, ev = cpu.get("skewed"), cpu.get("even")
+if sk and sk.get("sec"):
+    print("cpu_usec_window=%d" % sk["usec"])
+    print("cpu_pct_window=%.1f" % (100.0 * sk["usec"] / (sk["sec"] * 1e6)))
+if ev and ev.get("sec"):
+    print("even_cpu_pct=%.1f" % (100.0 * ev["usec"] / (ev["sec"] * 1e6)))
+    answered = (even.get("rps") or 0) * (even.get("sec") or 0)
+    if answered > 0:
+        print("even_cpu_per_req_us=%.2f" % (ev["usec"] / answered))
+PY
+}
+
 # Usage: gcannon_parse <endpoint> <output>
 # Echoes KEY=VALUE lines. Caller reads into an assoc array.
+# json: the verdict of scripts/json_checker.py, the last line of the output. A
+# run counts only if the checker read at least JSON_CHECK_MIN answers while
+# the load ran and every one was right.
+_gcannon_json_check() {
+    python3 - "$1" "$JSON_CHECK_MIN" <<'PY'
+import json, sys
+raw, least = sys.argv[1], int(sys.argv[2])
+line = next((l for l in reversed(raw.splitlines()) if l.startswith("JSONCHECK ")), None)
+if line is None:
+    sys.stderr.write("[json] no verdict from scripts/json_checker.py in the output\n")
+    sys.exit(1)
+v = json.loads(line[len("JSONCHECK "):])
+if v.get("wrong"):
+    sys.stderr.write("[json] %d of %d answers checked during the run were wrong, first: %s\n"
+                     % (v["wrong"], v["checked"], v.get("first_wrong")))
+    sys.exit(1)
+if v.get("checked", 0) < least:
+    hint = " (json needs gcannon >= 0.15.0: --raw-dir, --seed)" if "Usage: gcannon" in raw else ""
+    sys.stderr.write("[json] only %d answers checked during the run, fewer than %d: %s%s\n"
+                     % (v.get("checked", 0), least, v.get("first_error"), hint))
+    sys.exit(1)
+sys.stderr.write("[json] %d answers checked during the run, every one right\n" % v["checked"])
+PY
+}
+
 gcannon_parse() {
     local endpoint="$1" output="$2"
 
+    if [ "$endpoint" = "json" ]; then
+        _gcannon_json_check "$output" || return 1
+    fi
+
     case "$endpoint" in
-        connections-5m|connections-1m-tls|connections-1m)
+        connections-1m)
             _gcannon_hold_parse "$output"
             return 0
+            ;;
+        uneven-con)
+            _gcannon_skew_parse "$output"
+            return $?
             ;;
     esac
 

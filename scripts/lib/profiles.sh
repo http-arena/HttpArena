@@ -22,7 +22,6 @@ DB_THREADS="${DB_THREADS:-32}"
 
 declare -A PROFILES=(
     [baseline]="1|0|0-31,64-95|4096|"
-    [pipelined]="16|0|0-31,64-95|4096|pipeline"
     [limited-conn]="1|10|0-31,64-95|4096|"
     # Async: GET /delay/10 (requests/async-delay.raw), a flat 10ms wait over
     # 32000 held connections (req_per_conn=0), so every one of them is a
@@ -77,33 +76,6 @@ declare -A PROFILES=(
     # poll loops, timers, background GC, wakeups. A busy box amortises those
     # away; this one does not.
     [latency-10k]="1|0|0-31,64-95|1024|latency-10k"
-    # Connections-5M: five million keep-alive connections held at once, with
-    # the baseline GET paced at 1.25M req/s across them (GCANNON_RATE_CONNECTIONS_5M)
-    # - one request per connection every four seconds. At that rate the work
-    # per request is a fraction of what a fast server carries on this cpuset,
-    # so what separates entries is what holding the rest of the fleet costs:
-    # memory per connection, the CPU a request carries while the others wait,
-    # and the tail once a heap, a timer wheel or a poll set is that large.
-    # Measured on gcannon's window after the whole fleet is connected.
-    #
-    # One source address can open about 64.5K connections to one destination
-    # (the async comment above), so gcannon spreads the fleet over the
-    # loopback addresses 127.0.0.1 .. 127.0.0.160 (--addr-span), 31,250 on
-    # each - the density the million-connection runs proved. An entry must
-    # listen on 0.0.0.0 or [::] to subscribe; validate.sh checks it, and
-    # scripts/conn_hold.py probes it before the run. Needs gcannon >= 0.8.2.
-    # Opt-in and reference-only while the first field is measured.
-    #
-    # Not zrk: even 3.0.2 keeps ~41 KiB per connection, ~200 GiB for five
-    # million. gcannon holds one in ~3.3 KiB.
-    [connections-5m]="1|0|0-31,64-95|5000000|connections-5m"
-    # CON-1M-TLS: CON-1M (below) over TLS 1.3 on the h1 TLS port (8081): every
-    # connection handshakes once, then carries its requests encrypted. gcannon
-    # hands each session to kernel TLS after the handshake, so its side costs
-    # what a plaintext connection does plus the kernel's record state; what the
-    # server keeps per TLS session is the point. gcannon paces the handshakes to
-    # the server: a --connect-limit slot is held until its handshake is done.
-    [connections-1m-tls]="1|0|0-31,64-95|1000000|connections-1m-tls"
     # CON-1M: how many keep-alive connections a server holds, up to a million.
     # gcannon's step ramp (tools/gcannon.sh) opens 1,024 connections, then 100K
     # more a step, each connection sending the baseline GET once every four
@@ -115,11 +87,40 @@ declare -A PROFILES=(
     # entry is scored on how many it held, times what
     # holding them cost at that step (latency_score.RAMPED): CPU per request,
     # memory per connection, p50 and p99. The million is the ceiling, the last
-    # step. Spread over 127.0.0.1-.32, 31,250 to an address; scripts/conn_hold.py
+    # step. Spread over 127.0.0.1-.32, 31,250 to an address, so an entry must
+    # listen on 0.0.0.0 or [::] (validate.sh checks it); scripts/conn_hold.py
     # owns everything around the load. Needs gcannon >= 0.12.0 (--ramp-p99 with
-    # --rate, --ramp-tries). CON-5M is reference-only and runs only for the entries on
-    # scripts/connections-5m-allowlist.json.
+    # --rate, --ramp-tries).
     [connections-1m]="1|0|0-31,64-95|1000000|connections-1m"
+    # Uneven-con: the baseline GET on 64,000 keep-alive connections in a closed
+    # loop, run twice. After 5 s of load, a 10 s window with every connection
+    # busy; then the connections of all but two of the server's CPUs go quiet - open,
+    # sending nothing - and after 10 s more the same window on the rest. gcannon
+    # finds which CPU serves each connection from SO_INCOMING_CPU (>= 0.13.2,
+    # --skew; tools/gcannon.sh). A server that keeps each connection on the
+    # event loop that accepted it is left with two loops busy, and 1,024
+    # connections stay busy for every server; one
+    # that moves work between threads still uses every CPU. The rps and the CPU
+    # are the second window's (the server's CPU is read over each window at
+    # gcannon's marks); the row also keeps the first's and the ratio of the two.
+    # Reference-only.
+    [uneven-con]="1|0|0-31,64-95|64000|uneven-con"
+    # JSON: POST /json?k=<k> over HTTP/1.1. The body is a JSON document of 2
+    # to 24 KiB whose structure the server does not know in advance; it parses
+    # it into its dynamic JSON type, reverses every array in it and rotates it
+    # right by k, and sends the document back, so reading, changing and
+    # writing JSON are all measured, not an echo. The corpus is 4096 requests
+    # with thousands of structures, written from a fixed seed into
+    # requests/json/ before the profile runs and checked against its
+    # fingerprint (scripts/json_bodies.py); k and every record's id are a
+    # random 9-digit number on each request, from a fixed seed (gcannon >=
+    # 0.15.0), so the work is the same every run and no answer can be kept.
+    # scripts/json_checker.py checks answers while the load runs, and a run
+    # with a wrong one does not count. A connection sends 25 requests, then
+    # reconnects and moves on to the next one. One warm-up round, then RUNS
+    # runs of 15 s (PROFILE_WARMUP, PROFILE_DURATION below). Scored, at weight
+    # 0 for its first week (NEW_TESTS in gen_leaderboard_data.py).
+    [json]="1|25|0-31,64-95|4096|json"
     [json-comp]="1|0|0-31,64-95|4096,16384|json-compressed"
     [json-tls]="1|0|0-31,64-95|4096|json-tls"
     # 8Gbit: 100 KB up and the same 100 KB back, over TLS. The only profile
@@ -157,8 +158,8 @@ declare -A PROFILES=(
 )
 
 PROFILE_ORDER=(
-    baseline pipelined limited-conn
-    json-comp json-tls
+    baseline limited-conn
+    json json-comp json-tls
     8gbit
     static-tls async-db
     fortunes
@@ -170,23 +171,37 @@ PROFILE_ORDER=(
     unary-grpc unary-grpc-tls
     echo-ws echo-ws-pipeline echo-ws-limited
     latency-1m latency-10k
+    # Near the end for async's reason below: its 64,000 connections sit in
+    # TIME_WAIT for a minute after it, so it goes where async already makes
+    # the next profile wait out the same.
+    uneven-con
     # Last on purpose. It closes ~49K sockets at exit and every one sits in
     # TIME_WAIT for the kernel's fixed ~60s, so anything scheduled after it
     # starts against a nearly full port table.
     async
-    # After even that, for the same reason a hundred times over: millions of
-    # sockets closing at once, and millions of conntrack entries ageing out.
-    connections-5m
-    connections-1m-tls
+    # After even that, for the same reason on a larger scale: a million
+    # connections closing at once, and their conntrack entries ageing out.
     connections-1m
 )
 
-# The held-connection profiles. Everything the harness does around their load
+# Run plans that differ from the default, which is RUNS runs of DURATION
+# (common.sh), best kept, with nothing before them. PROFILE_DURATION is the
+# length of each run; PROFILE_WARMUP is how many discarded rounds of the same
+# load go first, to bring a JIT, a pool or a cache to where it serves under
+# load before anything is measured. Both are read by run_one in benchmark.sh.
+declare -A PROFILE_DURATION=(
+    [json]=15s
+)
+declare -A PROFILE_WARMUP=(
+    [json]=1
+)
+
+# The held-connection profile. Everything the harness does around its load
 # (host limits, the server's fd and memory caps, the window CPU, the held
-# count) is the same for all three; only the generator and the scale differ.
+# count) is gated on this.
 held_conn_profile() {
     case "$1" in
-        connections-5m|connections-1m-tls|connections-1m) return 0 ;;
+        connections-1m) return 0 ;;
     esac
     return 1
 }
