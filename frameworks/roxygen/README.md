@@ -45,5 +45,11 @@ From the repository root on Linux with Docker Engine installed, run
 ```bash
 ./scripts/validate.sh roxygen
 ./scripts/benchmark-lite.sh roxygen baseline-h3,static-h3
-./scripts/benchmark-lite.sh roxygen baseline-h2,static-h2,baseline-h2c,json-h2c
+./scripts/benchmark-lite.sh roxygen baseline-h2,static-h2
+```
+
+The lite host skips h2c. On a host configured for the full benchmark, run
+
+```bash
+./scripts/benchmark.sh roxygen baseline-h2c,json-h2c
 ```
