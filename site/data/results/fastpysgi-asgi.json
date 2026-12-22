@@ -1,26 +1,6 @@
 {
   "framework": "fastpysgi-asgi",
   "results": {
-    "async-db-1024": {
-      "framework": "fastpysgi-asgi",
-      "language": "Python",
-      "rps": 146479,
-      "avg_latency": "6.51ms",
-      "p99_latency": "59.60ms",
-      "cpu": "6728.8%",
-      "memory": "1.7GiB",
-      "connections": 1024,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 1,
-      "bandwidth": "565.24MB/s",
-      "input_bw": "9.78MB/s",
-      "reconnects": 58268,
-      "status_2xx": 1464792,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "baseline-4096": {
       "framework": "fastpysgi-asgi",
       "language": "Python",
@@ -164,26 +144,6 @@
       "input_bw": "62.26MB/s",
       "reconnects": 401058,
       "status_2xx": 4029867,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
-    "pipelined-4096": {
-      "framework": "fastpysgi-asgi",
-      "language": "Python",
-      "rps": 1541772,
-      "avg_latency": "42.47ms",
-      "p99_latency": "77.00ms",
-      "cpu": "6720.6%",
-      "memory": "799.0MiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "242.54MB/s",
-      "input_bw": "",
-      "reconnects": 0,
-      "status_2xx": 7708863,
       "status_3xx": 0,
       "status_4xx": 0,
       "status_5xx": 0

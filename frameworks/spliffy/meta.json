@@ -15,8 +15,7 @@
   "website": "https://srfnstack.github.io/spliffy/",
   "enabled": true,
   "tests": [
-    "baseline", "latency-1m", "latency-10k", "latency-500k-8cpu",
-    "pipelined",
+    "baseline", "latency-1m", "latency-10k",
     "limited-conn",
     "async",
     "json-comp",

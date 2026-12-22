@@ -1,0 +1,55 @@
+{
+  "display_name": "valk",
+  "language": "Valk",
+  "type": "experimental",
+  "mode": "standard",
+  "completeness": {
+    "routing": true,
+    "middleware": true,
+    "request": true,
+    "response": true
+  },
+  "engine": "valk.http",
+  "description": "Valk's standard library HTTP/1.1, HTTP/2, HTTP/3 and WebSocket server (io_uring with epoll fallback), built-in router, JSON serializer, template engine, static file server, response compression, valk-grpc, valk-postgres and valk-protobuf.",
+  "repo": "https://github.com/valk-lang/valk",
+  "website": "https://valk-lang.dev",
+  "enabled": true,
+  "tls_check": true,
+  "resilience": true,
+  "spec": [
+    "h1",
+    "h2",
+    "h3",
+    "ws"
+  ],
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "async",
+    "uneven-con",
+    "connections-1m",
+    "latency-1m",
+    "latency-10k",
+    "json",
+    "json-comp",
+    "json-tls",
+    "8gbit",
+    "static-tls",
+    "async-db",
+    "fortunes",
+    "baseline-h2",
+    "static-h2",
+    "baseline-h2c",
+    "json-h2c",
+    "baseline-h3",
+    "static-h3",
+    "unary-grpc",
+    "unary-grpc-tls",
+    "echo-ws",
+    "echo-ws-pipeline",
+    "echo-ws-limited"
+  ],
+  "maintainers": [
+    "0xlorenz"
+  ]
+}

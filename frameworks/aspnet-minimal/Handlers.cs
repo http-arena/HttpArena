@@ -2,6 +2,9 @@
 using HttpArena.Services;
 using HttpArena.Types;
 using System.Buffers;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 static class Handlers
 {
@@ -67,6 +70,61 @@ static class Handlers
         await ctx.Response.Body.WriteAsync(body);
     }
 
+    // /spec, the compliance route. GET answers a fixed body of at least five
+    // bytes - h2spec skips a flow-control test below that. Kestrel drops the
+    // body itself when the same handler answers HEAD.
+    // POST /parse — actually parse the request body with the framework's standard
+    // facilities (the resilience suite's parser-differential target). JSON goes
+    // through System.Text.Json (depth cap), form/multipart through ReadFormAsync
+    // (value-count cap), and anything else is buffered after request decompression.
+    public static async Task<IResult> Parse(HttpContext ctx)
+    {
+        var ct = ctx.Request.ContentType ?? "";
+        if (ct.Contains("application/json", StringComparison.OrdinalIgnoreCase))
+        {
+            using var doc = await JsonDocument.ParseAsync(ctx.Request.Body);
+            _ = doc.RootElement.ValueKind;
+        }
+        else if (ctx.Request.HasFormContentType)   // urlencoded or multipart/form-data
+        {
+            var form = await ctx.Request.ReadFormAsync();
+            _ = form.Count + form.Files.Count;
+        }
+        else
+        {
+            // Any other body (e.g. a compressed octet-stream): buffer the whole
+            // decompressed body — exercises request decompression + whole-body buffering.
+            using var ms = new MemoryStream();
+            await ctx.Request.Body.CopyToAsync(ms);
+        }
+        // Fixed text response (no JSON serialization, AOT-safe) — the suite doesn't
+        // check the body, only that the parse above ran.
+        return Results.Text("ok", "text/plain");
+    }
+
+    public static IResult SpecText() => Results.Text("spec ok", "text/plain");
+
+    public static async Task SpecOptions(HttpContext ctx)
+    {
+        await ctx.Request.Body.CopyToAsync(Stream.Null);
+        ctx.Response.Headers.Allow = "GET, HEAD, POST, OPTIONS";
+        ctx.Response.ContentLength = 0;
+    }
+
+    // Every request header as Kestrel stored it, one "Name: Value" line each.
+    // The probe's normalization tests read this back to see what happened to
+    // a malformed header name.
+    public static async Task SpecHeaders(HttpContext ctx)
+    {
+        await ctx.Request.Body.CopyToAsync(Stream.Null);
+        var sb = new StringBuilder();
+        foreach (var (name, values) in ctx.Request.Headers)
+            foreach (var value in values)
+                sb.Append(name).Append(": ").Append(value).Append('\n');
+        ctx.Response.ContentType = "text/plain";
+        await ctx.Response.WriteAsync(sb.ToString());
+    }
+
     public static IResult Json(int count, DatasetService dataset, int m = 1)
     {
         var response = dataset.GetItems(count, m);
@@ -75,6 +133,28 @@ static class Handlers
             return TypedResults.Problem("Dataset not loaded");
 
         return TypedResults.Ok(response);
+    }
+
+    // POST /json?k=<k> (the json profile): the body is a JSON document of any
+    // structure, read into System.Text.Json's mutable document model, every
+    // array in it reordered by k (JsonArrays), and written back from it. Parsed
+    // here rather than bound as a JsonNode parameter: a bound one is built with
+    // the app's web defaults, whose case-insensitive keys turn an object holding
+    // both "Name" and "name" into a 500. A JsonElement is read-only. A body that
+    // is not JSON is a 400.
+    public static async Task<IResult> JsonPost(HttpRequest request, long k)
+    {
+        JsonNode? doc;
+        try
+        {
+            doc = await JsonNode.ParseAsync(request.Body);
+        }
+        catch (JsonException)
+        {
+            return TypedResults.BadRequest();
+        }
+        JsonArrays.Reorder(doc, k);
+        return TypedResults.Json(doc, AppJsonContext.Default.JsonNode);
     }
 
     public static async Task<IResult> AsyncDatabase(ItemService items, double min = 10, double max = 50, int limit = 50)

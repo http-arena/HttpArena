@@ -1,0 +1,17 @@
+[package]
+name = "httparena-ntex-grpc"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+
+[dependencies]
+mimalloc = { version = "0.1", default-features = false, features = ["v2"] }
+ntex = { version = "4.13", default-features = false, features = ["rustls"] }
+ntex-grpc = "4.3"
+ntex-tls = { version = "4.12", features = ["rustls-ring"] }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "fat"
+panic = "abort"

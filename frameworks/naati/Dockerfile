@@ -1,0 +1,59 @@
+ARG NAATI_REF=v0.1.14
+
+FROM debian:trixie AS build
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential \
+      ca-certificates \
+      clang \
+      cmake \
+      curl \
+      git \
+      gzip \
+      libclang-rt-dev \
+      libcrypt-dev \
+      libpcre2-dev \
+      lld \
+      llvm \
+      nghttp2-client \
+      ninja-build \
+      openssl \
+      perl \
+      wrk \
+    && rm -rf /var/lib/apt/lists/*
+
+ARG NAATI_REF
+WORKDIR /src
+RUN git clone --depth 1 --branch "${NAATI_REF}" https://github.com/malotho/naati.git . \
+    && tools/build-goose.sh \
+    && tools/build-awslc.sh \
+    && tools/build-zlib-ng.sh \
+    && tools/build-libdeflate.sh
+
+COPY harena.goose src/http/harena.goose
+COPY wire-module.pl /tmp/wire-module.pl
+COPY pgo-train-arena.sh /tmp/pgo-train-arena.sh
+RUN perl /tmp/wire-module.pl \
+    && rm -f src/core/build_conf.goose \
+    && TLS_BACKEND=awslc ZLIB_BACKEND=zlib-ng USE_LIBDEFLATE=1 make pgo \
+      PGO_TRAIN=/tmp/pgo-train-arena.sh \
+      PREFIX=/etc/naati \
+      CONF_PATH=/etc/naati/naati.conf \
+      ERROR_LOG_PATH=/dev/stderr \
+      PID_PATH=/run/naati.pid
+
+FROM debian:trixie-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates \
+      libcrypt1 \
+      libpcre2-8-0 \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /etc/naati /run
+
+COPY --from=build /src/build/sbin/nginx-pgo /usr/sbin/naati
+COPY naati.conf /etc/naati/naati.conf
+
+EXPOSE 8080 8081 8082 8443/tcp 8443/udp 9000
+
+CMD ["sh", "-c", "exec /usr/sbin/naati -c /etc/naati/naati.conf -g \"worker_processes $(nproc);\""]

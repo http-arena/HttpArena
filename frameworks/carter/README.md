@@ -4,9 +4,9 @@ Carter 10 on ASP.NET Core and Kestrel, default configuration.
 
 ## Stack
 
-- **Language:** C# / .NET 10
+- **Language:** C# / .NET 11
 - **Framework:** Carter 10 (routing modules over ASP.NET Core)
-- **Build:** Multi-stage, self-contained, `runtime-deps:10.0`
+- **Build:** Multi-stage, self-contained, `runtime-deps:11.0`
 
 ## Endpoints
 
@@ -16,6 +16,7 @@ Carter 10 on ASP.NET Core and Kestrel, default configuration.
 | `/baseline11` | POST | Sums query parameters + request body |
 | `/json/{count}?m=N` | GET | First `count` dataset items with `total = price * quantity * m` |
 | `/echo` | POST | Returns the request body back verbatim |
+| `/spec`, `/spec/headers` | GET, HEAD, OPTIONS, POST | The compliance route ([contract](https://http-arena.com/docs/test-profiles/compliance/)) for the h1 and h2 suites |
 
 The same routes are served over TLS on port 8081 for `json-tls`.
 

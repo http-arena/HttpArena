@@ -16,9 +16,8 @@
   "tests": [
     "baseline",
     "latency-1m",
-    "latency-10k", "latency-500k-8cpu",
+    "latency-10k",
     "async",
-    "pipelined",
     "limited-conn",
     "json-comp",
     "json-tls",
@@ -38,7 +37,8 @@
     "echo-ws-pipeline",
     "echo-ws-limited",
     "gateway-64",
-    "gateway-h3"
+    "gateway-h3",
+    "production-stack"
   ],
   "maintainers": [
     "jbr"

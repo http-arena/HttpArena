@@ -10,7 +10,6 @@
   "enabled": true,
   "tests": [
     "baseline",
-    "pipelined",
     "limited-conn",
     "json-comp",
     "json-tls",
@@ -18,7 +17,6 @@
     "static-tls",
     "latency-1m",
     "latency-10k",
-    "latency-500k-8cpu",
     "baseline-h2",
     "static-h2",
     "baseline-h2c",

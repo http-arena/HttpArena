@@ -58,16 +58,11 @@ const itemShape = (r) => ({
 });
 const ITEM_COLUMNS = 'id, name, category, price, quantity, active, tags, rating_score, rating_count';
 
-// Only literals, so listen() compiles it to a uWS declarative response.
-// https://fulmine.sndesign.it/examples/fast-routes
-app.get('/pipeline', (req, res) => {
-    res.type('text/plain').send('ok');
-});
-
 // GET and POST registered apart: each one goes native on uWS, and the GET reads no header.
-app.get('/baseline11', (req, res) => {
+const baseline = (req, res) => {
     res.type('text/plain').send(String(sumQuery(req.query)));
-});
+};
+app.get('/baseline11', baseline);
 
 // the load generator sends no Content-Type, so the parser reads any body
 app.post('/baseline11', readText, (req, res) => {
@@ -103,10 +98,38 @@ const registerJsonRoute = (target, path = '/json/:count', ...before) => target.g
     res.json({ items, count });
 });
 
-const registerEchoRoute = (target) => target.post('/echo', readRaw, (req, res) => {
-    // an empty body leaves req.body unset
-    res.type('application/octet-stream').send(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
+// The json profile: every array, at every depth, reversed and then rotated right by k.
+const reorder = (value, k) => {
+    if (Array.isArray(value)) {
+        const n = value.length;
+        const r = n ? k % n : 0;
+        const out = new Array(n);
+        for (let i = 0; i < n; i++) out[i] = reorder(value[i < r ? r - 1 - i : n - 1 - i + r], k);
+        return out;
+    }
+    if (value !== null && typeof value === 'object') {
+        for (const key of Object.keys(value)) value[key] = reorder(value[key], k);
+    }
+    return value;
+};
+
+// express.json() reads an empty body, or only a byte order mark, as {}: here it is a 400.
+const notEmpty = (req, res, buf) => {
+    if (buf.length === 0 || (buf.length === 3 && buf.toString('hex') === 'efbbbf')) {
+        throw Object.assign(new Error('empty body'), { status: 400 });
+    }
+};
+app.post('/json', express.json({ limit: '1mb', verify: notEmpty }), (req, res) => {
+    const k = Number(req.query.k);
+    if (!Number.isInteger(k) || k < 0) return res.status(400).end();
+    res.json(reorder(req.body, k));
 });
+
+// an empty body leaves req.body unset
+const echo = (req, res) => {
+    res.type('application/octet-stream').send(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
+};
+const registerEchoRoute = (target) => target.post('/echo', readRaw, echo);
 
 // The .br and .gz files on disk are served when the client accepts them.
 // https://fulmine.sndesign.it/examples/static-precompressed
@@ -216,14 +239,54 @@ app.get('/fortunes', async (req, res) => {
     });
 }
 
+// /spec, the compliance route: Http11Probe reads it on 8080, h2spec on 8082 and 8443.
+// HEAD goes to the GET handler, as on Express.
+const specHeaders = (req, res) => {
+    const raw = req.rawHeaders;
+    let out = '';
+    for (let i = 0; i < raw.length; i += 2) out += raw[i] + ': ' + raw[i + 1] + '\n';
+    res.type('text/plain').send(out);
+};
+app.get('/spec', (req, res) => {
+    res.type('text/plain').send('spec ok');
+});
+app.options('/spec', readRaw, (req, res) => {
+    res.set('allow', 'GET, HEAD, POST, OPTIONS').end();
+});
+app.post('/spec', readRaw, echo);
+app.get('/spec/headers', specHeaders);
+app.post('/spec/headers', readRaw, specHeaders);
+// OPTIONS * asks about the server, not a path: µWS lets it through since v20.72, Express has no
+// route for it. A RegExp is the only way to write "*" alone, after the other OPTIONS routes.
+app.options(/^\*$/, (req, res) => {
+    res.set('allow', 'GET, HEAD, POST, OPTIONS').end();
+});
+
+// /parse, for the resilience suite: each body goes through the parser of its type. The limits
+// are the parsers' defaults, a body over them is a 413 and an invalid one a 400.
+app.post('/parse',
+    express.json(), express.urlencoded(), express.multipart(), express.raw({ type: () => true }),
+    (req, res) => {
+        res.type('text/plain').send('ok');
+    });
+
 // No error middleware on purpose: one anywhere in the app takes the fast paths off every route,
 // and the final handler already answers 400, 404 and 413 with the status the profiles expect.
 
 // app.uwsApp.ws and not app.ws: the echo needs no Request object on the upgrade.
 // https://fulmine.sndesign.it/websockets
+// 64 KB: the Autobahn cases of the spec suite echo messages up to that size.
+// A client that stops reading is closed when a send goes over the backpressure limit, so its
+// queue does not grow in the kernel. end() calls dropped again, hence the set.
+const ending = new WeakSet();
 app.uwsApp.ws('/ws', {
-    maxPayloadLength: 16 * 1024,
-    message: (ws, message, isBinary) => ws.send(message, isBinary)
+    maxPayloadLength: 64 * 1024,
+    message: (ws, message, isBinary) => ws.send(message, isBinary),
+    dropped: (ws) => {
+        if (ending.has(ws)) return;
+        ending.add(ws);
+        ws.end();
+    }
 });
 
 // json-tls, static-tls and 8gbit over TLS on 8081, when the harness mounts the certs.
@@ -232,6 +295,7 @@ const tlsApp = (dir) => {
     const target = configure(express({
         uwsOptions: { key_file_name: dir + '/server.key', cert_file_name: dir + '/server.crt' }
     }));
+    target.get('/baseline11', baseline);
     registerJsonRoute(target);
     registerStaticRoute(target);
     registerEchoRoute(target);
@@ -275,13 +339,19 @@ if (hasPair('/certs-tls')) {
         setInterval(() => {
             const now = pairStamp();
             if (!now || now === stamp) return;
-            stamp = now;
             const next = tlsApp('/certs-tls');
-            next.listen(9000, (e) => {
-                if (e) return;
-                live.close();
-                live = next;
-            });
+            try {
+                next.listen(9000, (e) => {
+                    if (e) return;
+                    live.close();
+                    live = next;
+                });
+            } catch {
+                // listen() builds the SSL context: mid-swap the key and the certificate do not
+                // match yet and it throws, so the next tick tries again
+                return;
+            }
+            stamp = now;
         }, 1000).unref();
     });
 }

@@ -7,7 +7,8 @@ use std::{cell::OnceCell, str::FromStr, sync::OnceLock, time::Duration};
 use deadpool::unmanaged::{Object, Pool};
 use ntex::web::{self, HttpResponse};
 use serde::Serialize;
-use tokio_postgres::{Client, Config, NoTls, Row, Statement, config::Host, types::ToSql};
+use tokio_postgres::types::ToSql;
+use tokio_postgres::{Client, Config, NoTls, Row, Statement, config::Host};
 
 const QUERY: &str = "SELECT id, name, category, price, quantity, active, tags, rating_score, \
                      rating_count FROM items WHERE price BETWEEN $1 AND $2 LIMIT $3";
@@ -19,8 +20,8 @@ const NOT_CONNECTED_RETRIES: u32 = 5;
 const NOT_CONNECTED_DELAY: Duration = Duration::from_millis(200);
 
 /// Workers sharing `DATABASE_MAX_CONN`, recorded by `main` before they start.
-/// ntex pins each worker thread to one CPU, so `available_parallelism()` on a
-/// worker returns 1 and would size every worker's pool to the whole limit.
+/// A worker pinned to one CPU sees `available_parallelism()` of 1, which would
+/// size every worker's pool to the whole limit.
 static WORKERS: OnceLock<usize> = OnceLock::new();
 
 thread_local! {
@@ -259,10 +260,11 @@ pub async fn async_db(query: web::types::Query<Vec<(String, String)>>) -> HttpRe
         return HttpResponse::InternalServerError().build();
     };
     let items: Vec<_> = rows.iter().map(item).collect();
-    HttpResponse::Ok().json(&DbList {
+    let list = DbList {
         count: items.len(),
         items,
-    })
+    };
+    HttpResponse::Ok().json(&list)
 }
 
 #[cfg(test)]

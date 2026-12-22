@@ -13,46 +13,54 @@ ntex 4 on its native runtime.
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/baseline11` | GET | Sums query parameter values |
-| `/baseline11` | POST | Sums query parameters + request body |
-| `/baseline2` | GET | Sums query parameter values (h2 on 8443) |
+| `/baseline11` | GET | Sums the `a` and `b` query parameters |
+| `/baseline11` | POST | Sums the `a` and `b` query parameters + request body |
 | `/pipeline` | GET | Returns `ok` |
 | `/delay/{ms}` | GET | Asynchronously waits `ms` milliseconds and returns the delay |
-| `/json/{count}?m=N` | GET | First `count` dataset items with `total = price * quantity * m` |
+| `/json?k=N` | POST | Reverses every array in the posted JSON document, then rotates each right by `N` places |
+| `/json/{count}?m=N` | GET | First `count` dataset items with `total = price * quantity * m` (`m` defaults to 1) |
 | `/echo` | POST | Returns the request body back verbatim |
 | `/static/{name}` | GET | Serves `/data/static/{name}` from disk, preferring a `.br`/`.gz` sibling |
 | `/async-db?min=&max=&limit=` | GET | Items with `price` in range from Postgres, up to `limit` (1-50) |
 | `/fortunes` | GET | Fortune rows from Postgres plus a runtime row, sorted and rendered as HTML |
+| `/spec`, `/spec/headers` | GET, HEAD, OPTIONS, POST | The compliance route ([contract](https://http-arena.com/docs/test-profiles/compliance/)) for the h1 suite; `ntex-h2` serves it on `:8443` and `:8082` for the h2 suite |
+| `/parse` | POST | The resilience suite's parser sink ([contract](https://http-arena.com/docs/test-profiles/resilience/attacks/)): JSON and forms through the `Json` and `Form` extractors at their default limits, any other body through `Bytes`, all decoded from `Content-Encoding` |
 
 The same routes are served over TLS with HTTP/1.1 on port 8081 (`json-tls`,
-`static-tls`, `8gbit`) and with h2 on port 8443 (`baseline-h2`, `static-h2`).
+`static-tls`, `8gbit`). The h2 profiles (`baseline-h2`, `static-h2`) are served
+by the `ntex-h2` entry.
 
 ## Notes
 
-- Default worker count and HTTP settings; backlog 1024 and 8 accept threads,
-  each with its own `SO_REUSEPORT` listener. The server is assembled with
-  `ntex::server::build()` because `web::HttpServer` does not expose the accept
-  thread count
-- Timer resolution is 2 ms instead of the default 16 ms
-- Write buffers use 4 KiB pages on 8080, where responses are small and larger
-  bodies are appended as separate pages without copying, and 16 KiB pages on
-  the TLS ports to match rustls record sizes
+- Client timeout (first request) and keep-alive raised to 10 s from ntex's
+  1 s and 5 s defaults, the connection profiles leave a connection idle for
+  up to 4 s before its first request and between requests. The TLS handshake
+  timeout is raised to 10 s from 5 s for the CON-1M-TLS connect phase
+- Default worker count, one per CPU the process may use. Each worker accepts
+  on its own `SO_REUSEPORT` listener with backlog 4096; there is no accept
+  thread. The server is assembled with `ntex::server::build()` because
+  `web::HttpServer` serves one app on every listener, and only 8080
+  compresses JSON
+- `/delay` waits with `ntex::time::sleep_precise`, on ntex's precise timer
+  wheel, which fires within 1 ms of the deadline; every other timer keeps the
+  default 16 ms resolution
 - On Linux the native runtime selects io-uring when available and falls back to
   polling; other Unix platforms use polling
 - Routing and extraction through `ntex::web` resources and the `Query`, `Path`,
   and `Bytes` extractors
-- JSON serialized per request through `HttpResponse::json` using serde_json;
-  field order is the struct order
-- `Compress::default()` on the JSON resource handles content negotiation and
+- `POST /json` parses up to 1 MiB into `serde_json::Value` with `float_roundtrip`,
+  reorders arrays in place at every depth, and serializes the result with
+  `HttpResponse::json`. It uses `Bytes` so `/parse` keeps the default `Json` limit
+- `GET /json/{count}` serializes the dataset per request through `HttpResponse::json`
+  using serde_json; field order is the struct order
+- `Compress::default()` on `/json/{count}` handles content negotiation and
   per-request compression. Its default gzip encoder uses level 1; bodies below
   the framework's compression threshold remain uncompressed
 - The dataset is leaked once at startup so responses borrow it rather than
   cloning every string
 - `PayloadConfig` in `WebAppConfig` is raised to 64 MiB to support 20 MiB uploads
-- json-tls on 8081 through rustls with ring, ALPN pinned to `http/1.1` so an
-  h2-capable client is never offered the upgrade on the HTTP/1.1 port
-- h2 on 8443 through the same rustls setup with ALPN `h2, http/1.1`; ntex
-  picks HTTP/2 or HTTP/1.1 from the negotiated protocol
+- TLS on 8081 uses ntex's `TlsServerAcceptor` with the rustls backend and the
+  ring provider, and offers only `http/1.1` via ALPN.
 - Static files are opened per request through `ntex_files::NamedFile`, so a
   replaced file is served immediately. ntex-files has no precompressed API, so
   the handler picks the best `.br`/`.gz` sibling accepted by `Accept-Encoding`
@@ -60,8 +68,8 @@ The same routes are served over TLS with HTTP/1.1 on port 8081 (`json-tls`,
   `Content-Type`, and sets `Content-Encoding` and `Vary: accept-encoding`.
   No on-the-fly compression on this route
 - `/async-db` uses tokio-postgres on the native ntex runtime: connections are
-  ntex `Io` streams, which implement tokio's `AsyncRead`/`AsyncWrite` through
-  ntex-io's `tokio` feature, so no tokio runtime is started. Each worker keeps
+  ntex `Io` streams, which implement tokio's `AsyncRead`/`AsyncWrite` so no
+  tokio runtime is started. Each worker keeps
   a `deadpool::unmanaged::Pool` of `DATABASE_MAX_CONN / workers` connections
   (default 256 in total) with the query prepared once per connection.
   Connections open in the background and retry every second. Until one is
@@ -72,11 +80,11 @@ The same routes are served over TLS with HTTP/1.1 on port 8081 (`json-tls`,
   reopened in the background
 - `/fortunes` runs `SELECT id, message FROM fortune` on a statement prepared
   once per connection, appends the runtime row, sorts by message in byte order
-  and renders the Askama template `templates/fortunes.html` into a
-  pre-sized buffer. `askama.toml` registers an escaper that writes named
-  entities (`&lt;`) instead of Askama's numeric ones. Database errors return
-  `500` in the same cases as `/async-db`
+  and renders the sailfish template `templates/fortunes.stpl` into a
+  pre-sized buffer, which becomes the response body without copying
+  (`Bytes::from_ext`). Sailfish escapes with named entities (`&lt;`).
+  Database errors return `500` in the same cases as `/async-db`
 - A missing `/certs` leaves the TLS listeners down instead of aborting startup:
   `validate.sh` mounts the directory only for entries subscribed to a TLS test
-- Docker release builds use `target-cpu=native` and ThinLTO, together with the
-  manifest's `opt-level=3` and `codegen-units=1`.
+- Release builds use fat LTO, `opt-level=3` and `codegen-units=1` from the
+  manifest; Docker builds add `target-cpu=native`.

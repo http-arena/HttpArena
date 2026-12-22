@@ -1,16 +1,16 @@
 ---
 title: zrk
 seo_title: "zrk: Constant-Throughput Load Generator"
-description: "HttpArena uses zrk to hold a fixed offered rate for the fixed-rate profiles (Latency-1M, Latency-10K, Latency-500K/8 and 8Gbit), with coordinated-omission correction and a machine-readable summary."
+description: "HttpArena uses zrk to hold a fixed offered rate for the fixed-rate profiles (Latency-1M, Latency-10K and 8Gbit), with coordinated-omission correction and a machine-readable summary."
 ---
 
-[zrk](https://github.com/zoxy-io/zrk) is a constant-throughput HTTP load generator, used for the fixed-rate profiles: **Latency-1M**, **Latency-10K**, **Latency-500K/8** and **8Gbit**.
+[zrk](https://github.com/zoxy-io/zrk) is a constant-throughput HTTP load generator, used for the fixed-rate profiles: **Latency-1M**, **Latency-10K** and **8Gbit**. The held-connection profile, CON-1M, runs on [gcannon](../gcannon/).
 
 ## Why a third generator
 
-gcannon and wrk are both closed-loop: each connection sends its next request as soon as the previous response lands, so the rate finds its own ceiling. That answers "how fast can this go", which is what almost every profile here asks.
+wrk, and gcannon by default, are closed-loop: each connection sends its next request as soon as the previous response lands, so the rate finds its own ceiling. That answers "how fast can this go", which is what almost every profile here asks.
 
-The fixed-rate profiles ask the opposite question. Latency-1M, for example, pins the rate at one million requests per second and measures what the server spent to serve it, so the generator has to *hold* a rate rather than discover one. gcannon has no rate limiter at all, by design.
+The fixed-rate profiles ask the opposite question. Latency-1M, for example, pins the rate at one million requests per second and measures what the server spent to serve it, so the generator has to *hold* a rate rather than discover one. gcannon's [fixed-rate mode](../gcannon/#fixed-rate-mode---rate) holds one too, and runs the held-connection profile CON-1M; the profiles here stay on zrk at a pinned version, so their numbers stay comparable across rounds (see [Version pinning](#version-pinning)).
 
 ## Why zrk and not wrk2
 
@@ -28,7 +28,9 @@ This is why a run that misses the rate reports latencies in the seconds: the cli
 
 ## The validity gate
 
-`rate_ratio` is achieved rate over offered rate, and it is published on every row. A run meaningfully below 1.0 did not measure the profile, because the load was not the load, so its CPU figure describes a lighter workload than every other entry's. Those runs are flagged rather than ranked as though they were cheap.
+`rate_ratio` is the rate of 2xx answers over the offered rate, and it is published on every row. A run meaningfully below 1.0 did not measure the profile, because the load was not the load, so its CPU figure describes a lighter workload than every other entry's. Those runs are flagged rather than ranked as though they were cheap.
+
+zrk's own `achieved_rate` and `rate_ratio` count every answer, whatever its status. The harness counts only the 2xx answers in `rate_ratio` and in requests per second, the rate the score's rate factor is taken from, and holds every run to the [rule for answers that are not 2xx](/docs/load-generators/#answers-that-are-not-2xx).
 
 ## Version pinning
 
@@ -42,7 +44,6 @@ zrk has no distro package. `benchmark.sh` builds the `zrk:local` image from `doc
 |---|---|---|---|---|
 | `latency-1m` | `GET /baseline11?a=1&b=2` | 1,000,000 req/s | 1,024 | 20s |
 | `latency-10k` | `GET /baseline11?a=1&b=2` | 10,000 req/s | 1,024 | 20s |
-| `latency-500k-8cpu` | `GET /baseline11?a=1&b=2` | 500,000 req/s | 1,024 | 20s |
 | `8gbit` | `POST /echo` with a 10 KB body, over TLS on port 8081 | 50,000 req/s | 512 | 5s |
 
 All of them run with 64 threads and 3 runs, keeping the run with the best score.

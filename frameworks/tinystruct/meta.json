@@ -1,0 +1,23 @@
+{
+  "display_name": "tinystruct",
+  "language": "Java",
+  "type": "emerging",
+  "mode": "standard",
+  "completeness": {
+    "routing": true,
+    "middleware": false,
+    "request": true,
+    "response": true
+  },
+  "engine": "netty",
+  "description": "tinystruct on its Netty module (tinystruct-netty-http-server). Routes are @Action methods with path segments bound to arguments and Request/Response injected; the same actions also run from the CLI.",
+  "repo": "https://github.com/tinystruct/tinystruct",
+  "website": "https://tinystruct.org",
+  "enabled": true,
+  "tests": [
+    "baseline", "limited-conn", "latency-1m", "latency-10k",
+    "connections-1m", "uneven-con", "json", "json-comp", "json-tls", "8gbit", "static-tls", "async",
+    "baseline-h2", "static-h2", "baseline-h2c", "json-h2c"
+  ],
+  "maintainers": ["m0ver"]
+}

@@ -14,14 +14,15 @@ Many profiles run at more than one connection count to show how frameworks scale
 
 ## API Specification
 
-All benchmark endpoints are described in machine-readable OpenAPI 3.0 specifications. Each spec covers request/response schemas, status codes, standard and tuned implementation rules, and links back to the relevant documentation pages.
+All benchmark endpoints are described in machine-readable OpenAPI 3.0 and AsyncAPI 3.1 specifications. Each spec covers request/response schemas, status codes, standard and tuned implementation rules, and links back to the relevant documentation pages.
 
-The endpoints are split across two files:
+The endpoints are split across three files:
 
 | Spec | Profiles covered | |
 |------|-----------------|---|
-| [openapi.json](/openapi.json) | All HTTP/1.1, HTTP/2, HTTP/3, gRPC, and WebSocket profiles | [Browse](https://redocly.github.io/redoc/?url=https://http-arena.com/openapi.json) |
+| [openapi.json](/openapi.json) | All HTTP/1.1, HTTP/2, HTTP/3, and gRPC profiles | [Browse](https://redocly.github.io/redoc/?url=https://http-arena.com/openapi.json) |
 | [openapi-gateway.json](/openapi-gateway.json) | Gateway profiles (production-stack) | [Browse](https://redocly.github.io/redoc/?url=https://http-arena.com/openapi-gateway.json) |
+| [asyncapi.json](/asyncapi.json) | WebSocket profiles | [Browse](https://studio.asyncapi.com/?url=https://http-arena.com/asyncapi.json) |
 
 ## Benchmark parameters
 
@@ -30,8 +31,8 @@ Five load generators are dispatched per profile - each one is built for a specif
 | Parameter | Value |
 |-----------|-------|
 | Load generators | `gcannon` (HTTP/1.1, WebSocket), `wrk` (`static-tls`, `json-tls`), `zrk` (fixed-rate: `latency-*`, `8gbit`), `h2load` (HTTP/2, h2c, gRPC, gateway), `h2load-h3` (HTTP/3 / QUIC) |
-| Threads | 64 for every generator (`$THREADS` / `$H2THREADS` / `$H3THREADS`) |
-| Duration | 5s default; `async` and `async-db` 10s, `latency-*` 20s |
+| Threads | 64 for every generator (`$THREADS` / `$H2THREADS` / `$H3THREADS`), 32 on the [database profiles](database/) (`$DB_THREADS`) |
+| Duration | 5s default; `async` and `async-db` 10s, `json` 15s after one unmeasured 15s warm-up round, `latency-*` 20s |
 | Runs | 3 per (profile, connection count) - the best run is kept (highest RPS, or highest score on the fixed-rate profiles) |
 | Networking | Docker `--network host` for all containers (server + load generator + Postgres + Redis sidecars) |
 
@@ -63,4 +64,6 @@ Gateway and `production-stack` profiles are compose-orchestrated, so their servi
   {{< card link="h3" title="H/3" subtitle="Baseline and static file benchmarks over QUIC for frameworks with native H/3 support." icon="globe-alt" >}}
   {{< card link="grpc" title="gRPC" subtitle="Unary RPC throughput over HTTP/2, cleartext and TLS, using Protocol Buffers serialization." icon="globe-alt" >}}
   {{< card link="ws" title="WebSocket" subtitle="WebSocket echo throughput measuring frame processing performance." icon="globe-alt" >}}
+  {{< card link="database" title="Database" subtitle="Postgres-backed HTTP/1.1 benchmarks with the server, load generator and database each on CPUs of their own." icon="database" >}}
+  {{< card link="compliance" title="Compliance" subtitle="The /spec route the protocol-compliance suites run against, and the compliance score columns." icon="shield-check" >}}
 {{< /cards >}}

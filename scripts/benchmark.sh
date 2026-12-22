@@ -14,6 +14,9 @@
 
 set -euo pipefail
 
+# A December Hackathon entry (meta.json lists htcpcp) has scripts of its own: scripts/hackathon/.
+grep -qs '"htcpcp"' "$(dirname "$0")/../frameworks/${1:-.}/meta.json" && exec "$(dirname "$0")/hackathon/benchmark.sh" "$@"
+
 # Source every library module in dependency order.
 SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
 source "$SOURCE_DIR/common.sh"
@@ -24,6 +27,14 @@ source "$SOURCE_DIR/redis.sh"
 source "$SOURCE_DIR/gateway.sh"
 source "$SOURCE_DIR/framework.sh"
 source "$SOURCE_DIR/profiles.sh"
+# Optional host profile (HOST_PROFILE=<name> -> scripts/lib/hosts/<name>.sh) for
+# machines other than the bench host. Its results go to results-hosts/<name>/.
+if [ -n "${HOST_PROFILE:-}" ]; then
+    [ -f "$SOURCE_DIR/hosts/$HOST_PROFILE.sh" ] || fail "unknown HOST_PROFILE: $HOST_PROFILE (no scripts/lib/hosts/$HOST_PROFILE.sh)"
+    RESULTS_DIR="$ROOT_DIR/results-hosts/$HOST_PROFILE"
+    LOGS_DIR="$RESULTS_DIR/_logs"
+    source "$SOURCE_DIR/hosts/$HOST_PROFILE.sh"
+fi
 source "$SOURCE_DIR/tools/gcannon.sh"
 source "$SOURCE_DIR/tools/h2load.sh"
 source "$SOURCE_DIR/tools/h2load-h3.sh"
@@ -48,6 +59,11 @@ PROFILE_FILTER="${POSITIONAL[1]:-}"
 
 [ -n "$FRAMEWORK_ARG" ] || fail "usage: benchmark.sh <framework> [profile[,profile...]] [--save]"
 
+run_status_dir="${HTTPARENA_RUN_STATUS_DIR:-$RESULTS_DIR/run-status}"
+mkdir -p "$run_status_dir"
+run_status_file="$run_status_dir/$FRAMEWORK_ARG.exit"
+printf 'running\n' > "$run_status_file"
+
 # The profile filter is one profile or a comma-separated list (`-t a,b` from a
 # PR comment lands here as "a,b"), run in the order given, duplicates dropped.
 # A name that is not a profile fails now, before any image is built or the
@@ -58,7 +74,10 @@ if [ -n "$PROFILE_FILTER" ]; then
     IFS=',' read -ra _wanted <<< "$PROFILE_FILTER"
     for _p in "${_wanted[@]}"; do
         [ -n "$_p" ] || continue
-        [ -n "${PROFILES[$_p]+x}" ] || fail "unknown profile: $_p (see PROFILE_ORDER in scripts/lib/profiles.sh)"
+        case " ${PROFILE_ORDER[*]} " in
+            *" $_p "*) ;;
+            *) fail "unknown profile: $_p (not in PROFILE_ORDER${HOST_PROFILE:+ of host profile $HOST_PROFILE})" ;;
+        esac
         case ",$(IFS=,; echo "${profiles_to_run[*]}")," in
             *",$_p,"*) ;;
             *) profiles_to_run+=("$_p") ;;
@@ -90,11 +109,14 @@ cleanup_all() {
     docker volume prune -f >/dev/null 2>&1 || true
     docker image prune  -f >/dev/null 2>&1 || true
 }
-if [ "${SKIP_TUNE:-}" != "true" ]; then
-    trap 'cleanup_all; system_restore' EXIT
-else
-    trap 'cleanup_all' EXIT
-fi
+finish_run() {
+    local status=$?
+    cleanup_all || status=1
+    if [ "${SKIP_TUNE:-}" != "true" ]; then system_restore || status=1; fi
+    printf '%s\n' "$status" > "$run_status_file"
+    exit "$status"
+}
+trap finish_run EXIT
 
 # Clean slate: stop any leftover benchmark containers from a previous
 # crashed run, AND prune any leftover dangling volumes/images from the
@@ -105,6 +127,7 @@ docker volume prune -f >/dev/null 2>&1 || true
 docker image prune  -f >/dev/null 2>&1 || true
 
 info "available CPUs: $(nproc 2>/dev/null || echo ?)"
+[ -n "${HOST_PROFILE:-}" ] && info "host profile: $HOST_PROFILE (results in ${RESULTS_DIR#$ROOT_DIR/})"
 
 # ── Docker-mode setup — BEFORE system_tune() ────────────────────────────────
 #
@@ -118,7 +141,7 @@ if [ "$LOADGEN_DOCKER" = "true" ]; then
     info "load generators: docker mode"
     GCANNON_MODE=docker
     DOCKER_FLAGS=(
-        --rm --network host
+        --rm --init --network host
         --cpuset-cpus="$GCANNON_CPUS"
         --security-opt seccomp=unconfined
         --ulimit memlock=-1:-1 --ulimit nofile=1048576:1048576
@@ -136,6 +159,7 @@ if [ "$LOADGEN_DOCKER" = "true" ]; then
     for i in "${!_loadgen_images[@]}"; do
         img="${_loadgen_images[$i]}"
         df="${_loadgen_files[$i]}"
+        if [ "$df" = "h2load-h3.Dockerfile" ] && [ "${SKIP_H3_LOADGEN:-}" = "true" ]; then continue; fi
         if ! docker image inspect "$img" >/dev/null 2>&1; then
             info "building $img from docker/$df"
             _build_args=""
@@ -159,13 +183,23 @@ fi
 framework_load_meta "$FRAMEWORK_ARG"
 FRAMEWORK="$FRAMEWORK_ARG"
 
+# Client setup may build an image, so it must precede Docker's tuning restart.
+for profile in "${profiles_to_run[@]}"; do
+    framework_subscribes_to "$profile" || continue
+    parse_profile "${PROFILES[$profile]}"
+    if [ "$(endpoint_tool "$PROF_ENDPOINT")" = h2load ]; then
+        h2load_prepare || fail "HTTP/2 load generator setup failed"
+        break
+    fi
+done
+
 # Framework-level image build — skipped for compose-only entries because
 # their compose files build the server image from the repo root context,
 # not from frameworks/<fw>/. Covers gateway-64, gateway-h3, production-stack,
 # and any combination thereof.
 _has_isolated_test=false
-for t in baseline pipelined limited-conn json-comp json-tls upload \
-         static-tls async-db async latency-1m latency-10k latency-500k-8cpu \
+for t in baseline limited-conn uneven-con json json-comp json-tls upload \
+         static-tls async-db async latency-1m latency-10k connections-1m \
          baseline-h2 static-h2 baseline-h2c json-h2c \
          baseline-h3 static-h3 \
          unary-grpc unary-grpc-tls \
@@ -187,12 +221,12 @@ $_has_isolated_test && framework_build
 # for the reason the framework build above is: this Dockerfile needs DNS to
 # reach github.com, and the daemon restart in system_tune() breaks resolution
 # inside build containers for several seconds afterwards.
-if { framework_subscribes_to "latency-1m" || framework_subscribes_to "latency-10k" || framework_subscribes_to "latency-500k-8cpu" || framework_subscribes_to "8gbit"; } && [ -z "${ZRK_CMD:-}" ]    && ! command -v "$ZRK" >/dev/null 2>&1; then
+if { framework_subscribes_to "latency-1m" || framework_subscribes_to "latency-10k" || framework_subscribes_to "8gbit"; } && [ -z "${ZRK_CMD:-}" ]    && ! command -v "$ZRK" >/dev/null 2>&1; then
     if ! docker image inspect "$ZRK_IMAGE" >/dev/null 2>&1; then
         info "building $ZRK_IMAGE from docker/zrk.Dockerfile (no native zrk on PATH)"
         docker build -t "$ZRK_IMAGE" -f "$ROOT_DIR/docker/zrk.Dockerfile" "$ROOT_DIR/docker"             || fail "$ZRK_IMAGE build failed — the fixed-rate profiles cannot run without it"
     fi
-    ZRK_CMD="docker run --rm --network host --cpuset-cpus=$GCANNON_CPUS --security-opt seccomp=unconfined --ulimit memlock=-1:-1 --ulimit nofile=1048576:1048576 -v $REQUESTS_DIR:$REQUESTS_DIR:ro $ZRK_IMAGE"
+    ZRK_CMD="docker run --rm --init --network host --cpuset-cpus=$GCANNON_CPUS --security-opt seccomp=unconfined --ulimit memlock=-1:-1 --ulimit nofile=1048576:1048576 -v $REQUESTS_DIR:$REQUESTS_DIR:ro $ZRK_IMAGE"
     info "zrk: docker mode ($ZRK_IMAGE)"
 fi
 
@@ -200,9 +234,21 @@ fi
 
 if [ "${SKIP_TUNE:-}" != "true" ]; then
     system_tune
+    # Only when this run will hold a million connections; see system.sh.
+    _held=false
+    for _p in "${profiles_to_run[@]}"; do
+        if held_conn_profile "$_p" && framework_subscribes_to "$_p"; then _held=true; break; fi
+    done
+    if $_held; then
+        system_tune_held_connections
+    fi
 else
     info "skipping system tuning as requested (SKIP_TUNE=true)"
 fi
+
+# The socket count a held-connection run waits to get back to (system.sh,
+# held_conn_drain): taken now, with nothing of ours running.
+held_conn_baseline
 
 # Start the postgres sidecar if any subscribed test needs it.
 need_pg=false
@@ -217,7 +263,7 @@ if $need_pg; then postgres_start; fi
 # the builds and tuning above.
 
 # run_one — single (profile, conns) iteration. Returns non-zero if the
-# server failed to start; main loop skips to the next profile in that case.
+# server failed to start or no valid measurement completed.
 run_one() {
     local profile="$1" CONNS="$2"
     parse_profile "${PROFILES[$profile]}"
@@ -226,6 +272,14 @@ run_one() {
     tool=$(endpoint_tool "$endpoint")
 
     banner "$FRAMEWORK / $profile / ${CONNS}c (tool=$tool)"
+    if [ "$tool" = h2load ]; then
+        h2load_check_version || return 1
+    fi
+
+    # Local so the adapters and save_result() see the database split below, and
+    # the next profile does not. ${..-}: run_one is also run on its own (the tests),
+    # under set -u and without the two set.
+    local GCANNON_CPUS="${GCANNON_CPUS-}" THREADS="${THREADS-}"
 
     # Reset Postgres before each DB profile so it sees the same clean,
     # freshly-seeded server a standalone `benchmark.sh <fw> <profile>` run gets.
@@ -240,6 +294,17 @@ run_one() {
                 postgres_start
             fi
             PG_DIRTY=true
+            if db_split_fits; then
+                GCANNON_CPUS="$DB_LOADGEN_CPUS"
+                THREADS="$DB_THREADS"
+                postgres_pin "$DB_POSTGRES_CPUS"
+                info "cpus: server $PROF_CPU | generator $GCANNON_CPUS ($THREADS threads) | postgres $DB_POSTGRES_CPUS"
+            fi
+            ;;
+        gateway-64|gateway-h3|production-stack)
+            # A database profile leaves it pinned, on what are this profile's
+            # generator CPUs.
+            postgres_pin
             ;;
     esac
 
@@ -258,21 +323,32 @@ run_one() {
 
     if ! framework_wait_ready "$endpoint"; then
         warn "$FRAMEWORK did not come up for $profile; skipping"
-        if $is_gateway; then
-            dump_compose_logs "$GATEWAY_PROJECT"
-        else
-            dump_container_logs "$CONTAINER_NAME" "$FRAMEWORK"
-        fi
+        SERVER_DOWN=true
+        dump_benchmark_logs
+        if [ "$SAVE_RESULTS" = true ]; then save_benchmark_logs "$profile" "$CONNS"; fi
         framework_stop
         $is_gateway && gateway_down
         return 1
     fi
 
     # Build the load-generator argument vector once up front. PROF_REQ is
-    # only meaningful for gcannon baseline/limited-conn and ws-echo; other
-    # tools ignore the extra positional argument.
+    # only meaningful for gcannon baseline/limited-conn, json and ws-echo; other
+    # tools ignore the extra positional argument. The run length is the
+    # profile's own where it has one (PROFILE_DURATION), else DURATION.
     local -a gc_args
-    mapfile -t gc_args < <("${tool//-/_}_build_args" "$endpoint" "$CONNS" "$PROF_PIPELINE" "$DURATION" "$PROF_REQ")
+    mapfile -t gc_args < <("${tool//-/_}_build_args" "$endpoint" "$CONNS" "$PROF_PIPELINE" \
+        "${PROFILE_DURATION[$profile]:-$DURATION}" "$PROF_REQ")
+
+    # Warm-up rounds (PROFILE_WARMUP in profiles.sh): the same load, run and
+    # thrown away, so the measured runs start from a server that has already
+    # served it. Each is followed by the cool-down every run gets.
+    local warmups="${PROFILE_WARMUP[$profile]:-0}" warmup
+    for warmup in $(seq 1 "$warmups"); do
+        echo ""; echo "[warm-up $warmup/$warmups]"
+        "${tool//-/_}_run" "${gc_args[@]}" \
+            | grep -Ev '^(Warm-up|Main benchmark duration|Stopped all clients|progress: [0-9]+% of clients started|spawning thread #[0-9]+|[0-9]*Warm-up phase is over for thread #[0-9]+)' || true
+        cooldown "${COOLDOWN_RUN:-0}" "after the warm-up"
+    done
 
     # ── Best-of-N runs ──────────────────────────────────────────────────
     #
@@ -281,19 +357,44 @@ run_one() {
     # BEST_M would carry stale metrics from a previous profile.
     local best_rps=-1 best_output="" best_cpu="0%" best_mem="0MiB" best_breakdown=""
     local best_cpu_usec="" best_rate_ratio=""
+    # A step ramp is one run (CONN_RAMP_RUNS): its eleven steps are measured
+    # windows already, and a failing one is measured twice before the ramp stops.
+    local RUNS="$RUNS"
+    case "$endpoint" in connections-1m) RUNS="${CONN_RAMP_RUNS:-1}" ;; esac
 
     # Latency-1M picks its winner after the loop instead of during it: the run
     # score normalises each metric against the best of this framework's own
     # three runs, which is not known until all three have happened. Every run is
     # recorded here and the choice is made below.
     local _mdir=""
-    case "$endpoint" in latency-1m|latency-10k|latency-500k-8cpu|8gbit) _mdir=$(mktemp -d) ;; esac
+    case "$endpoint" in latency-1m|latency-10k|8gbit|connections-1m) _mdir=$(mktemp -d) ;; esac
 
     BEST_M=()
     local run
 
     for run in $(seq 1 "$RUNS"); do
         echo ""; echo "[run $run/$RUNS]"
+
+        # The held-connection profile gives every run a fresh server. One that
+        # has just held a million connections keeps what it grew to after they
+        # close (a GC heap, allocator arenas), so the next run would start from
+        # the last one's peak - in its memory check and in its Mem column.
+        # The previous run's server was stopped once its fleet was closed
+        # (below).
+        if [ "$run" -gt 1 ] && held_conn_profile "$endpoint" && ! $is_gateway; then
+            info "starting a fresh $FRAMEWORK for run $run"
+            framework_start "$endpoint" "$PROF_CPU"
+            if ! framework_wait_ready "$endpoint"; then
+                warn "$FRAMEWORK did not come back up for run $run; keeping the runs so far"
+                dump_container_logs "$CONTAINER_NAME" "$FRAMEWORK"
+                break
+            fi
+        fi
+        # ...and connects only once the host has finished closing whatever came
+        # before it: the last run's fleet, or the last profile's.
+        if held_conn_profile "$endpoint" && ! $is_gateway; then
+            held_conn_drain "before run $run"
+        fi
 
         if $is_gateway; then
             # shellcheck disable=SC2086
@@ -302,12 +403,12 @@ run_one() {
             stats_start "$CONTAINER_NAME"
         fi
 
-        local output
+        local output run_exit=0 metrics
         # Exact cgroup CPU across exactly the window the load is applied in.
         # Cheap enough to take on every profile — two file reads — and it is
         # the measurement on the fixed-rate profiles rather than context.
         cpu_acct_start "$CONTAINER_NAME"
-        output=$("${tool//-/_}_run" "${gc_args[@]}")
+        output=$("${tool//-/_}_run" "${gc_args[@]}") || run_exit=$?
         cpu_acct_stop
         stats_stop
 
@@ -316,12 +417,53 @@ run_one() {
         info "CPU $STATS_AVG_CPU | Mem $STATS_PEAK_MEM"
         [ -n "$STATS_BREAKDOWN" ] && info "  $STATS_BREAKDOWN"
 
+        if [ "$run_exit" -ne 0 ]; then
+            warn "run $run failed: load generator exited with status $run_exit"
+            dump_benchmark_logs
+            continue
+        fi
+        if ! metrics=$("${tool//-/_}_parse" "$endpoint" "$output"); then
+            warn "run $run failed: invalid load-generator output"
+            dump_benchmark_logs
+            continue
+        fi
+
         # Parse into an associative array.
         declare -A m=()
         local line
         while IFS= read -r line; do
             [[ "$line" == *=* ]] && m["${line%%=*}"]="${line#*=}"
-        done < <("${tool//-/_}_parse" "$endpoint" "$output")
+        done <<< "$metrics"
+
+        # Answers that are not 2xx: one rule for every generator, judged here
+        # from the counts the adapter reports (MIN_2XX_SHARE, common.sh).
+        local why
+        if ! why=$(meets_2xx_share "${m[status_2xx]:-0}" "${m[status_3xx]:-0}" \
+                                   "${m[status_4xx]:-0}" "${m[status_5xx]:-0}"); then
+            warn "run $run failed: $why"
+            dump_benchmark_logs
+            continue
+        fi
+
+        # The held-connection profile reports the server's CPU over gcannon's
+        # measured window only (scripts/conn_hold.py: that of the last step
+        # that passed). The reading above spans the whole run, a million
+        # connects and closes included, so the window replaces it.
+        if [ -n "${m[cpu_usec_window]:-}" ]; then
+            CPU_ACCT_USEC="${m[cpu_usec_window]}"
+        fi
+        # The step ramp also reports the server's memory at the last step that
+        # passed, read as its window closed; the sampled peak spans the step
+        # that failed too, which held more.
+        if [ -n "${m[server_mem_mib]:-}" ]; then
+            STATS_PEAK_MEM="${m[server_mem_mib]}MiB"
+        fi
+        # uneven-con: the server's CPU over the second window, the one the rps is
+        # from (scripts/window_cpu.py), rather than the whole run's average,
+        # which is mostly the first window at full load
+        if [ -n "${m[cpu_pct_window]:-}" ]; then
+            STATS_AVG_CPU="${m[cpu_pct_window]}%"
+        fi
 
         local rps_int=${m[rps]:-0}
 
@@ -340,7 +482,7 @@ run_one() {
         fi
 
         if [ -n "$_mdir" ]; then
-            "${tool//-/_}_parse" "$endpoint" "$output" > "$_mdir/$run.kv"
+            printf '%s\n' "$metrics" > "$_mdir/$run.kv"
             printf '%s' "$output" > "$_mdir/$run.out"
             {
                 printf 'cpu_usec=%s\n' "${CPU_ACCT_USEC:-}"
@@ -362,15 +504,55 @@ run_one() {
             for k in "${!m[@]}"; do BEST_M[$k]="${m[$k]}"; done
         fi
 
-        # Cool-down between iterations. gcannon closes every connection when it
+        # Pause between iterations. gcannon closes every connection when it
         # exits and the active closer holds the port for the kernel's fixed
         # ~60s TIME_WAIT, so a profile running tens of thousands of connections
         # hands the next iteration a port table that is already mostly spoken
         # for. tcp_tw_reuse lets those be recycled, but at 48K of a 64.5K-port
         # range the connect path starts scanning and the ramp lands inside the
         # measured window. Two seconds is plenty below that.
-        if [ "$CONNS" -ge 32768 ]; then sleep 15; else sleep 2; fi
+        # A held-connection run waits for its fleet to be closed instead of
+        # sleeping (system.sh, held_conn_drain): seconds, as gcannon closes it
+        # itself. The server stays up meanwhile, so it closes its side as the
+        # client's go rather than being killed holding a million; then it is
+        # stopped for a fresh one. After the last run it is left for the
+        # profile's cleanup.
+        # Between two runs the CPU also cools down (COOLDOWN_RUN, common.sh), so
+        # each run starts on an idle CPU rather than one hot from the last; the
+        # port table's pause runs inside it, and only what it needs beyond it
+        # is added.
+        local pause=2
+        if held_conn_profile "$endpoint" && ! $is_gateway; then
+            held_conn_drain "after run $run"
+            if [ "$run" -lt "$RUNS" ]; then
+                framework_stop
+            fi
+            pause=0
+        elif [ "$CONNS" -ge 32768 ]; then
+            pause=15
+        fi
+        if [ "$run" -lt "$RUNS" ] && [ "${COOLDOWN_RUN:-0}" -gt 0 ]; then
+            cooldown "$COOLDOWN_RUN" "between runs"
+            if [ "$pause" -gt "$COOLDOWN_RUN" ]; then
+                sleep $((pause - COOLDOWN_RUN))
+            fi
+        elif [ "$pause" -gt 0 ]; then
+            sleep "$pause"
+        fi
     done
+
+    if [ "$best_rps" -lt 0 ]; then
+        warn "$profile/$CONNS: no valid measurements; no result saved"
+        if [ "$endpoint" = production-stack ]; then
+            h2load_diagnose "${gc_args[@]}" || true
+            h2load_diagnose --fixed-requests "${gc_args[@]}" || true
+            dump_benchmark_logs
+        fi
+        if [ "$SAVE_RESULTS" = true ]; then save_benchmark_logs "$profile" "$CONNS"; fi
+        [ -z "$_mdir" ] || rm -rf "$_mdir"
+        if $is_gateway; then gateway_down; else framework_stop; fi
+        return 1
+    fi
 
     # ── Latency-1M: pick the run by score, not by any single metric ─────
     #
@@ -404,8 +586,14 @@ run_one() {
 
     echo ""; echo "=== Best: ${best_rps} req/s (CPU: $best_cpu, Mem: $best_mem) ==="
 
+    # uneven-con: the rps above is the second window's, with all but two of the server's
+    # CPUs quiet; the first, with every connection busy, and what went quiet
+    if [ "$endpoint" = "uneven-con" ]; then
+        echo "=== Uneven-con: even ${BEST_M[even_rps]:-n/a} req/s at ${BEST_M[even_cpu_pct]:-n/a}% CPU, skewed ${best_rps} req/s at ${BEST_M[cpu_pct_window]:-n/a}% CPU, ratio ${BEST_M[skew_ratio]:-n/a} | ${BEST_M[skew_cpus_quiet]:-?} of ${BEST_M[skew_cpus]:-?} server CPUs quiet, ${BEST_M[skew_connections_quiet]:-?} of $CONNS connections | readings agree ${BEST_M[skew_agreement]:-?} | busy connections the server closed ${BEST_M[skew_busy_closed]:-0} ==="
+    fi
+
     # The fixed-rate profiles' headline number, and the check that it counts.
-    if [ "$endpoint" = "latency-1m" ] || [ "$endpoint" = "latency-10k" ] || [ "$endpoint" = "latency-500k-8cpu" ] || [ "$endpoint" = "8gbit" ]; then
+    if [ "$endpoint" = "latency-1m" ] || [ "$endpoint" = "latency-10k" ] || [ "$endpoint" = "8gbit" ] || held_conn_profile "$endpoint"; then
         # Two different failures that used to print the same line. "No CPU
         # reading" is a cgroup problem; "no requests" is a generator or server
         # problem, and saying the former when it is the latter sent the first
@@ -440,6 +628,30 @@ run_one() {
         fi
     fi
 
+    # The held-connection profile: whether the fleet was actually held. The
+    # rate alone cannot say it - a connection that never opened sends nothing,
+    # which reads as a rate shortfall - so gcannon reports the connections
+    # still open at the end of its window, and zrk's fan-out counts the
+    # server's established sockets after it.
+    if held_conn_profile "$endpoint"; then
+        if [ -n "${BEST_M[hold_error]:-}" ]; then
+            warn "$endpoint did not run: ${BEST_M[hold_error]}"
+        else
+            if [ -n "${BEST_M[connections_reached]:-}" ]; then
+                echo "=== Connections: reached ${BEST_M[connections_reached]} of $CONNS (the ramp stopped: ${BEST_M[ramp_stopped]:-unknown}) | connect errors in the window ${BEST_M[connect_errors]:-n/a} ==="
+                if [ "${BEST_M[connections_reached]}" -lt "$CONNS" ] 2>/dev/null; then
+                    warn "held ${BEST_M[connections_reached]} of $CONNS connections: the next step failed (${BEST_M[ramp_stopped]:-unknown})"
+                fi
+            else
+                echo "=== Connections: ${BEST_M[connections_open]:-n/a} open of $CONNS | connect errors in the window ${BEST_M[connect_errors]:-n/a} ==="
+                if [ -n "${BEST_M[connections_open]:-}" ] \
+                   && [ "${BEST_M[connections_open]}" -lt $(( CONNS * 99 / 100 )) ] 2>/dev/null; then
+                    warn "held ${BEST_M[connections_open]} of $CONNS connections through the window"
+                fi
+            fi
+        fi
+    fi
+
     # 8gbit's generator reports only the bytes it read back, so that figure
     # is the download half of the echo; the request body is a fixed size
     # (ZRK_ECHO_BODY_BYTES in scripts/lib/tools/zrk.sh - keep the two in step),
@@ -461,7 +673,7 @@ else: print(f'{bps}B/s')
     # understates the actual work done. Computed as
     #    rps × mean(--raw fixture size)
     # which is the avg bytes/request sent by gcannon. Skipped when the
-    # endpoint doesn't use --raw (baseline, pipeline, ws-echo, grpc, h2/h3
+    # endpoint doesn't use --raw (baseline, ws-echo, grpc, h2/h3
     # via other tools).
     local raw_arg=""
     local prev_was_raw=false
@@ -532,7 +744,7 @@ save_result() {
     # not the load, so the reason ships with the row rather than being inferred
     # from an rps that looks merely slow.
     local eff_extra=""
-    if [ "$profile" = "latency-1m" ] || [ "$profile" = "latency-10k" ] || [ "$profile" = "latency-500k-8cpu" ] || [ "$profile" = "8gbit" ]; then
+    if [ "$profile" = "latency-1m" ] || [ "$profile" = "latency-10k" ] || [ "$profile" = "8gbit" ] || held_conn_profile "$profile"; then
         local _eff_reqs=${BEST_M[status_2xx]:-0}
         local _eff_per_req="null"
         if [ -n "$best_cpu_usec" ] && [ "$_eff_reqs" -gt 0 ] 2>/dev/null; then
@@ -544,6 +756,48 @@ save_result() {
   \"target_rate\": ${BEST_M[target_rate]:-0},
   \"rate_ratio\": ${best_rate_ratio:-0},
   \"p99_9_latency\": \"${BEST_M[p999_lat]:-}\""
+        # How much of the fleet was held, next to what it cost to hold it, and
+        # the median the held-connection score weighs with the p99.
+        if held_conn_profile "$profile"; then
+            eff_extra="$eff_extra,
+  \"p50_latency\": \"${BEST_M[p50_lat]:-}\",
+  \"connections_open\": ${BEST_M[connections_open]:-null},
+  \"window_connect_errors\": ${BEST_M[connect_errors]:-null}"
+            # The step ramp: how many connections the last step that passed held,
+            # which the score multiplies by (latency_score.RAMPED), and why the
+            # next one failed.
+            if [ -n "${BEST_M[connections_reached]:-}" ]; then
+                eff_extra="$eff_extra,
+  \"connections_reached\": ${BEST_M[connections_reached]},
+  \"ramp_stopped\": \"${BEST_M[ramp_stopped]:-unknown}\""
+            fi
+        fi
+    fi
+
+    # uneven-con: the first window (every connection busy) next to the second, which
+    # is the row's rps, and how the server's CPUs were split
+    if [ "$profile" = "uneven-con" ]; then
+        local _cpr="null"
+        if [ -n "$best_cpu_usec" ] && [ "${BEST_M[status_2xx]:-0}" -gt 0 ] 2>/dev/null; then
+            _cpr=$(awk -v c="$best_cpu_usec" -v r="${BEST_M[status_2xx]}" 'BEGIN{printf "%.4f", c/r}')
+        fi
+        eff_extra=",
+  \"cpu_usec\": ${best_cpu_usec:-null},
+  \"cpu_per_req_us\": $_cpr,
+  \"even_cpu\": \"${BEST_M[even_cpu_pct]:+${BEST_M[even_cpu_pct]}%}\",
+  \"even_cpu_per_req_us\": ${BEST_M[even_cpu_per_req_us]:-null},
+  \"p50_latency\": \"${BEST_M[p50_lat]:-}\",
+  \"p99_9_latency\": \"${BEST_M[p999_lat]:-}\",
+  \"even_rps\": ${BEST_M[even_rps]:-0},
+  \"even_p99_latency\": \"${BEST_M[even_p99_lat]:-}\",
+  \"skew_ratio\": ${BEST_M[skew_ratio]:-0},
+  \"skew_cpus\": ${BEST_M[skew_cpus]:-0},
+  \"skew_cpus_quiet\": ${BEST_M[skew_cpus_quiet]:-0},
+  \"skew_connections_quiet\": ${BEST_M[skew_connections_quiet]:-0},
+  \"skew_connections_unplaced\": ${BEST_M[skew_connections_unplaced]:-0},
+  \"skew_agreement\": ${BEST_M[skew_agreement]:-0},
+  \"skew_quiet_closed\": ${BEST_M[skew_quiet_closed]:-0},
+  \"skew_busy_closed\": ${BEST_M[skew_busy_closed]:-0}"
     fi
 
     local cpu_extra=""
@@ -584,11 +838,12 @@ save_result() {
   "rps": $best_rps,
   "avg_latency": "${BEST_M[avg_lat]:-}",
   "p99_latency": "${BEST_M[p99_lat]:-}",
+  "max_latency": "${BEST_M[max_lat]:-}",
   "cpu": "$best_cpu",
   "memory": "$best_mem",
   "connections": $CONNS,
   "threads": $THREADS,
-  "duration": "${BEST_M[duration]:-$DURATION}",
+  "duration": "${BEST_M[duration]:-${PROFILE_DURATION[$profile]:-$DURATION}}",
   "pipeline": $PROF_PIPELINE,
   "bandwidth": "${BEST_M[bandwidth]:-0}",$([ -n "${BEST_M[input_bw]:-}" ] && printf '\n  "input_bw": "%s",' "${BEST_M[input_bw]}")
   "reconnects": ${BEST_M[reconnects]:-0},
@@ -598,38 +853,16 @@ save_result() {
   "status_5xx": ${BEST_M[status_5xx]:-0}${tpl_extra}${eff_extra}${cpu_extra}
 }
 EOF
-    info "saved results/$profile/$CONNS/${FRAMEWORK}.json"
+    info "saved ${dir#$ROOT_DIR/}/${FRAMEWORK}.json"
 
-    # Persist container logs alongside results for post-mortem.
-    local log_dir="$ROOT_DIR/site/static/logs/$profile/$CONNS"
-    mkdir -p "$log_dir"
-    # Cap what a noisy container can write. A framework that logs per request
-    # produces a log proportional to throughput: sanic's static run emitted a
-    # traceback on every request and reached 240MB, which GitHub then refused to
-    # accept - the push is rejected over the 100MB file limit, after the whole
-    # benchmark has already run. Keep the tail, which is where a post-mortem
-    # looks anyway, and say so in the file when it was cut.
-    local log_max=${HTTPARENA_MAX_LOG_BYTES:-8000000}
-    local log_file="$log_dir/${FRAMEWORK}.log"
-    docker logs "$CONTAINER_NAME" >"$log_file" 2>&1 || true
-    local log_size
-    log_size=$(stat -c %s "$log_file" 2>/dev/null || echo 0)
-    if [ "$log_size" -gt "$log_max" ] 2>/dev/null; then
-        tail -c "$log_max" "$log_file" >"$log_file.tail" 2>/dev/null || true
-        {
-            echo "[httparena] container log was ${log_size} bytes and has been"
-            echo "[httparena] truncated to the last ${log_max}; a framework that"
-            echo "[httparena] logs per request is usually the cause."
-            echo
-            cat "$log_file.tail"
-        } >"$log_file"
-        rm -f "$log_file.tail"
-        warn "$FRAMEWORK $profile/$CONNS: container log was ${log_size} bytes, truncated to ${log_max}"
-    fi
+    save_benchmark_logs "$profile" "$CONNS"
 }
 
-# Iterate profiles × conns.
+# Iterate profiles × conns. Every test starts after a CPU cool-down
+# (COOLDOWN_TEST, common.sh), so none inherits the heat of the test before it,
+# nor the first that of the image build.
 declare -A BEST_M
+failed_profiles=0
 for profile in "${profiles_to_run[@]}"; do
     if [ -z "${PROFILES[$profile]+x}" ]; then
         warn "unknown profile: $profile"
@@ -640,15 +873,27 @@ for profile in "${profiles_to_run[@]}"; do
     parse_profile "${PROFILES[$profile]}"
     IFS=',' read -ra CONN_COUNTS <<< "$PROF_CONNS"
     for CONNS in "${CONN_COUNTS[@]}"; do
-        run_one "$profile" "$CONNS" || continue
+        cooldown "$COOLDOWN_TEST" "before $profile at ${CONNS}c"
+        SERVER_DOWN=false
+        run_one "$profile" "$CONNS" && continue
+        failed_profiles=$((failed_profiles + 1))
+        if [ "${FAIL_FAST:-}" = "true" ] && [ "$SERVER_DOWN" = true ]; then
+            warn "FAIL_FAST: $FRAMEWORK did not come up - skipping its remaining profiles"
+            break 2
+        fi
     done
 done
 
 # ── Rebuild site data ───────────────────────────────────────────────────────
 
-if [ "$SAVE_RESULTS" = "true" ]; then
+# Only results in the default results/ dir feed the site.
+if [ "$SAVE_RESULTS" = "true" ] && [ "$RESULTS_DIR" = "$ROOT_DIR/results" ]; then
     info "rebuilding site/data/*.json"
     python3 "$SCRIPT_DIR/rebuild_site_data.py" --root "$ROOT_DIR"
 fi
 
+if [ "$failed_profiles" -gt 0 ]; then
+    warn "$failed_profiles profile/connection measurements failed"
+    exit 1
+fi
 info "done"

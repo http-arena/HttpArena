@@ -1,0 +1,85 @@
+use valk.core
+use valk.fs
+use valk.http
+use endpoints
+
+global router: http.Router[fn(&endpoints.RouteCtx)()] (create_router())
+
+fn create_router() http.Router[fn(&endpoints.RouteCtx)()] {
+    let r = http.Router[fn(&endpoints.RouteCtx)()].new()
+    r.add("GET", "/baseline11", endpoints.baseline)
+    r.add("POST", "/baseline11", endpoints.baseline)
+    r.add("GET", "/baseline2", endpoints.baseline)
+    r.add("POST", "/baseline2", endpoints.baseline)
+    r.add("GET", "/pipeline", endpoints.pipeline)
+    r.add("GET", "/delay/@ms", endpoints.delay)
+    r.add("GET", "/json/@count", endpoints.json_comp)
+    r.add("POST", "/json", endpoints.json_roundtrip)
+    r.add("GET", "/async-db", endpoints.async_db)
+    r.add("GET", "/fortunes", endpoints.fortunes)
+    r.add("GET", "/ws", endpoints.ws_echo)
+    r.add("POST", "/echo", endpoints.echo_body)
+    r.add("GET", "/spec", endpoints.spec_get)
+    r.add("HEAD", "/spec", endpoints.spec_get)
+    r.add("OPTIONS", "/spec", endpoints.spec_options)
+    r.add("POST", "/spec", endpoints.echo_body)
+    r.add("GET", "/spec/headers", endpoints.spec_headers)
+    r.add("POST", "/spec/headers", endpoints.spec_headers)
+    r.add("POST", "/parse", endpoints.parse_body)
+    r.add("POST", "/benchmark.BenchmarkService/GetSum", endpoints.grpc_get_sum)
+    return r
+}
+
+fn handle(req: &http.RequestView, res: http.ResponseWriter) {
+    let route = router.find(req.method, req.path) ! {
+        if req.method.equals("OPTIONS") && req.path.equals("*") {
+            res.send("", 200, "text/plain", endpoints.spec_options_headers)
+            return
+        }
+        let allowed = router.allowed_methods(req.path)
+        if allowed.length > 0 {
+            res.send("method not allowed", 405, "text/plain; charset=utf-8", http.Headers{ "Allow" => allowed.join(", ") })
+            return
+        }
+        res.send("not found", 404, "text/plain; charset=utf-8")
+        return
+    }
+    let ctx = endpoints.RouteCtx { req: req, res: res, route: route }
+    route.handler(&ctx)
+}
+
+fn main() {
+    let cert_path = core.getenv("TLS_CERT") ! "/certs/server.crt"
+    let key_path = core.getenv("TLS_KEY") ! "/certs/server.key"
+    let tls_check_cert = core.getenv("TLS_CHECK_CERT") ! "/certs-tls/server.crt"
+    let tls_check_key = core.getenv("TLS_CHECK_KEY") ! "/certs-tls/server.key"
+    let static_dir = core.getenv("STATIC_DIR") ! "/data/static"
+
+    let server = http.Server.new("0.0.0.0", 8080, handle)
+    server.http2 = true
+    server.compress = true
+    server.reuse_port = true
+    if fs.is_dir(static_dir) : server.add_static_dir("/static", static_dir) ! {}
+
+    let h2c = server.add_listener("0.0.0.0", 8082)
+    h2c.http1 = false
+    h2c.http2 = true
+
+    if fs.is_file(cert_path) && fs.is_file(key_path) {
+        let h1_tls = server.add_listener("0.0.0.0", 8081)
+        h1_tls.tls(cert_path, key_path) ! panic("Failed to configure TLS on port 8081")
+
+        let h2_tls = server.add_listener("::", 8443)
+        h2_tls.tls(cert_path, key_path) ! panic("Failed to configure TLS on port 8443")
+        h2_tls.http2 = true
+        h2_tls.http3 = true
+    }
+
+    if fs.is_file(tls_check_cert) && fs.is_file(tls_check_key) {
+        let h1_tls_check = server.add_listener("0.0.0.0", 9000)
+        h1_tls_check.tls(tls_check_cert, tls_check_key, cipher_list: "ECDHE+AESGCM:ECDHE+CHACHA20") ! panic("Failed to configure TLS on port 9000")
+        h1_tls_check.tls_reload_interval_ms = 500
+    }
+
+    server.start() ! panic("Failed to start HTTP server")
+}

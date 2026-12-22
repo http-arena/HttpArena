@@ -1,13 +1,13 @@
 # effinitive
 
-Ultra-high-performance custom HTTP server for .NET 10 — built from scratch for maximum speed.
+Ultra-high-performance custom HTTP server for .NET 11 — built from scratch for maximum speed.
 
 ## Stack
 
-- **Language:** C# / .NET 10
+- **Language:** C# / .NET 11
 - **Framework:** Effinitive
 - **Engine:** Effinitive
-- **Build:** Framework-dependent publish, `mcr.microsoft.com/dotnet/runtime:10.0` runtime with `libmsquic` installed for HTTP/3
+- **Build:** Framework-dependent publish, `mcr.microsoft.com/dotnet/runtime:11.0` runtime with `libmsquic` installed for HTTP/3
 
 ## Endpoints
 
@@ -21,6 +21,7 @@ Ultra-high-performance custom HTTP server for .NET 10 — built from scratch for
 | `/json/{count}` | GET | Returns `count` items from the preloaded dataset |
 | `/async-db` | GET | PostgreSQL async range query |
 | `/echo` | POST | Returns the request body back verbatim |
+| `/spec`, `/spec/headers` | GET, HEAD, POST | The compliance route ([contract](https://http-arena.com/docs/test-profiles/compliance/)) for the h2 suite; OPTIONS is answered by the server itself (204) before routing |
 | `/static/*` | GET | Serves files from `/data/static` with MIME types and ETag support |
 | `/ws` | GET | WebSocket echo — reflects text, binary, and ping/pong frames |
 

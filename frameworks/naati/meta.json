@@ -1,0 +1,43 @@
+{
+  "display_name": "naati",
+  "language": "Goose",
+  "type": "infrastructure",
+  "engine": "naati",
+  "description": "naati v0.1.14 (NGINX-compatible server in Goose) with a compiled-in handler module and native static file serving. Built with AWS-LC, zlib-ng, libdeflate, and Clang PGO + ThinLTO. HTTP/1.1, h2c, and WebSocket on :8080, HTTP/1.1 TLS on :8081, h2c on :8082, HTTP/2 and HTTP/3 on :8443, and live-reloading TLS on :9000.",
+  "repo": "https://github.com/malotho/naati",
+  "website": "https://malotho.github.io/naati/",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "latency-10k",
+    "latency-1m",
+    "connections-1m",
+    "async",
+    "json-comp",
+    "json-tls",
+    "8gbit",
+    "static-tls",
+    "baseline-h2",
+    "static-h2",
+    "baseline-h2c",
+    "json-h2c",
+    "baseline-h3",
+    "static-h3",
+    "unary-grpc",
+    "unary-grpc-tls",
+    "echo-ws",
+    "echo-ws-pipeline",
+    "echo-ws-limited"
+  ],
+  "spec": [
+    "h1",
+    "h2",
+    "h3"
+  ],
+  "resilience": true,
+  "tls_check": true,
+  "maintainers": [
+    "malotho"
+  ]
+}

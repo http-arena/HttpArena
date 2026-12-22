@@ -82,15 +82,51 @@ framework_start() {
     docker stop -t 5 "$CONTAINER_NAME" 2>/dev/null || true
     docker rm   -f  "$CONTAINER_NAME" 2>/dev/null || true
 
+    # The held-connection profile holds a million sockets, more than
+    # HARD_NOFILE may allow; its own limit is capped at fs.nr_open, the
+    # ceiling the kernel enforces (common.sh held_conn_limits).
+    local nofile="$HARD_NOFILE" mem_limit="${FRAMEWORK_MEM_LIMIT:-}"
+    if held_conn_profile "$endpoint"; then
+        local nr_open held_nofile held_mem
+        nr_open=$(cat /proc/sys/fs/nr_open 2>/dev/null || echo "$HARD_NOFILE")
+        read -r held_nofile held_mem <<< "$(held_conn_limits)"
+        nofile="$held_nofile"
+        [ "$nofile" -gt "$nr_open" ] 2>/dev/null && nofile="$nr_open"
+        [ -n "$mem_limit" ] || mem_limit="$held_mem"
+    fi
+    # A caller can set the descriptor limit itself: the resilience suite's
+    # abort-storm and fd-exhaustion attacks run the entry at 4096, where a
+    # server that leaks descriptors, or mishandles running out, shows it.
+    # Empty, the default, leaves every other caller as it was.
+    [ -n "${FRAMEWORK_NOFILE:-}" ] && nofile="$FRAMEWORK_NOFILE"
+
     local args=(
         -d --name "$CONTAINER_NAME" --network host
         --security-opt seccomp=unconfined
         --ulimit memlock=-1:-1
-        --ulimit nofile="$HARD_NOFILE:$HARD_NOFILE"
+        --ulimit nofile="$nofile:$nofile"
         -v "$DATA_DIR/dataset.json:/data/dataset.json:ro"
         -v "$DATA_DIR/static:/data/static:ro"
         -v "$CERTS_DIR:/certs:ro"
     )
+
+    # Optional memory cap, used by the resilience suite (scripts/resilience.sh)
+    # to run an entry in a fixed-size box and see whether an attack OOM-kills it.
+    # Empty is the default and leaves every other caller (benchmark, validate,
+    # spec) exactly as before. --memory-swap equal to --memory disables swap, so
+    # an over-limit server is OOM-killed deterministically instead of silently
+    # swapping and merely getting slow. The held-connection profile sets one
+    # of its own (held_conn_limits) when the caller did not.
+    if [ -n "$mem_limit" ]; then
+        args+=(--memory="$mem_limit" --memory-swap="$mem_limit")
+    fi
+    # Also for the resilience suite: abort-storm runs the entry under docker's
+    # init. As PID 1 of its container the server would be spared the default
+    # action of a signal it does not handle, SIGPIPE included, which hides a
+    # server that dies of one.
+    if [ "${FRAMEWORK_INIT:-}" = "1" ]; then
+        args+=(--init)
+    fi
 
     # Profiles that exercise the database get DATABASE_URL + per-profile conn cap.
     case "$endpoint" in
@@ -99,9 +135,12 @@ framework_start() {
             ;;
     esac
 
-    # Profile-declared CPU limit.
+    # Profile-declared CPU limit. A cpuset is anything with a dash OR a comma
+    # ("0-1", "0,64" for a core + its SMT sibling, "0-31,64-95") → --cpuset-cpus;
+    # a bare number ("2") → --cpus. Without the comma, "0,64" fell through to
+    # --cpus="0,64", which Docker rejects ("not a rational number").
     if [ -n "$cpu_limit" ]; then
-        if [[ "$cpu_limit" == *-* ]]; then
+        if [[ "$cpu_limit" == *[-,]* ]]; then
             local max_cpu
             max_cpu=$(($(nproc)-1))
             # Extract the largest CPU index from the cpuset string (e.g. "95" from "0-31,64-95")
@@ -217,6 +256,12 @@ framework_wait_ready() {
         json-tls)
             probe_url="https://localhost:$H1TLS_PORT/json/1?m=1"
             ;;
+        json)
+            # POST with a body: a GET /json may well 404 or 405 on an entry that
+            # serves it as POST only, which would read as "never came up".
+            probe_url="http://localhost:$PORT/json"
+            probe_extra+=(-X POST -H "Content-Type: application/json" --data-binary '{}')
+            ;;
         8gbit)
             # POST, so the probe has to carry a body: a GET /echo may well 404
             # or 405 on an entry whose echo route is POST-only, which would read
@@ -233,7 +278,7 @@ framework_wait_ready() {
     esac
 
     local i
-    for i in $(seq 1 30); do
+    for i in $(seq 1 "${READY_TIMEOUT:-30}"); do
         if curl -sk -o /dev/null --max-time 2 "${probe_extra[@]}" "$probe_url" 2>/dev/null; then
             info "server ready"
             return 0
@@ -268,7 +313,7 @@ _wait_grpc() {
     printf '\x00\x00\x00\x00\x04\x08\x01\x10\x02' > "$frame"
 
     local i head
-    for i in $(seq 1 30); do
+    for i in $(seq 1 "${READY_TIMEOUT:-30}"); do
         # Ready means a gRPC answer, not merely an open socket: an h2 server
         # that has not registered the service yet still accepts connections.
         #

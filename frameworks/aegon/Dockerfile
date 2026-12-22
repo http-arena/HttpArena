@@ -9,6 +9,7 @@ RUN pacman -Syu --noconfirm --needed \
     glaze \
     openssl \
     libdeflate \
+    brotli \
     sqlite \
     postgresql-libs \
     libngtcp2 \
@@ -17,7 +18,7 @@ RUN pacman -Syu --noconfirm --needed \
 
 ARG AEGON_REPO=https://github.com/UdayKhare09/Aegon.git
 ARG AEGON_REF=main
-ARG AEGON_COMMIT=2ba8fd9
+ARG AEGON_COMMIT=d8e14c6
 
 WORKDIR /src
 RUN echo "Building Aegon commit: ${AEGON_COMMIT}" && \
@@ -28,6 +29,7 @@ RUN echo "Building Aegon commit: ${AEGON_COMMIT}" && \
 WORKDIR /src/aegon-src
 RUN cmake -B build -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON \
     -DAEGON_BUILD_TESTS=OFF \
     -DAEGON_BUILD_SAMPLES=OFF \
     -DAEGON_BUILD_BENCHMARKS=OFF \
@@ -39,7 +41,8 @@ WORKDIR /app
 COPY CMakeLists.txt main.cpp ./
 COPY proto/ ./proto/
 RUN cmake -B build -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release && \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON && \
     cmake --build build -j$(nproc)
 
 FROM archlinux:latest
@@ -48,6 +51,7 @@ RUN pacman -Syu --noconfirm --needed \
     liburing \
     openssl \
     libdeflate \
+    brotli \
     sqlite \
     postgresql-libs \
     jemalloc \

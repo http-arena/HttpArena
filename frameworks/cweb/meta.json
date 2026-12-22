@@ -10,11 +10,9 @@
     "baseline",
     "latency-10k",
     "latency-1m",
-    "latency-500k-8cpu",
     "echo-ws",
     "echo-ws-limited",
     "echo-ws-pipeline",
-    "pipelined",
     "limited-conn",
     "async-db",
     "json-comp"

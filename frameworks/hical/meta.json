@@ -14,9 +14,9 @@
   "repo": "https://github.com/Hical61/Hical",
   "enabled": true,
   "tests": [
-    "baseline", "latency-1m", "latency-10k", "latency-500k-8cpu",
-    "pipelined",
+    "baseline", "latency-1m", "latency-10k",
     "limited-conn",
+    "connections-1m",
     "json-comp",
     "json-tls",
     "8gbit",

@@ -21,6 +21,12 @@ H2C_PORT=8082     # h2c prior-knowledge (baseline-h2c, json-h2c profiles)
 # Run settings — can be overridden via env vars at invocation time.
 DURATION="${DURATION:-5s}"
 RUNS="${RUNS:-3}"
+# CPU cool-downs, in seconds: before every test - a profile at one connection count - and
+# between the runs of a test. Every run then starts on a CPU that has idled rather than one still
+# hot from the load (or the image build) before it, so no run, and no entry, inherits another's
+# heat. 0 skips them.
+COOLDOWN_TEST="${COOLDOWN_TEST:-30}"
+COOLDOWN_RUN="${COOLDOWN_RUN:-15}"
 THREADS="${THREADS:-64}"
 # The async profile's generator thread count, separately settable. It gets its own
 # knob because the profile is closed-loop - every connection holds one request for
@@ -31,6 +37,25 @@ THREADS="${THREADS:-64}"
 ASYNC_THREADS="${ASYNC_THREADS:-64}"
 H2THREADS="${H2THREADS:-64}"
 H3THREADS="${H3THREADS:-64}"
+
+# Answers that are not 2xx, one rule whatever the load generator: rps counts the
+# 2xx answers alone (each adapter in tools/ reports it so), and a run whose
+# answers are less than MIN_2XX_SHARE 2xx does not count. At 1, any answer that
+# is not a 2xx rejects the run. benchmark.sh applies it to every run, never an
+# adapter; site/content/docs/load-generators/_index.md states it.
+MIN_2XX_SHARE="${MIN_2XX_SHARE:-0.999}"
+
+# meets_2xx_share <2xx> <3xx> <4xx> <5xx>: whether a run's answers, counted by
+# status class, meet MIN_2XX_SHARE. Prints why not when they do not.
+meets_2xx_share() {
+    awk -v ok="${1:-0}" -v s3="${2:-0}" -v s4="${3:-0}" -v s5="${4:-0}" -v min="$MIN_2XX_SHARE" 'BEGIN {
+        n = ok + s3 + s4 + s5
+        if (ok >= min * n) exit 0
+        printf "%d of %d answers were not 2xx (3xx %d, 4xx %d, 5xx %d), %.3f%%: more than the %.3f%% a run may have\n",
+               n - ok, n, s3, s4, s5, 100 * (n - ok) / n, 100 * (1 - min)
+        exit 1
+    }'
+}
 
 # Load generator binaries + docker images.
 GCANNON="${GCANNON:-gcannon}"
@@ -54,8 +79,9 @@ if [ -z "${GCANNON_CPUS:-}" ]; then
 fi
 export GCANNON_CPUS
 
+_H2LOAD_EXPLICIT="${H2LOAD:+true}"
 H2LOAD="${H2LOAD:-h2load}"
-H2LOAD_IMAGE="${H2LOAD_IMAGE:-h2load:latest}"
+H2LOAD_IMAGE="${H2LOAD_IMAGE:-h2load:1.69.0}"
 
 H2LOAD_H3="${H2LOAD_H3:-h2load-h3}"
 H2LOAD_H3_IMAGE="${H2LOAD_H3_IMAGE:-h2load-h3:local}"
@@ -75,6 +101,31 @@ HARD_NOFILE=$(ulimit -Hn 2>/dev/null || echo 1048576)
 [[ "$HARD_NOFILE" =~ ^[0-9]+$ ]] || HARD_NOFILE=1048576
 ulimit -n "$HARD_NOFILE" 2>/dev/null || true
 
+# The held-connection profile's server container. HARD_NOFILE is whatever the
+# shell running the harness was given, which can be below the fleet; the
+# profile needs a socket per connection plus the server's own, so the container
+# gets these instead (capped at fs.nr_open, which system_tune_held_connections
+# raises). The memory cap keeps an entry from taking the host down with it: it
+# is OOM-killed and the run reports what it held. The fleet itself takes ~4 KiB
+# of gcannon and ~8 KiB of kernel (both sockets and a conntrack entry) per
+# connection, ~11 GiB at a million, besides the server.
+CONN1M_NOFILE="${CONN1M_NOFILE:-2097152}"
+CONN1M_MEM_LIMIT="${CONN1M_MEM_LIMIT:-96g}"
+
+# Between held-connection runs the harness waits for the host's TCP socket
+# count to come back down (system.sh, held_conn_drain) instead of sleeping: to
+# within HELD_CONN_DRAIN_SLACK of what it held before the first profile, giving
+# up after HELD_CONN_DRAIN_STALL seconds without progress or
+# HELD_CONN_DRAIN_TIMEOUT seconds in all.
+HELD_CONN_DRAIN_SLACK="${HELD_CONN_DRAIN_SLACK:-50000}"
+HELD_CONN_DRAIN_STALL="${HELD_CONN_DRAIN_STALL:-30}"
+HELD_CONN_DRAIN_TIMEOUT="${HELD_CONN_DRAIN_TIMEOUT:-600}"
+
+# "<nofile> <memory cap>" for the held-connection profile's server container.
+held_conn_limits() {
+    echo "$CONN1M_NOFILE $CONN1M_MEM_LIMIT"
+}
+
 # Postgres sidecar.
 PG_CONTAINER="httparena-postgres"
 DATABASE_URL="postgres://bench:bench@localhost:5432/benchmark"
@@ -85,6 +136,14 @@ log()   { echo "[$(date +%H:%M:%S)] $*"; }
 info()  { echo "[info] $*"; }
 warn()  { echo "[warn] $*" >&2; }
 fail()  { echo "[FAIL] $*" >&2; exit 1; }
+
+# cooldown <seconds> <why>: a pause for the CPU to cool down between measurements, announced in
+# the log, so that a run's timeline tells the pauses from the tests.
+cooldown() {
+    [ "${1:-0}" -gt 0 ] 2>/dev/null || return 0
+    info "cooling down ${1}s ($2)"
+    sleep "$1"
+}
 banner() {
     echo ""
     echo "=============================================="
@@ -94,10 +153,8 @@ banner() {
 
 # ── Failure diagnostics ─────────────────────────────────────────────────────
 #
-# Container logs are written to site/static/logs/ only by save_result(), which
-# a server that never became ready never reaches — and framework_stop() runs
-# `docker rm -f` moments later, so the evidence is gone. These print it while
-# it still exists. Bounded by FAIL_LOG_TAIL: a crash-looping server can emit
+# Print diagnostics before teardown removes the containers. Bounded by
+# FAIL_LOG_TAIL: a crash-looping server can emit
 # megabytes, and this output is also what lands in the PR comment, which
 # quotes the last 200 lines of the run.
 
@@ -112,6 +169,10 @@ dump_container_logs() {
         return 0
     fi
     echo "─── $label — $state"
+    if [ "$n" = all ]; then
+        docker logs "$ref" 2>&1 || true
+        return 0
+    fi
     logs=$(docker logs --tail "$n" "$ref" 2>&1) || true
     if [ -n "$logs" ]; then
         echo "─── $label — last $n log lines ───"
@@ -131,4 +192,37 @@ dump_compose_logs() {
         name=$(docker inspect -f '{{.Name}}' "$id" 2>/dev/null | sed 's#^/##')
         dump_container_logs "$id" "${name:-$id}"
     done
+}
+
+dump_benchmark_logs() {
+    if [ -n "${GATEWAY_PROJECT:-}" ]; then
+        dump_compose_logs "$GATEWAY_PROJECT"
+    else
+        dump_container_logs "$CONTAINER_NAME" "$FRAMEWORK"
+    fi
+}
+
+save_benchmark_logs() {
+    local profile="$1" conns="$2"
+    local log_dir="${LOGS_DIR:-$ROOT_DIR/site/static/logs}/$profile/$conns"
+    mkdir -p "$log_dir"
+    local log_file="$log_dir/${FRAMEWORK}.log"
+    if [ -n "${GATEWAY_PROJECT:-}" ]; then
+        FAIL_LOG_TAIL=all dump_compose_logs "$GATEWAY_PROJECT" >"$log_file" 2>&1
+    else
+        docker logs "$CONTAINER_NAME" >"$log_file" 2>&1 || true
+    fi
+
+    # Keep noisy containers below GitHub's file-size limit.
+    local log_max=${HTTPARENA_MAX_LOG_BYTES:-8000000} log_size
+    log_size=$(wc -c < "$log_file")
+    if [ "$log_size" -gt "$log_max" ] 2>/dev/null; then
+        tail -c "$log_max" "$log_file" >"$log_file.tail"
+        {
+            echo "[httparena] container log was ${log_size} bytes; keeping the last ${log_max}."
+            cat "$log_file.tail"
+        } >"$log_file"
+        rm -f "$log_file.tail"
+        warn "$FRAMEWORK $profile/$conns: container log was ${log_size} bytes, truncated to ${log_max}"
+    fi
 }

@@ -14,8 +14,7 @@
   "repo": "https://github.com/phoenixframework/phoenix",
   "enabled": true,
   "tests": [
-    "baseline", "async", "latency-1m", "latency-10k", "latency-500k-8cpu",
-    "pipelined",
+    "baseline", "async", "latency-1m", "latency-10k",
     "limited-conn",
     "json-tls",
     "json-comp",

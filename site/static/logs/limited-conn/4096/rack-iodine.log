@@ -1,143 +1,394 @@
-/app/vendor/bundle/ruby/4.1.0+5/gems/iodine-0.7.58/lib/iodine/iodine_ext.so: warning: undefining the allocator of T_DATA class IodineObjectStorage
-INFO: Listening on port 8080
-INFO: Starting up Iodine:
- * Iodine 0.7.58
- * Ruby 4.1.0
- * facil.io 0.7.4 (epoll)
- * 127 Workers X 1 Threads per worker.
- * Maximum 131056 open files / sockets per worker.
- * Master (root) process: 1.
-
-INFO: Server is running 127 workers X 1 thread with facil.io 0.7.4 (epoll)
-* Linked to OpenSSL 3.5.7 9 Jun 2026
-* Detected capacity: 131056 open file limit
-* Root pid: 1
-* Press ^C to stop
-
-INFO: 10 is running.
-INFO: 14 is running.
-INFO: 18 is running.
-INFO: 22 is running.
-INFO: 26 is running.
-INFO: 30 is running.
-INFO: 35 is running.
-INFO: 40 is running.
-INFO: 45 is running.
-INFO: 50 is running.
-INFO: 55 is running.
-INFO: 60 is running.
-INFO: 65 is running.
-INFO: 70 is running.
-INFO: 75 is running.
-INFO: 80 is running.
-INFO: 85 is running.
-INFO: 90 is running.
-INFO: 95 is running.
-INFO: 101 is running.
-INFO: 106 is running.
-INFO: 111 is running.
-INFO: 117 is running.
-INFO: 121 is running.
-INFO: 126 is running.
-INFO: 131 is running.
-INFO: 136 is running.
-INFO: 142 is running.
-INFO: 146 is running.
-INFO: 152 is running.
-INFO: 157 is running.
-INFO: 162 is running.
-INFO: 167 is running.
-INFO: 171 is running.
-INFO: 176 is running.
-INFO: 181 is running.
-INFO: 187 is running.
-INFO: 192 is running.
-INFO: 197 is running.
-INFO: 202 is running.
-INFO: 207 is running.
-INFO: 212 is running.
-INFO: 217 is running.
-INFO: 222 is running.
-INFO: 227 is running.
-INFO: 231 is running.
-INFO: 237 is running.
-INFO: 242 is running.
-INFO: 246 is running.
-INFO: 252 is running.
-INFO: 257 is running.
-INFO: 262 is running.
-INFO: 267 is running.
-INFO: 272 is running.
-INFO: 277 is running.
-INFO: 282 is running.
-INFO: 287 is running.
-INFO: 292 is running.
-INFO: 300 is running.
-INFO: 304 is running.
-INFO: 308 is running.
-INFO: 313 is running.
-INFO: 318 is running.
-INFO: 323 is running.
-INFO: 328 is running.
-INFO: 333 is running.
-INFO: 338 is running.
-INFO: 343 is running.
-INFO: 348 is running.
-INFO: 353 is running.
-INFO: 358 is running.
-INFO: 363 is running.
-INFO: 367 is running.
-INFO: 372 is running.
-INFO: 377 is running.
-INFO: 382 is running.
-INFO: 387 is running.
-INFO: 392 is running.
-INFO: 397 is running.
-INFO: 403 is running.
-INFO: 408 is running.
-INFO: 413 is running.
-INFO: 418 is running.
-INFO: 423 is running.
-INFO: 428 is running.
-INFO: 433 is running.
-INFO: 438 is running.
-INFO: 443 is running.
-INFO: 448 is running.
-INFO: 453 is running.
-INFO: 458 is running.
-INFO: 463 is running.
-INFO: 468 is running.
-INFO: 473 is running.
-INFO: 478 is running.
-INFO: 483 is running.
-INFO: 488 is running.
-INFO: 493 is running.
-INFO: 498 is running.
-INFO: 503 is running.
-INFO: 508 is running.
-INFO: 513 is running.
-INFO: 518 is running.
-INFO: 523 is running.
-INFO: 528 is running.
-INFO: 533 is running.
-INFO: 538 is running.
-INFO: 543 is running.
-INFO: 548 is running.
-INFO: 553 is running.
-INFO: 558 is running.
-INFO: 563 is running.
-INFO: 568 is running.
-INFO: 573 is running.
-INFO: 578 is running.
-INFO: 583 is running.
-INFO: 588 is running.
-INFO: 593 is running.
-INFO: 598 is running.
-INFO: 603 is running.
-INFO: 610 is running.
-INFO: 614 is running.
-INFO: 618 is running.
-INFO: 623 is running.
-INFO: 629 is running.
-INFO: 634 is running.
-INFO: 639 is running.
+INFO:     
+	Starting the iodine server.
+	Version: 0.8.7
+	Engine: epoll
+	Workers: 128	(cluster mode)
+	Threads: 1+1	(per worker)
+	Press ^C to exit.
+INFO:     (1) spawning 128 workers.
+* Pre-loading configuration @ config/boot.rb
+* Starting iodine @ ./config.ru
+INFO:     (8) worker starting up.
+INFO:     (13) worker starting up.
+INFO:     (18) worker starting up.
+INFO:     (23) worker starting up.
+INFO:     (28) worker starting up.
+INFO:     (33) worker starting up.
+INFO:     (38) worker starting up.
+INFO:     (43) worker starting up.
+INFO:     (48) worker starting up.
+INFO:     (8) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (8) started listening @ 0.0.0.0:8080
+INFO:     (54) worker starting up.
+INFO:     (13) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (13) started listening @ 0.0.0.0:8080
+INFO:     (60) worker starting up.
+INFO:     (18) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (18) started listening @ 0.0.0.0:8080
+INFO:     (66) worker starting up.
+INFO:     (23) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (23) started listening @ 0.0.0.0:8080
+INFO:     (72) worker starting up.
+INFO:     (28) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (28) started listening @ 0.0.0.0:8080
+INFO:     (78) worker starting up.
+INFO:     (33) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (33) started listening @ 0.0.0.0:8080
+INFO:     (84) worker starting up.
+INFO:     (38) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (38) started listening @ 0.0.0.0:8080
+INFO:     (90) worker starting up.
+INFO:     (43) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (43) started listening @ 0.0.0.0:8080
+INFO:     (96) worker starting up.
+INFO:     (48) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (48) started listening @ 0.0.0.0:8080
+INFO:     (102) worker starting up.
+INFO:     (54) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (54) started listening @ 0.0.0.0:8080
+INFO:     (60) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (60) started listening @ 0.0.0.0:8080
+INFO:     (108) worker starting up.
+INFO:     (66) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (66) started listening @ 0.0.0.0:8080
+INFO:     (114) worker starting up.
+INFO:     (72) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (72) started listening @ 0.0.0.0:8080
+INFO:     (121) worker starting up.
+INFO:     (78) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (78) started listening @ 0.0.0.0:8080
+INFO:     (127) worker starting up.
+INFO:     (84) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (84) started listening @ 0.0.0.0:8080
+INFO:     (133) worker starting up.
+INFO:     (90) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (90) started listening @ 0.0.0.0:8080
+INFO:     (139) worker starting up.
+INFO:     (96) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (96) started listening @ 0.0.0.0:8080
+INFO:     (145) worker starting up.
+INFO:     (102) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (102) started listening @ 0.0.0.0:8080
+INFO:     (151) worker starting up.
+INFO:     (108) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (108) started listening @ 0.0.0.0:8080
+INFO:     (114) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (114) started listening @ 0.0.0.0:8080
+INFO:     (157) worker starting up.
+INFO:     (163) worker starting up.
+INFO:     (121) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (121) started listening @ 0.0.0.0:8080
+INFO:     (169) worker starting up.
+INFO:     (127) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (127) started listening @ 0.0.0.0:8080
+INFO:     (175) worker starting up.
+INFO:     (133) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (133) started listening @ 0.0.0.0:8080
+INFO:     (139) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (139) started listening @ 0.0.0.0:8080
+INFO:     (181) worker starting up.
+INFO:     (145) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (145) started listening @ 0.0.0.0:8080
+INFO:     (187) worker starting up.
+INFO:     (151) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (151) started listening @ 0.0.0.0:8080
+INFO:     (193) worker starting up.
+INFO:     (157) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (157) started listening @ 0.0.0.0:8080
+INFO:     (199) worker starting up.
+INFO:     (163) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (163) started listening @ 0.0.0.0:8080
+INFO:     (205) worker starting up.
+INFO:     (169) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (169) started listening @ 0.0.0.0:8080
+INFO:     (211) worker starting up.
+INFO:     (175) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (175) started listening @ 0.0.0.0:8080
+INFO:     (218) worker starting up.
+INFO:     (181) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (181) started listening @ 0.0.0.0:8080
+INFO:     (223) worker starting up.
+INFO:     (187) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (187) started listening @ 0.0.0.0:8080
+INFO:     (230) worker starting up.
+INFO:     (193) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (193) started listening @ 0.0.0.0:8080
+INFO:     (236) worker starting up.
+INFO:     (199) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (199) started listening @ 0.0.0.0:8080
+INFO:     (242) worker starting up.
+INFO:     (205) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (205) started listening @ 0.0.0.0:8080
+INFO:     (248) worker starting up.
+INFO:     (211) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (211) started listening @ 0.0.0.0:8080
+INFO:     (254) worker starting up.
+INFO:     (218) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (218) started listening @ 0.0.0.0:8080
+INFO:     (260) worker starting up.
+INFO:     (223) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (223) started listening @ 0.0.0.0:8080
+INFO:     (266) worker starting up.
+INFO:     (230) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (230) started listening @ 0.0.0.0:8080
+INFO:     (272) worker starting up.
+INFO:     (236) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (236) started listening @ 0.0.0.0:8080
+INFO:     (278) worker starting up.
+INFO:     (242) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (242) started listening @ 0.0.0.0:8080
+INFO:     (284) worker starting up.
+INFO:     (248) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (248) started listening @ 0.0.0.0:8080
+INFO:     (290) worker starting up.
+INFO:     (254) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (254) started listening @ 0.0.0.0:8080
+INFO:     (296) worker starting up.
+INFO:     (260) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (260) started listening @ 0.0.0.0:8080
+INFO:     (302) worker starting up.
+INFO:     (266) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (266) started listening @ 0.0.0.0:8080
+INFO:     (308) worker starting up.
+INFO:     (272) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (272) started listening @ 0.0.0.0:8080
+INFO:     (314) worker starting up.
+INFO:     (278) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (278) started listening @ 0.0.0.0:8080
+INFO:     (284) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (284) started listening @ 0.0.0.0:8080
+INFO:     (320) worker starting up.
+INFO:     (290) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (290) started listening @ 0.0.0.0:8080
+INFO:     (326) worker starting up.
+INFO:     (296) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (296) started listening @ 0.0.0.0:8080
+INFO:     (332) worker starting up.
+INFO:     (302) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (302) started listening @ 0.0.0.0:8080
+INFO:     (338) worker starting up.
+INFO:     (308) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (308) started listening @ 0.0.0.0:8080
+INFO:     (344) worker starting up.
+INFO:     (314) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (314) started listening @ 0.0.0.0:8080
+INFO:     (351) worker starting up.
+INFO:     (320) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (320) started listening @ 0.0.0.0:8080
+INFO:     (326) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (326) started listening @ 0.0.0.0:8080
+INFO:     (357) worker starting up.
+INFO:     (332) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (332) started listening @ 0.0.0.0:8080
+INFO:     (364) worker starting up.
+INFO:     (338) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (338) started listening @ 0.0.0.0:8080
+INFO:     (370) worker starting up.
+INFO:     (344) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (344) started listening @ 0.0.0.0:8080
+INFO:     (376) worker starting up.
+INFO:     (381) worker starting up.
+INFO:     (351) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (351) started listening @ 0.0.0.0:8080
+INFO:     (387) worker starting up.
+INFO:     (357) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (357) started listening @ 0.0.0.0:8080
+INFO:     (393) worker starting up.
+INFO:     (364) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (364) started listening @ 0.0.0.0:8080
+INFO:     (399) worker starting up.
+INFO:     (370) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (370) started listening @ 0.0.0.0:8080
+INFO:     (405) worker starting up.
+INFO:     (376) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (376) started listening @ 0.0.0.0:8080
+INFO:     (411) worker starting up.
+INFO:     (381) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (381) started listening @ 0.0.0.0:8080
+INFO:     (417) worker starting up.
+INFO:     (387) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (387) started listening @ 0.0.0.0:8080
+INFO:     (423) worker starting up.
+INFO:     (393) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (393) started listening @ 0.0.0.0:8080
+INFO:     (429) worker starting up.
+INFO:     (399) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (399) started listening @ 0.0.0.0:8080
+INFO:     (435) worker starting up.
+INFO:     (405) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (405) started listening @ 0.0.0.0:8080
+INFO:     (441) worker starting up.
+INFO:     (411) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (411) started listening @ 0.0.0.0:8080
+INFO:     (447) worker starting up.
+INFO:     (417) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (417) started listening @ 0.0.0.0:8080
+INFO:     (453) worker starting up.
+INFO:     (423) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (423) started listening @ 0.0.0.0:8080
+INFO:     (459) worker starting up.
+INFO:     (429) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (429) started listening @ 0.0.0.0:8080
+INFO:     (465) worker starting up.
+INFO:     (435) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (435) started listening @ 0.0.0.0:8080
+INFO:     (471) worker starting up.
+INFO:     (441) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (441) started listening @ 0.0.0.0:8080
+INFO:     (477) worker starting up.
+INFO:     (447) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (447) started listening @ 0.0.0.0:8080
+INFO:     (483) worker starting up.
+INFO:     (453) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (453) started listening @ 0.0.0.0:8080
+INFO:     (489) worker starting up.
+INFO:     (459) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (459) started listening @ 0.0.0.0:8080
+INFO:     (495) worker starting up.
+INFO:     (465) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (465) started listening @ 0.0.0.0:8080
+INFO:     (501) worker starting up.
+INFO:     (471) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (471) started listening @ 0.0.0.0:8080
+INFO:     (507) worker starting up.
+INFO:     (477) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (477) started listening @ 0.0.0.0:8080
+INFO:     (513) worker starting up.
+INFO:     (483) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (483) started listening @ 0.0.0.0:8080
+INFO:     (519) worker starting up.
+INFO:     (489) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (489) started listening @ 0.0.0.0:8080
+INFO:     (525) worker starting up.
+INFO:     (495) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (495) started listening @ 0.0.0.0:8080
+INFO:     (501) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (501) started listening @ 0.0.0.0:8080
+INFO:     (531) worker starting up.
+INFO:     (507) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (507) started listening @ 0.0.0.0:8080
+INFO:     (537) worker starting up.
+INFO:     (513) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (513) started listening @ 0.0.0.0:8080
+INFO:     (543) worker starting up.
+INFO:     (519) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (519) started listening @ 0.0.0.0:8080
+INFO:     (549) worker starting up.
+INFO:     (525) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (525) started listening @ 0.0.0.0:8080
+INFO:     (555) worker starting up.
+INFO:     (531) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (531) started listening @ 0.0.0.0:8080
+INFO:     (561) worker starting up.
+INFO:     (537) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (537) started listening @ 0.0.0.0:8080
+INFO:     (568) worker starting up.
+INFO:     (543) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (543) started listening @ 0.0.0.0:8080
+INFO:     (573) worker starting up.
+INFO:     (549) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (549) started listening @ 0.0.0.0:8080
+INFO:     (579) worker starting up.
+INFO:     (555) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (555) started listening @ 0.0.0.0:8080
+INFO:     (585) worker starting up.
+INFO:     (561) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (561) started listening @ 0.0.0.0:8080
+INFO:     (591) worker starting up.
+INFO:     (568) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (568) started listening @ 0.0.0.0:8080
+INFO:     (597) worker starting up.
+INFO:     (573) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (573) started listening @ 0.0.0.0:8080
+INFO:     (603) worker starting up.
+INFO:     (579) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (579) started listening @ 0.0.0.0:8080
+INFO:     (609) worker starting up.
+INFO:     (585) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (585) started listening @ 0.0.0.0:8080
+INFO:     (616) worker starting up.
+INFO:     (591) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (591) started listening @ 0.0.0.0:8080
+INFO:     (622) worker starting up.
+INFO:     (597) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (597) started listening @ 0.0.0.0:8080
+INFO:     (628) worker starting up.
+INFO:     (603) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (603) started listening @ 0.0.0.0:8080
+INFO:     (634) worker starting up.
+INFO:     (609) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (609) started listening @ 0.0.0.0:8080
+INFO:     (640) worker starting up.
+INFO:     (616) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (616) started listening @ 0.0.0.0:8080
+INFO:     (646) worker starting up.
+INFO:     (622) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (622) started listening @ 0.0.0.0:8080
+INFO:     (652) worker starting up.
+INFO:     (628) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (628) started listening @ 0.0.0.0:8080
+INFO:     (658) worker starting up.
+INFO:     (634) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (634) started listening @ 0.0.0.0:8080
+INFO:     (664) worker starting up.
+INFO:     (640) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (640) started listening @ 0.0.0.0:8080
+INFO:     (670) worker starting up.
+INFO:     (646) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (646) started listening @ 0.0.0.0:8080
+INFO:     (676) worker starting up.
+INFO:     (652) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (652) started listening @ 0.0.0.0:8080
+INFO:     (682) worker starting up.
+INFO:     (658) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (658) started listening @ 0.0.0.0:8080
+INFO:     (688) worker starting up.
+INFO:     (664) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (664) started listening @ 0.0.0.0:8080
+INFO:     (694) worker starting up.
+INFO:     (670) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (670) started listening @ 0.0.0.0:8080
+INFO:     (700) worker starting up.
+INFO:     (676) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (676) started listening @ 0.0.0.0:8080
+INFO:     (706) worker starting up.
+INFO:     (682) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (682) started listening @ 0.0.0.0:8080
+INFO:     (712) worker starting up.
+INFO:     (688) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (688) started listening @ 0.0.0.0:8080
+INFO:     (718) worker starting up.
+INFO:     (694) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (694) started listening @ 0.0.0.0:8080
+INFO:     (724) worker starting up.
+INFO:     (700) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (700) started listening @ 0.0.0.0:8080
+INFO:     (730) worker starting up.
+INFO:     (706) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (706) started listening @ 0.0.0.0:8080
+INFO:     (736) worker starting up.
+INFO:     (712) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (712) started listening @ 0.0.0.0:8080
+INFO:     (742) worker starting up.
+INFO:     (718) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (718) started listening @ 0.0.0.0:8080
+INFO:     (748) worker starting up.
+INFO:     (724) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (724) started listening @ 0.0.0.0:8080
+INFO:     (730) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (730) started listening @ 0.0.0.0:8080
+INFO:     (754) worker starting up.
+INFO:     (736) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (736) started listening @ 0.0.0.0:8080
+INFO:     (760) worker starting up.
+INFO:     (742) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (742) started listening @ 0.0.0.0:8080
+INFO:     (766) worker starting up.
+INFO:     (748) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (748) started listening @ 0.0.0.0:8080
+INFO:     (754) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (754) started listening @ 0.0.0.0:8080
+INFO:     (760) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (760) started listening @ 0.0.0.0:8080
+INFO:     (766) started listening @ https://0.0.0.0:8081 (TLS)
+INFO:     (766) started listening @ 0.0.0.0:8080

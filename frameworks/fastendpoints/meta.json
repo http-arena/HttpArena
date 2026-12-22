@@ -10,15 +10,15 @@
     "response": true
   },
   "engine": "kestrel",
-  "description": "FastEndpoints (REPR-pattern endpoint framework on ASP.NET Core) using .NET 10 with Kestrel.",
+  "description": "FastEndpoints (REPR-pattern endpoint framework on ASP.NET Core) using .NET 11 with Kestrel.",
   "repo": "https://github.com/FastEndpoints/FastEndpoints",
   "enabled": true,
+  "spec": ["h1", "h2", "h3"],
   "tests": [
     "baseline",
     "async",
     "latency-1m",
-    "latency-10k", "latency-500k-8cpu",
-    "pipelined",
+    "latency-10k",
     "limited-conn",
     "json-comp",
     "json-tls",

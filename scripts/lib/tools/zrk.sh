@@ -29,7 +29,7 @@ _zrk_cmd() {
         return 0
     fi
     if docker image inspect "$ZRK_IMAGE" >/dev/null 2>&1; then
-        printf '%s\n' docker run --rm --network host \
+        printf '%s\n' docker run --rm --init --network host \
             --cpuset-cpus="$GCANNON_CPUS" --security-opt seccomp=unconfined \
             --ulimit memlock=-1:-1 --ulimit nofile=1048576:1048576 \
             -v "$REQUESTS_DIR:$REQUESTS_DIR:ro" "$ZRK_IMAGE"
@@ -46,7 +46,6 @@ _zrk_cmd() {
 # visible edit rather than a digit inside a pipe-delimited string.
 ZRK_RATE_LATENCY_1M="${ZRK_RATE_LATENCY_1M:-1000000}"
 ZRK_RATE_LATENCY_10K="${ZRK_RATE_LATENCY_10K:-10000}"
-ZRK_RATE_LATENCY_500K="${ZRK_RATE_LATENCY_500K:-500000}"
 ZRK_RATE_8GBIT="${ZRK_RATE_8GBIT:-50000}"
 
 # The body zrk posts to /echo. zrk takes a single body (-b @FILE), so unlike the
@@ -79,10 +78,11 @@ sys.stdout.buffer.write((unit * (n // len(unit) + 1))[:n])
 zrk_build_args() {
     local endpoint="$1" conns="$2" pipeline="$3" duration="$4"
     local -a cmd
+
     mapfile -t cmd < <(_zrk_cmd)
 
     case "$endpoint" in
-        latency-1m|latency-10k|latency-500k-8cpu)
+        latency-1m|latency-10k)
             # Same GET the baseline profile is validated on, so nothing new has
             # to be implemented to subscribe and the handler is as thin as the
             # framework allows -- what is left in the CPU number is the
@@ -97,7 +97,6 @@ zrk_build_args() {
             # with 93ms of peak schedule lag against -t 24's 0.9955 and 46ms.
             local _rate="$ZRK_RATE_LATENCY_1M"
             [ "$endpoint" = "latency-10k" ] && _rate="$ZRK_RATE_LATENCY_10K"
-            [ "$endpoint" = "latency-500k-8cpu" ] && _rate="$ZRK_RATE_LATENCY_500K"
             cmd+=(-t "$THREADS" -c "$conns" -d 20s -R "$_rate"
                   --format json --plain
                   "http://localhost:$PORT/baseline11?a=1&b=2")
@@ -163,10 +162,18 @@ if start < 0 or end <= start:
 d = json.loads(raw[start:end + 1])
 lat = d.get("latency_us") or {}
 codes = d.get("status_codes") or {}
+# zrk's achieved_rate and rate_ratio count every answer, whatever its status.
+# rps and rate_ratio count the 2xx alone, as every generator's rps does
+# (MIN_2XX_SHARE, scripts/lib/common.sh): times the 2xx answers' share, which
+# is their number over the measured run without rounding duration_s again.
+answered = d.get("requests") or 0
+share_2xx = (codes.get("2xx") or 0) / answered if answered else 0
 
-print("rps=%d" % round(d.get("achieved_rate") or 0))
+print("rps=%d" % round((d.get("achieved_rate") or 0) * share_2xx))
 # lat() on the board reads us/ms/s, so hand it microseconds unconverted.
 print("avg_lat=%.1fus" % (lat.get("mean") or 0))
+# The median, which the held-connection profiles score (latency_score.HELD).
+print("p50_lat=%.1fus" % (lat.get("p50") or 0))
 print("p99_lat=%.1fus" % (lat.get("p99") or 0))
 # p99.9 is not a field any other adapter produces, and the fixed-rate
 # score weights it, so it has to survive into the result row rather than
@@ -184,7 +191,7 @@ for k in ("1xx", "2xx", "3xx", "4xx", "5xx"):
 # schedule the offered load was not what the profile says it was, and the CPU
 # number is not comparable with anyone else's. Carried through to the result
 # row so the reason is visible rather than inferred from a low rps.
-print("rate_ratio=%.4f" % (d.get("rate_ratio") or 0))
+print("rate_ratio=%.4f" % ((d.get("rate_ratio") or 0) * share_2xx))
 # The adapters that hardcode their own -d have always let the result row
 # inherit the global DURATION, which is wrong for all of them. It matters
 # here because cpu_usec is only readable against the window it was taken
@@ -192,5 +199,6 @@ print("rate_ratio=%.4f" % (d.get("rate_ratio") or 0))
 print("duration=%.0fs" % (d.get("duration_s") or 0))
 print("target_rate=%d" % (d.get("target_rate") or 0))
 print("max_schedule_lag_us=%d" % (d.get("max_schedule_lag_us") or 0))
+
 PY
 }

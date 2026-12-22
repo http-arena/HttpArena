@@ -1,0 +1,43 @@
+use valk.json
+
+global json_doc: json.Document (json.Document.new())
+
++ fn json_roundtrip(ctx: &RouteCtx) {
+    let k_str = ctx.req.query_param_view("k") ! {
+        ctx.res.send("bad k", 400, "text/plain")
+        return
+    }
+    let k = k_str.to_uint() ! {
+        ctx.res.send("bad k", 400, "text/plain")
+        return
+    }
+    let root = json_doc.parse(ctx.req.body) ! {
+        ctx.res.send("bad json", 400, "text/plain")
+        return
+    }
+    reorder_view(root, k)
+    resp_buf.clear()
+    root.encode_into(resp_buf) ! {
+        ctx.res.send("encode error", 500, "text/plain")
+        return
+    }
+    ctx.res.send(resp_buf, 200, "application/json")
+}
+
+fn reorder_view(val: json.View, k: uint) {
+    if val.is_array {
+        let n = val.length
+        if n >= 2 {
+            let r = k % n
+            val.reverse_range(0, r)
+            val.reverse_range(r, n)
+        }
+        each val as item {
+            reorder_view(item, k)
+        }
+    } else if val.is_object {
+        each val as v {
+            reorder_view(v, k)
+        }
+    }
+}

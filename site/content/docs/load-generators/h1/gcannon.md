@@ -35,7 +35,7 @@ gcannon processes completions in batches using `io_uring_peek_batch_cqe`. With `
 gcannon supports two modes:
 
 ### URL mode
-When given a plain URL (e.g., `http://host:8080/pipeline`), gcannon generates a standard HTTP/1.1 GET request and replicates it N times for pipelining.
+When given a plain URL (e.g., `http://host:8080/baseline11?a=1&b=2`), gcannon generates a standard HTTP/1.1 GET request and replicates it N times for pipelining.
 
 ### Raw template mode (`--raw`)
 When given raw request files (e.g., `--raw get.raw,post_cl.raw,post_chunked.raw`), gcannon sends the exact bytes from each file. This enables:
@@ -83,12 +83,31 @@ Latency is measured per-request from the moment the send SQE is prepared (not wh
 
 For pipelined requests, each request in the batch gets its own send timestamp, and latencies are matched FIFO to response completions.
 
+## Status codes
+
+gcannon counts every answer by status class and prints the counts with its summary (`Status codes: 2xx=..., 3xx=..., 4xx=..., 5xx=...`). Requests per second counts the 2xx alone, and every run is held to the [rule for answers that are not 2xx](/docs/load-generators/#answers-that-are-not-2xx). In a step ramp (`--ramp-p99`) a step with any answer that is not 2xx fails, so the window a CON-1M row reports has none.
+
+## Fixed-rate mode (`--rate`)
+
+Everywhere else gcannon sends the next request the moment the last response arrives. With `--rate N` it holds a fixed total rate instead. The [held-connection profile](/docs/test-profiles/h1/connections/implementation/), CON-1M, runs this way, on a step ramp to a p99 threshold (`--ramp-p99`, `--ramp`, `--ramp-step`), where `--rate` is the rate at the full fleet and every connection keeps its pace as the fleet grows.
+
+- **A schedule per connection.** Each connection sends one request every (connections / rate) seconds. Each thread spreads its connections evenly over the whole interval, interleaved with the other threads' slots, so the fleet sends evenly rather than in waves.
+- **Coordinated-omission correction.** Latency counts from each request's scheduled time, so a stall is charged to every request scheduled during it, not only to those already on the wire.
+- **Sends on time.** The event loop sleeps until the next send is due, with 1 ns timer slack, so sends leave within tens of microseconds of their slot. At the same paced load it reads the same p50-p99 as [zrk](../zrk/).
+- **A small connection.** A held connection costs gcannon about 3.3 KiB, so one process holds a million in about 3 GiB. Over `https://`, each connection handshakes TLS 1.3 with OpenSSL and is then handed to kernel TLS, and gcannon frees its own TLS state, so a held TLS connection costs it about what a plaintext one does.
+
+A fleet that large needs four more options. `--addr-span` spreads it over consecutive loopback addresses, since one source address holds about 64.5K connections to one destination. `--connect-limit` caps the first connects in flight per thread, so the fleet's SYNs never land at once; over `https://` a connection counts until its handshake is done, so the server is never handed more handshakes than it completes. `--warmup-max` lets the warmup wait long enough for every connection to open, and `--settle` keeps the load running after that, before the window opens, so the server has worked off the connect phase by the time measuring starts. On stderr gcannon marks the window's start and end (`gcannon: warmup done ...`, `gcannon: measurement done`), which `scripts/conn_hold.py` uses to read the server's CPU over exactly that window.
+
+The held-connection profile needs gcannon 0.12.0 or later, for its step ramp. `gcannon --version` prints the version.
+
 ## Command-line reference
 
 ```
 Usage: gcannon <url> -c <conns> -t <threads> -d <duration>
               [-p <pipeline>] [-r <req/conn>]
               [-R|--raw file1,file2,...]
+              [--rate <req/s>] [--addr-span <n>] [--connect-limit <n>]
+              [--warmup-max <duration>] [--settle <duration>] [--json]
 ```
 
 | Flag | Description | Default |
@@ -99,3 +118,10 @@ Usage: gcannon <url> -c <conns> -t <threads> -d <duration>
 | `-p` | Pipeline depth | 1 |
 | `-r` | Requests per connection (0 = unlimited) | 0 |
 | `--raw` | Comma-separated raw request template files | -- |
+| `--rate` | Fixed total request rate (req/s), paced per connection; needs `-p 1`, no `-r` | closed loop |
+| `--addr-span` | Spread connections over N consecutive IPv4 addresses from the target's | 1 |
+| `--connect-limit` | First connects in flight per thread; over `https://`, until the handshake is done | all at once |
+| `--warmup-max` | Longest the warmup waits for connections to open | 10s |
+| `--settle` | How long the load keeps running after every connection is up, before the window opens | 0 |
+| `--json` | Print the results as one JSON object | off |
+| `--version` | Print the version and exit | -- |

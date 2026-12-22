@@ -1,19 +1,28 @@
 # paozhu — HttpArena entry
 #
 # A build stage fetches the pinned upstream framework source and compiles the
-# app, then a slim runtime stage whose CMD is the server. paozhu is not a
+# app, then a runtime stage whose CMD is the server. paozhu is not a
 # linkable library: the application *is* a paozhu project, so its build graph
 # comes from the pinned src/CMakeLists.txt — a snapshot of the upstream file
 # with ENABLE_BENCHMARK=ON and the foreground main_docker.cpp entry baked in.
 
-FROM debian:bookworm AS build
+# Both stages use ubuntu:26.04 (resolute LTS). Ubuntu's OpenSSL runtime package
+# is libssl3t64 (Debian calls it libssl3), and apt sources use the deb822
+# /etc/apt/sources.list.d/ubuntu.sources format.
+FROM ubuntu:26.04 AS build
 
-# Optional apt mirror for networks where deb.debian.org is slow; empty keeps
-# the distro default, e.g. --build-arg APT_MIRROR=mirrors.aliyun.com
+# Optional apt mirror for networks where the default mirrors are slow; empty
+# keeps the distro default, e.g. --build-arg APT_MIRROR=mirrors.aliyun.com
+# (Ubuntu mirrors expose the pool as <mirror>/ubuntu, Debian as <mirror>/debian).
 ARG APT_MIRROR=""
 RUN if [ -n "$APT_MIRROR" ]; then \
-        find /etc/apt -name '*.sources' -o -name 'sources.list' | \
-            xargs -r sed -i "s|deb.debian.org/debian|${APT_MIRROR}/debian|g"; \
+        find /etc/apt \( -name '*.sources' -o -name 'sources.list' \) -type f | \
+            xargs -r sed -i \
+                -e "s|deb.debian.org/debian|${APT_MIRROR}/debian|g" \
+                -e "s|http://archive.ubuntu.com/ubuntu|${APT_MIRROR}/ubuntu|g" \
+                -e "s|https://archive.ubuntu.com/ubuntu|${APT_MIRROR}/ubuntu|g" \
+                -e "s|http://security.ubuntu.com/ubuntu|${APT_MIRROR}/ubuntu|g" \
+                -e "s|https://security.ubuntu.com/ubuntu|${APT_MIRROR}/ubuntu|g"; \
     fi
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -25,11 +34,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libssl-dev \
         zlib1g-dev \
         libbrotli-dev \
+        binutils-gold \
     && rm -rf /var/lib/apt/lists/*
 
 # Pinned so mini_project.sh, the controller generator and the CMake entry point
 # stay in sync with the scaffold this entry was written against.
-ARG PAOZHU_REF=005a25c1678c0f746bf25622dd1e2fbdb200c0b6
+ARG PAOZHU_REF=2c0384f3721e391ab2cb95f99f3c3e72b31289d2
 WORKDIR /paozhu
 # Prefer a source archive shipped in the build context (offline / slow-GitHub
 # environments); otherwise fetch the pinned revision from codeload. The direct
@@ -53,7 +63,18 @@ RUN bash mini_project.sh && \
     unzip -q -o asio.zip
 
 COPY src/controller/ /paozhu/controller/
+# The /json and /async-db bodies are paozhu JSON reflection types; the build
+# below runs paozhu_cli json to generate their json_encode / json_decode.
+COPY src/libs/types/arena_json.h /paozhu/libs/types/arena_json.h
+COPY src/libs/types/arena_json_view.h /paozhu/libs/types/arena_json_view.h
+COPY src/view/ /paozhu/view/
+COPY src/viewsrc/ /paozhu/viewsrc/
 COPY src/conf/ /paozhu/conf/
+
+# WebSocket /ws echo comes from the pinned PAOZHU_REF source: it ships
+# websockets/arena_ws_echo.hpp and the is_binary flag in vendor/httpserver.
+# src/mini_project.sh registers key "ws" and keeps that handler while emptying
+# the demo directories, so no framework files are copied over the source tree.
 
 # A macOS-created build context can carry AppleDouble ._* sidecars. CMake globs
 # every .cpp under controller/src, so ._arena.cpp would be compiled as C++.
@@ -63,43 +84,69 @@ RUN find /paozhu/controller /paozhu/conf -type f -name '._*' -delete && \
 # src/CMakeLists.txt already defaults ENABLE_BENCHMARK to ON and compiles
 # startup/main_docker.cpp in every config, so no build-time patching is needed.
 COPY src/CMakeLists.txt /paozhu/CMakeLists.txt
-# The foreground entry itself is pinned too: it resolves argv[1] to a conf file
-# and installs the SIGTERM handler that the two-conf-dir layout relies on.
+# The foreground entry itself is pinned too: it resolves argv[1] to the single
+# conf file and installs the SIGTERM handler.
 COPY src/startup/main_docker.cpp /paozhu/startup/main_docker.cpp
+# Benchmark-specific HTTP/2 send-ring parameters (32 slots / 24 backpressure / 24 feed).
+# Override the upstream header so these macros are actually compiled in. Requires the
+# matching 32-slot http2_ring_queue.h/.cpp in the source tree: upstream 49e4b815 hardcodes
+# a 16-slot ring, and this header alone cannot change its capacity.
+COPY cost_define.h /paozhu/common/cost_define.h
+# paozhu_cli 是两个代码生成器：
+#   - json: 扫描 libs/ 下带 @reflect 注解的 struct，生成 *_jsonreflect.cpp 和
+#          common/json_reflect_headers.h
+#   - view: 扫描 view/*.htm 模板，生成 viewsrc/ 下的 C++ 渲染函数
+# server 构建时通过 CMake 的 CONFIGURE_DEPENDS globs 自动拾取新产物。
 RUN cmake -B build -S . \
       -DCMAKE_BUILD_TYPE=Release \
+      -DENABLE_LTO=ON \
       -DCMAKE_CXX_FLAGS="-O3 -march=native" && \
+    cmake --build build --target paozhu_cli -j"$(nproc)" && \
+    ./bin/paozhu_cli json && \
+    test -f libs/types/arena_json_jsonreflect.cpp && \
+    ./bin/paozhu_cli view && \
+    test -f viewsrc/view/techempower/fortunes.cpp && \
     cmake --build build -j"$(nproc)"
 
-FROM debian:bookworm-slim
+FROM ubuntu:26.04
+
+# ARGs are stage-scoped: re-declare so the mirror rewrite below sees the value.
+ARG APT_MIRROR=""
+RUN if [ -n "$APT_MIRROR" ]; then \
+        find /etc/apt \( -name '*.sources' -o -name 'sources.list' \) -type f | \
+            xargs -r sed -i \
+                -e "s|deb.debian.org/debian|${APT_MIRROR}/debian|g" \
+                -e "s|http://archive.ubuntu.com/ubuntu|${APT_MIRROR}/ubuntu|g" \
+                -e "s|https://archive.ubuntu.com/ubuntu|${APT_MIRROR}/ubuntu|g" \
+                -e "s|http://security.ubuntu.com/ubuntu|${APT_MIRROR}/ubuntu|g" \
+                -e "s|https://security.ubuntu.com/ubuntu|${APT_MIRROR}/ubuntu|g"; \
+    fi
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libssl3 \
+        libssl3t64 \
         zlib1g \
         libbrotli1 \
         libstdc++6 \
         ca-certificates \
+        curl \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY --from=build /paozhu/bin/paozhu /server
-# httpserver::run() prefers <cwd>/conf/server.conf and only honours argv[1]
-# when that file is absent. Two conf dirs (and no /app/conf/server.conf) make
-# each process load its own file, hence its own ports.
-COPY --from=build /paozhu/conf/server.conf    /app/conf/main/server.conf
-COPY --from=build /paozhu/conf/server-h1.conf /app/conf/h1/server.conf
-COPY --from=build /paozhu/conf/dh4096.pem     /app/conf/main/dh4096.pem
-COPY --from=build /paozhu/conf/dh4096.pem     /app/conf/h1/dh4096.pem
+# httpserver::run() prefers <cwd>/conf/server.conf. The single instance loads
+# this file and owns all four configured listeners.
+COPY --from=build /paozhu/conf/server.conf    /app/conf/server.conf
+COPY --from=build /paozhu/conf/dh4096.pem     /app/conf/dh4096.pem
 COPY src/conf/openssl.cnf /app/conf/openssl.cnf
-# Rendered by entrypoint.sh into /app/conf/main/orm.conf when the harness
-# injects DATABASE_URL. Kept as .tpl so startup_orm_init() never sees it.
+# Rendered by entrypoint.sh into /app/conf/orm.conf when the harness injects
+# DATABASE_URL. Kept as .tpl so startup_orm_init() never sees the placeholders.
 COPY src/conf/orm.conf /app/conf/orm.conf.tpl
 COPY src/entrypoint.sh /entrypoint.sh
 
-RUN mkdir -p /app/www/default /app/module/view /app/module/controller \
+RUN mkdir -p /data/static /app/module/view /app/module/controller \
              /app/models /app/orm /app/view /app/temp /app/log /app/cache \
-             /app/temp-h1 /app/log-h1 /app/plugins /app/libs && \
-    printf 'Hello World! Paozhu\n' > /app/www/default/index.html && \
+             /app/plugins /app/libs && \
+    printf 'Hello World! Paozhu\n' > /data/index.html && \
     chmod +x /entrypoint.sh
 
 # Keeps the harness' RSA-2048 certificate while refusing TLS < 1.2 and the

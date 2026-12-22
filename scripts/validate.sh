@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# A December Hackathon entry (meta.json lists htcpcp) has scripts of its own: scripts/hackathon/.
+grep -qs '"htcpcp"' "$(dirname "$0")/../frameworks/${1:-.}/meta.json" && exec "$(dirname "$0")/hackathon/validate.sh" "$@"
+
 FRAMEWORK="$1"
 IMAGE_NAME="httparena-${FRAMEWORK}"
 CONTAINER_NAME="httparena-validate-${FRAMEWORK}"
@@ -150,6 +153,24 @@ has_test() {
     # positives. Bash pattern match on the space-padded string is exact.
     [[ " $TESTS " == *" $1 "* ]]
 }
+
+# The compliance suites the entry subscribes to: "spec" in meta.json, a list
+# like "tests". Checked the same way and for the same reason -- a typo or a
+# suite with nothing to run against would otherwise drop a column without a
+# word. The table of suites lives in lib/spec.sh, shared with spec.sh.
+source "$SCRIPT_DIR/lib/spec.sh"
+if ! spec_load "$META_FILE"; then
+    echo "FAIL: meta.json \"spec\" must be a list of compliance suites, e.g. [\"h1\", \"h2\"] (known: $SPEC_KNOWN)"
+    exit 1
+fi
+if ! SPEC_PROBLEMS=$(spec_check "$TESTS"); then
+    echo "FAIL: meta.json \"spec\" lists suite(s) that cannot run:"
+    printf '%s\n' "$SPEC_PROBLEMS" | sed 's/^/      /'
+    exit 1
+fi
+if [ -n "$SPEC_SUITES" ]; then
+    echo "[info] Compliance suites: $SPEC_SUITES"
+fi
 
 # Build — skip standalone build if framework only subscribes to compose profiles
 # (gateway-64, gateway-h3, production-stack) and has no isolated tests.
@@ -534,6 +555,30 @@ restore_static_probe() {
 #   * for the compressed pass, the .br and .gz twins are replaced alongside the
 #     original, so an entry that caches variants cannot hide behind them.
 #
+# Path traversal on a static listener. scripts/validate-traversal.py sends
+# "../" in the encodings file handlers have been fooled by, byte for byte, and
+# fails if anything from outside /data/static comes back: the dataset, the
+# TLS private key under /certs, /proc/version or /etc/passwd.
+#
+# $1 label  $2 port  $3 h1|h2  $4 docs url
+traversal_check() {
+    local label="$1" port="$2" proto="$3" docs="$4" out passed failed
+    out=$(DATA_DIR="$DATA_DIR" python3 "$SCRIPT_DIR/validate-traversal.py" localhost "$port" "$proto" "$label" 2>&1) || true
+    grep -v '^traversal: ' <<< "$out" || true
+    passed=$(grep -oP '^traversal: \K\d+(?= passed)' <<< "$out" | tail -1 || true)
+    failed=$(grep -oP '^traversal: \d+ passed, \K\d+(?= failed)' <<< "$out" | tail -1 || true)
+    if [ -z "$passed" ] || [ -z "$failed" ]; then
+        # No summary line: the script itself broke, which must not read as a pass.
+        fail_with_link "[$label refuses path traversal]: validate-traversal.py stopped before its summary" "$docs"
+        return
+    fi
+    PASS=$((PASS + passed))
+    FAIL=$((FAIL + failed))
+    if [ "$failed" -gt 0 ]; then
+        echo "        → $docs"
+    fi
+}
+
 # $1 label  $2 url prefix  $3 docs url  $4 target file  $5 accept-encoding
 # $6.. extra curl args
 static_staleness_probe() {
@@ -762,23 +807,31 @@ tls_sni_probe() {
 
 # Resumption decides what a reconnecting client pays. Noted rather than failed:
 # TLS 1.3 tickets are off by default in several stacks.
+#
+# A TLS 1.3 server sends its ticket after the handshake, and s_client stops at
+# the end of its input unless told otherwise, often before the ticket lands.
+# So each connection sends a request that asks the server to close, and
+# -ign_eof keeps s_client reading until it does. s_client writes -sess_out as
+# soon as a ticket arrives, so a server that ignores the close still has its
+# ticket kept when the timeout ends the connection.
 tls_resumption_probe() {
     local docs="$1" sess out
+    local req=$'GET /json/1 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n'
     sess=$(mktemp)
-    timeout 8 openssl s_client -connect "localhost:$TLS_CHECK_PORT" -servername localhost \
-        -sess_out "$sess" </dev/null >/dev/null 2>&1 || true
+    printf '%s' "$req" | timeout 8 openssl s_client -connect "localhost:$TLS_CHECK_PORT" -servername localhost \
+        -ign_eof -sess_out "$sess" >/dev/null 2>&1 || true
     if [ ! -s "$sess" ]; then
-        echo "  NOTE [tls_check session resumption]: no session ticket issued, so every connection pays a full handshake"
+        echo "  NOTE [tls_check session resumption]: no session ticket received, so every connection pays a full handshake"
         rm -f "$sess"; return 0
     fi
-    out=$(timeout 8 openssl s_client -connect "localhost:$TLS_CHECK_PORT" -servername localhost \
-          -sess_in "$sess" </dev/null 2>/dev/null || true)
+    out=$(printf '%s' "$req" | timeout 8 openssl s_client -connect "localhost:$TLS_CHECK_PORT" -servername localhost \
+          -ign_eof -sess_in "$sess" 2>/dev/null || true)
     rm -f "$sess"
     if grep -q "Reused" <<< "$out"; then
         echo "  PASS [tls_check session resumption] (ticket issued and accepted)"
         PASS=$((PASS + 1))
     else
-        echo "  NOTE [tls_check session resumption]: a ticket was issued but not accepted on reconnect"
+        echo "  NOTE [tls_check session resumption]: a session ticket was received, but a second connection presenting it was not resumed"
     fi
 }
 
@@ -935,7 +988,7 @@ tls_posture_probe() {
     TLS_CHECKED=true
 
     local expected_fp
-    expected_fp=$(openssl x509 -in "$CERTS_DIR/server.crt" -noout -fingerprint -sha256 2>/dev/null | sed 's/.*=//')
+    expected_fp=$(openssl x509 -in "$CERTS_DIR/server.crt" -noout -fingerprint -sha256 2>/dev/null | sed 's/.*=//' || true)
     if [ -z "$expected_fp" ]; then
         echo "  SKIP [$label TLS posture] (cannot read $CERTS_DIR/server.crt)"
         return 0
@@ -943,7 +996,7 @@ tls_posture_probe() {
 
     local out
     out=$(timeout 10 openssl s_client -connect "localhost:$port" -servername localhost \
-              ${want_alpn:+-alpn "$want_alpn"} </dev/null 2>/dev/null)
+              ${want_alpn:+-alpn "$want_alpn"} </dev/null 2>/dev/null || true)
     if [ -z "$out" ]; then
         fail_with_link "[$label TLS posture]: no TLS handshake completed on port $port" "$docs"
         return 0
@@ -1233,7 +1286,7 @@ wait_h2() {
 # The fixed-rate profiles drive GET /baseline11, so they need the same
 # handler to be correct and gets its coverage from this section rather than
 # one of its own -- there is nothing about it a request-shaped check can see.
-if has_test "baseline" || has_test "limited-conn" || has_test "latency-1m" || has_test "latency-10k" || has_test "latency-500k-8cpu"; then
+if has_test "baseline" || has_test "limited-conn" || has_test "uneven-con" || has_test "latency-1m" || has_test "latency-10k" || has_test "connections-1m"; then
     BASELINE_DOCS="$DOCS_BASE/h1/baseline/validation"
     echo "[test] baseline endpoints"
     check "GET /baseline11?a=13&b=42" "55" "$BASELINE_DOCS" \
@@ -1334,15 +1387,21 @@ if has_test "baseline" || has_test "limited-conn" || has_test "latency-1m" || ha
     fi
 fi
 
-# ───── Pipelined (GET /pipeline) ─────
+# ───── Held connections: a listener on every loopback address ─────
 
-if has_test "pipelined"; then
-    PIPELINED_DOCS="$DOCS_BASE/h1/pipelined/validation"
-    echo "[test] pipelined endpoint"
-    check "GET /pipeline" "ok" "$PIPELINED_DOCS" \
-        "http://localhost:$PORT/pipeline"
-    check_header "GET /pipeline Content-Type" "Content-Type" "text/plain" "$PIPELINED_DOCS" \
-        "http://localhost:$PORT/pipeline"
+# connections-1m spreads its million connections over 127.0.0.1-127.0.0.32,
+# because one source address holds at most ~64K connections to one
+# destination. A server bound to 127.0.0.1 or "localhost" passes every check
+# above and refuses all of these but the first, so the profile asks for a
+# listener on 0.0.0.0 or [::] and this is where an entry finds out. Both ends
+# of the range.
+HELD_DOCS="$DOCS_BASE/h1/connections/validation"
+if has_test "connections-1m"; then
+    echo "[test] held connections: listener on every address"
+    check "GET /baseline11 on 127.0.0.2" "55" "$HELD_DOCS" \
+        "http://127.0.0.2:$PORT/baseline11?a=13&b=42"
+    check "GET /baseline11 on 127.0.0.32" "55" "$HELD_DOCS" \
+        "http://127.0.0.32:$PORT/baseline11?a=13&b=42"
 fi
 
 # ───── Async delay (GET /delay/{ms}) ─────
@@ -1500,10 +1559,11 @@ fi
 
 # ───── JSON Processing (GET /json) ─────
 #
-# The `json` profile was removed, but this check was not: /json/{count} is still
-# the endpoint json-comp compresses, and this is the strict form of the body
-# check - every field diffed against data/dataset.json rather than only against
-# the response's own arithmetic.
+# The old GET `json` profile was removed (`json` is now the POST round trip
+# further down), but this check was not: /json/{count} is still the endpoint
+# json-comp compresses, and this is the strict form of the body check - every
+# field diffed against data/dataset.json rather than only against the
+# response's own arithmetic.
 #
 # Gated on json-comp ALONE, and deliberately not on json-h2c. This block probes
 # plaintext :8080, and an h2c-only entry has no HTTP/1.1 listener there at all -
@@ -1731,6 +1791,32 @@ print(f'{count} {valid} {faithful}')
     fi
 fi
 
+# ───── JSON (POST /json over HTTP/1.1) ─────
+#
+# The checks are in scripts/validate-json.py. It draws its own documents on
+# every run, each with a structure of its own, from the generator that writes
+# the benchmark's bodies (scripts/json_bodies.py), compares every answer with
+# what it sent, and sends the benchmark's bodies as well.
+
+if has_test "json"; then
+    JSONPOST_DOCS="$DOCS_BASE/h1/json/validation"
+    echo "[test] json endpoint (POST /json)"
+    JSONPOST_OUTPUT=$(python3 "$SCRIPT_DIR/validate-json.py" localhost "$PORT" 2>&1) || true
+    echo "$JSONPOST_OUTPUT"
+    JSONPOST_PASS=$(grep -oP '\d+(?= passed)' <<< "$JSONPOST_OUTPUT" | tail -1 || true)
+    JSONPOST_FAIL=$(grep -oP '\d+(?= failed)' <<< "$JSONPOST_OUTPUT" | tail -1 || true)
+    if [ -z "$JSONPOST_PASS" ] || [ -z "$JSONPOST_FAIL" ]; then
+        # No summary line: the script itself broke, which must not read as zero failures.
+        fail_with_link "[json]: validate-json.py stopped before its summary" "$JSONPOST_DOCS"
+    else
+        PASS=$((PASS + JSONPOST_PASS))
+        FAIL=$((FAIL + JSONPOST_FAIL))
+        if [ "$JSONPOST_FAIL" -gt 0 ]; then
+            echo "        → $JSONPOST_DOCS"
+        fi
+    fi
+fi
+
 # ───── 8Gbit (POST /echo over TLS) ─────
 #
 # The profile loads both directions at once, so what has to be established is
@@ -1800,6 +1886,7 @@ if has_test "8gbit"; then
     # An empty body is still a body: the response must be a 200 with nothing in
     # it, not a 411 or a hang.
     _code=$(curl -sk --http1.1 --max-time 30 -o /dev/null -w '%{http_code}' -X POST --data-binary "" \
+            -H "Content-Type: application/octet-stream" \
             "https://localhost:$H1TLS_PORT/echo" 2>/dev/null || echo 000)
     if [ "$_code" = "200" ]; then
         echo "  PASS [POST /echo empty body] (200)"
@@ -2093,6 +2180,8 @@ if has_test "static-tls"; then
         "hero.webp" "identity" -k
     static_staleness_probe "static-tls variant follows the disk" "https://localhost:$H1TLS_PORT" "$STATICTLS_DOCS" \
         "app.js" "br;q=1, gzip;q=0.8" -k
+
+    traversal_check "static-tls" "$H1TLS_PORT" h1 "$STATICTLS_DOCS"
 fi
 
 
@@ -2125,6 +2214,8 @@ if has_test "static-h2"; then
         # 404 for missing files
         check_status "GET /static/nonexistent.txt" "404" "$STATIC_H2_DOCS" \
             -sk --http2 "https://localhost:$H2PORT/static/nonexistent.txt"
+
+        traversal_check "static-h2" "$H2PORT" h2 "$STATIC_H2_DOCS"
     fi
 fi
 
@@ -2467,6 +2558,195 @@ if has_test "echo-ws" || has_test "echo-ws-pipeline" || has_test "echo-ws-limite
     if [ "${WS_FAIL:-0}" -gt 0 ]; then
         echo "        → $WS_DOCS"
     fi
+fi
+
+# ───── Compliance route (/spec, for the h1 and h2 suites in "spec") ─────
+#
+# The route the protocol-compliance suites run against: Http11Probe on :8080,
+# h2spec on the HTTP/2 listeners. Nothing on it is measured. An entry whose
+# "spec" lists h1 or h2 is held to the whole contract on every listener that
+# suite uses, so a route added on :8080 and forgotten on :8443 fails here
+# instead of quietly losing the H/2 compliance column. h3 and ws need no route. Contract: site/content/docs/test-profiles/compliance/.
+
+# One raw HTTP/1.1 exchange. Prints the status code and the number of bytes that
+# followed the headers -- the one thing curl cannot show for a HEAD response.
+spec_raw_h1() {
+    PORT="$PORT" python3 - "$1" <<'PYEOF' 2>/dev/null || echo "000 0"
+import os, socket, sys
+s = socket.create_connection(("localhost", int(os.environ["PORT"])), timeout=10)
+s.sendall(sys.argv[1].encode("latin-1"))
+buf = b""
+try:
+    while True:
+        d = s.recv(65536)
+        if not d:
+            break
+        buf += d
+except socket.timeout:
+    pass
+head, sep, rest = buf.partition(b"\r\n\r\n")
+parts = head.split(b"\r\n", 1)[0].split(b" ")
+print(parts[1].decode() if len(parts) > 1 else "000", len(rest) if sep else 0)
+PYEOF
+}
+
+spec_h1_checks() {
+    local base="http://localhost:$PORT" out src code sz allow m missing tag
+
+    # GET: 200 and at least 5 bytes -- h2spec skips a flow-control test below that.
+    out=$(mktemp)
+    code=$(curl -s --max-time 10 -o "$out" -w '%{http_code}' "$base/spec" || true)
+    sz=$(wc -c < "$out"); rm -f "$out"
+    if [ "$code" = "200" ] && [ "$sz" -ge 5 ]; then
+        echo "  PASS [GET /spec] (200, ${sz}-byte body)"; PASS=$((PASS + 1))
+    else
+        fail_with_link "[GET /spec]: expected 200 with a body of at least 5 bytes, got HTTP $code with $sz bytes" "$SPEC_DOCS"
+    fi
+
+    # HEAD: 200 and nothing after the headers, read off the socket.
+    read -r code sz <<< "$(spec_raw_h1 $'HEAD /spec HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n')"
+    if [ "$code" = "200" ] && [ "$sz" = "0" ]; then
+        echo "  PASS [HEAD /spec] (200, no body)"; PASS=$((PASS + 1))
+    else
+        fail_with_link "[HEAD /spec]: expected 200 and no body, got HTTP $code followed by $sz body bytes" "$SPEC_DOCS"
+    fi
+
+    # OPTIONS: 200 with an Allow header naming all four methods.
+    out=$(mktemp)
+    code=$(curl -s --max-time 10 -X OPTIONS -D "$out" -o /dev/null -w '%{http_code}' "$base/spec" || true)
+    allow=$(grep -i '^allow:' "$out" | head -1 | cut -d: -f2- | tr -d '\r' | sed 's/^ *//' || true)
+    rm -f "$out"
+    missing=""
+    for m in GET HEAD POST OPTIONS; do
+        [[ ",$(echo "$allow" | tr -d ' ' | tr '[:lower:]' '[:upper:]')," == *",$m,"* ]] || missing="$missing $m"
+    done
+    if [ "$code" = "200" ] && [ -z "$missing" ]; then
+        echo "  PASS [OPTIONS /spec] (200, Allow: $allow)"; PASS=$((PASS + 1))
+    else
+        fail_with_link "[OPTIONS /spec]: expected 200 with an Allow header naming GET, HEAD, POST and OPTIONS, got HTTP $code with Allow '$allow'${missing:+ (missing:$missing)}" "$SPEC_DOCS"
+    fi
+
+    # POST: the body back byte for byte. No Content-Type, which is how the probe
+    # sends almost all of its requests; then chunked; then empty.
+    for sz in 1 1024 65536; do
+        src=$(mktemp); out=$(mktemp)
+        head -c "$sz" /dev/urandom > "$src"
+        code=$(curl -s --http1.1 --max-time 30 -o "$out" -w '%{http_code}' -X POST -H 'Content-Type:' \
+               --data-binary "@$src" "$base/spec" || true)
+        if [ "$code" = "200" ] && cmp -s "$src" "$out"; then
+            echo "  PASS [POST /spec ${sz}B] (echoed byte for byte)"; PASS=$((PASS + 1))
+        else
+            fail_with_link "[POST /spec ${sz}B]: expected 200 and the $sz bytes echoed verbatim, got HTTP $code with $(wc -c < "$out") bytes that differ" "$SPEC_DOCS"
+        fi
+        rm -f "$src" "$out"
+    done
+    for sz in 1024 65536; do
+        src=$(mktemp); out=$(mktemp)
+        head -c "$sz" /dev/urandom > "$src"
+        code=$(curl -s --http1.1 --max-time 30 -o "$out" -w '%{http_code}' -X POST -H 'Content-Type:' \
+               -H 'Transfer-Encoding: chunked' --data-binary @- "$base/spec" < "$src" || true)
+        if [ "$code" = "200" ] && cmp -s "$src" "$out"; then
+            echo "  PASS [POST /spec chunked ${sz}B] (decoded and echoed byte for byte)"; PASS=$((PASS + 1))
+        else
+            fail_with_link "[POST /spec chunked ${sz}B]: expected 200 and the $sz bytes echoed verbatim, got HTTP $code with $(wc -c < "$out") bytes that differ - the body has to be read from the chunked framing" "$SPEC_DOCS"
+        fi
+        rm -f "$src" "$out"
+    done
+    out=$(mktemp)
+    code=$(curl -s --http1.1 --max-time 10 -o "$out" -w '%{http_code}' -X POST -H 'Content-Type:' \
+           --data-binary '' "$base/spec" || true)
+    sz=$(wc -c < "$out"); rm -f "$out"
+    if [ "$code" = "200" ] && [ "$sz" = "0" ]; then
+        echo "  PASS [POST /spec empty body] (200, empty)"; PASS=$((PASS + 1))
+    else
+        fail_with_link "[POST /spec empty body]: expected 200 with an empty body, got HTTP $code with $sz bytes" "$SPEC_DOCS"
+    fi
+
+    # The header echo: a random value has to come back as a Name: Value line,
+    # the name in any case. POST reads and discards its body.
+    tag="spec-$RANDOM$RANDOM"
+    for m in GET POST; do
+        out=$(mktemp)
+        if [ "$m" = "GET" ]; then
+            code=$(curl -s --max-time 10 -o "$out" -w '%{http_code}' -H "X-Spec-Probe: $tag" "$base/spec/headers" || true)
+        else
+            code=$(curl -s --max-time 10 -o "$out" -w '%{http_code}' -X POST -H "X-Spec-Probe: $tag" \
+                   --data-binary 'read and discarded' "$base/spec/headers" || true)
+        fi
+        if [ "$code" = "200" ] && grep -qiE "^x-spec-probe:[[:space:]]*${tag}[[:space:]]*\$" "$out"; then
+            echo "  PASS [$m /spec/headers] (X-Spec-Probe echoed)"; PASS=$((PASS + 1))
+        else
+            fail_with_link "[$m /spec/headers]: expected 200 and a line 'X-Spec-Probe: $tag', got HTTP $code" "$SPEC_DOCS"
+        fi
+        rm -f "$out"
+    done
+}
+
+# What h2spec needs from one HTTP/2 listener. $1 label, $2 base URL, then the
+# curl options that select the protocol.
+spec_h2_checks() {
+    local label="$1" base="$2" out src code ver sz
+    shift 2
+    out=$(mktemp)
+    read -r code ver <<< "$(curl -s --max-time 10 "$@" -o "$out" -w '%{http_code} %{http_version}' "$base/spec" || true)"
+    sz=$(wc -c < "$out"); rm -f "$out"
+    if [ "$code" = "200" ] && [ "$ver" = "2" ] && [ "$sz" -ge 5 ]; then
+        echo "  PASS [GET /spec over $label] (200, HTTP/2, ${sz}-byte body)"; PASS=$((PASS + 1))
+    else
+        fail_with_link "[GET /spec over $label]: expected 200 over HTTP/2 with a body of at least 5 bytes, got HTTP/${ver:-?} $code with $sz bytes" "$SPEC_DOCS"
+    fi
+    src=$(mktemp); out=$(mktemp)
+    head -c 1024 /dev/urandom > "$src"
+    code=$(curl -s --max-time 30 "$@" -o "$out" -w '%{http_code}' -X POST -H 'Content-Type:' \
+           --data-binary "@$src" "$base/spec" || true)
+    if [ "$code" = "200" ] && cmp -s "$src" "$out"; then
+        echo "  PASS [POST /spec 1024B over $label] (echoed byte for byte)"; PASS=$((PASS + 1))
+    else
+        fail_with_link "[POST /spec 1024B over $label]: expected 200 and the 1024 bytes echoed verbatim, got HTTP $code with $(wc -c < "$out") bytes that differ" "$SPEC_DOCS"
+    fi
+    rm -f "$src" "$out"
+}
+
+if [ -n "$SPEC_SUITES" ] && [ "$GATEWAY_ONLY" = "false" ]; then
+    SPEC_DOCS="$DOCS_BASE/compliance/validation"
+    echo "[test] compliance suites (spec: $SPEC_SUITES)"
+    if spec_has h1; then
+        spec_h1_checks
+    fi
+    if spec_has h2; then
+        if has_test "baseline-h2" || has_test "static-h2"; then
+            spec_h2_checks "h2 :$H2PORT" "https://localhost:$H2PORT" -k --http2
+        fi
+        if has_test "baseline-h2c" || has_test "json-h2c"; then
+            spec_h2_checks "h2c :$H2C_PORT" "http://localhost:$H2C_PORT" --http2-prior-knowledge
+        fi
+    fi
+    if spec_has h3; then
+        echo "  NOTE [spec h3]: no route to check - h3spec runs against the QUIC listener on :$H2PORT"
+    fi
+    if spec_has ws; then
+        echo "  NOTE [spec ws]: no route to check - Autobahn runs against the /ws echo"
+    fi
+fi
+
+# ───── Hand the host's ports to the compose stacks ─────
+#
+# Any compose profile puts the standalone container on --network host (see
+# docker_args above), and nothing stopped it before the stacks below came up.
+# It keeps 8080 and, for an entry with an h2 or h3 profile, 8443: the ports
+# the stack's server and edge bind. The edge then failed to bind, shared
+# localhost with the standalone server, or (with h3 enabled) exited on the
+# QUIC port, and the checks below described whichever process answered. The
+# gateway checks can pass against a server with no proxy in front of it, and
+# production-stack fails its auth wall, which the edge enforces and the
+# server does not. libuvcpp works around it in the entry (main.cc, near
+# init_database, and proxy-production/nginx.conf).
+#
+# Stopped rather than removed so the final dump_logs can still inspect it; the
+# EXIT trap removes it.
+if [ "$GATEWAY_ONLY" = "false" ] && { has_test "gateway-64" || has_test "gateway-h3" || has_test "production-stack"; }; then
+    echo "[compose] stopping $CONTAINER_NAME: the compose stacks bind the same host ports"
+    docker stop "$CONTAINER_NAME" >/dev/null 2>&1 || true
 fi
 
 # ───── Gateway profiles (reverse proxy + server, shared validation flow) ─────

@@ -22,6 +22,7 @@ if (cluster.isPrimary) {
     const https = require('node:https');
     const path = require('node:path');
     const compression = require('compression');
+    const jsonArrays = require('./json-arrays');
     const { engine } = require('express-handlebars');
     const Database = require('better-sqlite3');
 
@@ -182,10 +183,22 @@ if (cluster.isPrimary) {
     // the writes have already moved past.
     const CRUD_TTL_MS = 200;
 
-    // express.json() is mounted on the two crud routes that carry a body rather
-    // than globally: /echo takes a 100 KB body it returns verbatim, and a global
+    // express.json() is mounted on the routes that parse a body rather than
+    // globally: /echo takes a 100 KB body it returns verbatim, and a global
     // parser would try to parse it as JSON.
     const jsonBody = express.json();
+
+    // POST /json?k=<k> (the json profile): express.json() parses a JSON
+    // document of any structure into plain objects and arrays, every array in
+    // it is reordered by k (json-arrays.js), and res.json() writes it back. The
+    // parser's limit is raised from its 100 KB default to the 1 MiB the profile
+    // asks an entry to take; a body that is not JSON, an empty one included,
+    // is its 400.
+    app.post('/json', express.json({ limit: '1mb', verify: jsonArrays.notEmpty }), (req, res) => {
+        const k = Number(req.query.k);
+        if (!Number.isInteger(k) || k < 0) return res.status(400).end();
+        res.set(SERVER_HDR).json(jsonArrays.reorder(req.body, k));
+    });
 
     app.get('/crud/items', async (req, res) => {
         if (!pgPool) return dbError(res, 'DB not available');

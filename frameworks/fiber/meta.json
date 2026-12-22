@@ -14,9 +14,10 @@
   "repo": "https://github.com/gofiber/fiber",
   "enabled": true,
   "tests": [
-    "baseline", "latency-1m", "latency-10k", "latency-500k-8cpu",
-    "pipelined",
+    "baseline", "latency-1m", "latency-10k",
+    "connections-1m",
     "limited-conn",
+    "uneven-con",
     "async",
     "json-comp",
     "json-tls",

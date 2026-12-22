@@ -1,5 +1,8 @@
 using GenHTTP.Api.Content;
 
+using GenHTTP.Modules.Conversion;
+using GenHTTP.Modules.Conversion.Serializers;
+using GenHTTP.Modules.Conversion.Serializers.Json;
 using GenHTTP.Modules.IO;
 using GenHTTP.Modules.Files;
 using GenHTTP.Modules.Layouting;
@@ -28,7 +31,8 @@ public static class Project
                         .AddService<Baseline>("baseline11")
                         .AddService<Baseline>("baseline2")
                         .AddService<Echo>("echo")
-                        .Add("json", ServiceResource.From<Json>().Add(CompressedContent.Default()))
+                        .AddService<Spec>("spec")
+                        .Add("json", ServiceResource.From<Json>().Serializers(JsonSerialization()).Add(CompressedContent.Default()))
                         .Add("delay", new DelayBuilder());
 
         // async-db and crud require a configured Postgres (DATABASE_URL).
@@ -45,6 +49,17 @@ public static class Project
                   .AddWebsocket();
     }
 
+    // GenHTTP's defaults read keys case-insensitively, so a JsonNode body
+    // holding both "Name" and "name" would fail
+    private static SerializationBuilder JsonSerialization()
+    {
+        var options = JsonFormat.GetDefaultOptions();
+
+        options.PropertyNameCaseInsensitive = false;
+
+        return Serialization.Default(options);
+    }
+
     private static LayoutBuilder AddStaticFiles(this LayoutBuilder app)
     {
         var staticDir = Environment.GetEnvironmentVariable("IOXIDE_STATIC") ?? "/data/static";
@@ -59,8 +74,10 @@ public static class Project
 
     private static LayoutBuilder AddWebsocket(this LayoutBuilder app)
     {
+        // Frames of up to 64 KiB, rather than the 16 KiB default
         var websocket = Websocket.Imperative()
                                  .DoNotAllocateFrameData()
+                                 .MaxFrameSize(64 * 1024)
                                  .Handler(new EchoHandler());
 
         return app.Add("ws", websocket);

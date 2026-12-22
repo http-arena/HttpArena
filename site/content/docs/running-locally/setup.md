@@ -22,9 +22,9 @@ The fast road: install nothing, let the scripts build everything.
 ./scripts/benchmark-lite.sh actix baseline
 ```
 
-First invocation builds `gcannon:latest`, `h2load:latest`, `h2load-h3:local`, and `wrk:local` from `docker/*.Dockerfile`. `h2load-h3` is the slow one - expect a few minutes while quictls + ngtcp2 compile. Cached after that. (The `zrk:local` image for the fixed-rate profiles is built by `benchmark.sh` when needed; for `benchmark-lite.sh` build it yourself with `docker build -t zrk:local -f docker/zrk.Dockerfile docker/`.)
+The first invocation builds `gcannon:latest`, `h2load:1.69.0`, `h2load-h3:local`, `wrk:local` and `zrk:local` from `docker/*.Dockerfile`. `h2load-h3` is the slow one - expect a few minutes while quictls + ngtcp2 compile. Cached after that.
 
-To use the same docker images with the full `benchmark.sh` driver (all profiles, CPU pinning, etc.) set `LOADGEN_DOCKER=true`:
+`benchmark-lite.sh` is `benchmark.sh` with the `lite` [host profile](../host-profiles/): no CPU pinning, fewer threads, a smaller profile set, results kept in `results-hosts/lite/`. To use the same Docker images with the full bench-host settings (all profiles, CPU pinning, results in `results/`), set `LOADGEN_DOCKER=true` instead:
 
 ```bash
 LOADGEN_DOCKER=true ./scripts/benchmark.sh actix --save
@@ -34,7 +34,7 @@ LOADGEN_DOCKER=true ./scripts/benchmark.sh actix --save
 
 Install these on the host only if you want `benchmark.sh` to run in its default native mode. You can pick and choose - every tool has a docker fallback, so missing one isn't fatal as long as you don't run the profiles that need it (or you flip on `LOADGEN_DOCKER=true`).
 
-### gcannon - baseline / pipelined / limited-conn / async / json-comp / async-db / fortunes / WebSocket
+### gcannon - baseline / limited-conn / async / json-comp / async-db / fortunes / WebSocket
 
 Requires Linux kernel ≥ 6.1 (`io_uring`). Build `liburing 2.9` first to match the production binary.
 
@@ -50,11 +50,9 @@ If you'd rather not install system-wide, export `GCANNON=/path/to/gcannon/gcanno
 
 ### h2load - HTTP/2, h2c, gRPC, gateway-64 / production-stack
 
-Distro package - the Ubuntu 24.04 glibc build gives ~20–40% more throughput than the alpine/musl one.
+Needs 1.69.0 or newer, and the Ubuntu 24.04 and 26.04 packages are [too old](/docs/load-generators/h2/h2load/#installation). You don't have to install anything: when neither `h2load` nor `h2load-h3` on the `PATH` is new enough, `benchmark.sh` builds the `h2load:1.69.0` image from `docker/h2load.Dockerfile` and runs it in docker.
 
-```bash
-sudo apt install nghttp2-client
-```
+If you build your own, link it against glibc: that gives ~20–40% more throughput than an alpine/musl build.
 
 ### h2load-h3 - baseline-h3 / static-h3 / gateway-h3
 
@@ -66,7 +64,7 @@ No distro package exists. Either build it yourself from `docker/h2load-h3.Docker
 sudo apt install wrk
 ```
 
-### zrk - latency-1m / latency-10k / latency-500k-8cpu / 8gbit
+### zrk - latency-1m / latency-10k / 8gbit
 
 No distro package. You don't have to install anything: when no `zrk` binary is on the `PATH`, `benchmark.sh` builds the `zrk:local` image from `docker/zrk.Dockerfile` and runs it in docker.
 

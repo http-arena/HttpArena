@@ -42,6 +42,7 @@
 // 500 on h3.
 
 #include <db/uvcpp_db_pool.h>
+#include <db/uvcpp_db_raw.h>
 #include <db/uvcpp_db_table.h>
 #include <grpc/uvcpp_grpc.h>
 #include <grpc/uvcpp_grpc_server.h>
@@ -59,6 +60,7 @@
 #include <webapp/uvcpp_web_static.h>
 #include <webapp/uvcpp_web_ws.h>
 #include <yyjson/uvcpp_json_doc.h>
+
 
 #include <unistd.h>
 
@@ -254,6 +256,12 @@ const char kAsyncDbSql[] =
     "SELECT id, name, category, price, quantity, active, tags, "
     "rating_score, rating_count FROM items "
     "WHERE price BETWEEN $1 AND $2 LIMIT $3";
+
+/// `/fortunes` reads the whole table, adds the request-time row in memory and
+/// sorts it before rendering. The SQL is deliberately the profile's exact
+/// projection and has no `ORDER BY`: the sort is part of the workload.
+const char kFortunesSql[] = "SELECT id, message FROM fortune";
+const char kRuntimeFortune[] = "Additional fortune added at request time.";
 
 // ---------------------------------------------------------------------------
 // production-stack -- cache-aside, in process
@@ -474,6 +482,28 @@ int threadpool_threads() {
 /// h2 and h3 legs cannot drift apart.
 long long baseline_sum(const uvcpp_web_request& req) {
   long long sum = 0;
+  const std::string& qs = req.query_string();
+  const std::size_t amp = qs.find('&');
+  const bool simple_two =
+      amp != std::string::npos && amp == qs.rfind('&') &&
+      qs.find(';') == std::string::npos;
+  if (simple_two) {
+    const char* av = nullptr;
+    size_t an = 0;
+    const char* bv = nullptr;
+    size_t bn = 0;
+    const bool has_a = req.query_param_view("a", 1, &av, &an);
+    const bool has_b = req.query_param_view("b", 1, &bv, &bn);
+    if (has_a && has_b) {
+      // The benchmark shape is `?a=...&b=...`; the view keeps the two values
+      // in the request buffer. Any other shape below falls back to the full
+      // parser, so this stays semantically the sum of every query parameter.
+      sum += to_ll(av, an);
+      sum += to_ll(bv, bn);
+      if (req.method() == http_method::HTTP_POST) sum += to_ll(req.body_str());
+      return sum;
+    }
+  }
   const std::vector<std::pair<std::string, std::string> >& q =
       req.query_params();
   for (size_t i = 0; i < q.size(); ++i) sum += to_ll(q[i].second);
@@ -574,13 +604,15 @@ bool build_json(std::string& out, int count, long long m) {
 
 void handle_baseline11(uvcpp_web_request& req, uvcpp_web_response& resp,
                        uvcpp_web_next) {
-  resp.text(std::to_string(baseline_sum(req)));
+  resp.body_take(std::to_string(baseline_sum(req)),
+                 "text/plain; charset=utf-8");
   resp.end();
 }
 
 void handle_baseline2(uvcpp_web_request& req, uvcpp_web_response& resp,
                       uvcpp_web_next) {
-  resp.text(std::to_string(baseline_sum(req)));
+  resp.body_take(std::to_string(baseline_sum(req)),
+                 "text/plain; charset=utf-8");
   resp.end();
 }
 
@@ -588,6 +620,58 @@ void handle_pipeline(uvcpp_web_request&, uvcpp_web_response& resp,
                      uvcpp_web_next) {
   resp.text("ok");
   resp.end();
+}
+
+// ---------------------------------------------------------------------------
+// /spec -- the route the protocol-compliance suites probe
+// ---------------------------------------------------------------------------
+//
+// The contract is in site/content/docs/test-profiles/compliance/implementation:
+// GET and HEAD answer a fixed text body, OPTIONS answers 200 with Allow, POST
+// echoes the body byte-for-byte, and /spec/headers lists the request headers.
+// It sits on the same uvcpp_web_app parser/router as the benchmarked routes;
+// nothing here is measured.
+
+void handle_spec_text(uvcpp_web_request&, uvcpp_web_response& resp,
+                      uvcpp_web_next) {
+  // h2spec skips one flow-control test when the response body is shorter than
+  // five bytes; "spec ok" is the reference body.
+  resp.text("spec ok");
+  resp.end();
+}
+
+void handle_spec_post(uvcpp_web_request& req, uvcpp_web_response& resp,
+                      uvcpp_web_next) {
+  resp.body(req.body_data(), req.body_size(), "application/octet-stream");
+  resp.end();
+}
+
+void handle_spec_options(uvcpp_web_request&, uvcpp_web_response& resp,
+                         uvcpp_web_next) {
+  resp.set_header("Allow", "GET, HEAD, POST, OPTIONS");
+  resp.end();
+}
+
+void handle_spec_headers(uvcpp_web_request& req, uvcpp_web_response& resp,
+                         uvcpp_web_next) {
+  std::string out;
+  for (const http_header& h : req.headers()) {
+    out += h.name;
+    out += ": ";
+    out += h.value;
+    out += '\n';
+  }
+  resp.text(out);
+  resp.end();
+}
+
+void register_spec_routes(uvcpp_web_app& app) {
+  app.get("/spec", handle_spec_text);
+  app.head("/spec", handle_spec_text);
+  app.options("/spec", handle_spec_options);
+  app.post("/spec", handle_spec_post);
+  app.get("/spec/headers", handle_spec_headers);
+  app.post("/spec/headers", handle_spec_headers);
 }
 
 void handle_json(uvcpp_web_request& req, uvcpp_web_response& resp,
@@ -639,67 +723,100 @@ nlohmann::json parse_tags(const std::string& text) {
   return nlohmann::json::array();
 }
 
-/// The same column, into a builder instead of a DOM. Copying the parsed array
-/// whole is safe here -- an array keeps its order in both serializers, and the
-/// elements keep their types (strings, on this column) rather than being
-/// re-typed on the way through.
-///
-/// The `[]` fallback is the documented one from `parse_tags` above: the key is
-/// always there, and a literal that will not parse becomes an empty array
-/// rather than failing the request.
-void copy_tags(uvcpp_json_builder& b, uvcpp_json_node obj,
-               const std::string& text) {
-  uvcpp_json_doc parsed;
-  if (uvcpp_json_parse(text, parsed) == json_doc_status::OK) {
-    // `root()` after the parse, never before: a value view borrows the
-    // document, and a successful `parse()` replaces the document underneath it.
-    const uvcpp_json_value v = parsed.root();
-    if (v.is_array()) {
-      b.add_copy(obj, "tags", v);
+/// `/async-db`'s fixed projection, in SQL order. The raw path uses positions
+/// instead of the table path's name lookup: the statement below is part of this
+/// file, and the profile requires exactly these nine columns. A result with a
+/// different shape falls back to the documented empty body rather than
+/// guessing what a column means.
+enum : size_t {
+  kRawId = 0,
+  kRawName = 1,
+  kRawCategory = 2,
+  kRawPrice = 3,
+  kRawQuantity = 4,
+  kRawActive = 5,
+  kRawTags = 6,
+  kRawRatingScore = 7,
+  kRawRatingCount = 8,
+  kRawColumnCount = 9,
+};
+
+long long raw_ll(const uvcpp_db_raw_value& v) {
+  return v.is_null || v.bytes.data == nullptr
+             ? 0
+             : to_ll(v.bytes.data, v.bytes.size);
+}
+
+/// PostgreSQL's text protocol spells booleans as `t` / `f`. `to_bool()` in the
+/// table path accepts those too; this is the same reading without building a
+/// `uvcpp_db_value` for each row.
+bool raw_bool(const uvcpp_db_raw_value& v) {
+  if (v.is_null || v.bytes.data == nullptr || v.bytes.size == 0) return false;
+  const char c = v.bytes.data[0];
+  return c == 't' || c == 'T' || c == '1';
+}
+
+/// JSONB arrives as the text PostgreSQL validated when it was stored. That is
+/// exactly what `add_raw_json` is for: copy the array verbatim, without
+/// parsing it into a DOM and re-serialising it. A missing/non-array value keeps
+/// the table path's documented `[]` fallback.
+void raw_tags(uvcpp_json_builder& b, uvcpp_json_node obj,
+              const uvcpp_db_raw_value& v) {
+  if (!v.is_null && v.bytes.data != nullptr && v.bytes.size != 0) {
+    size_t i = 0;
+    while (i < v.bytes.size &&
+           (v.bytes.data[i] == ' ' || v.bytes.data[i] == '\t' ||
+            v.bytes.data[i] == '\r' || v.bytes.data[i] == '\n')) {
+      ++i;
+    }
+    if (i < v.bytes.size && v.bytes.data[i] == '[' &&
+        b.add_raw_json(obj, "tags", v.bytes.data, v.bytes.size)) {
       return;
     }
   }
   b.add_array(obj, "tags");
 }
 
-/// `{"count": N, "items": [...]}` for the rows Postgres returned, built the same
-/// way `/json` builds its body: a `uvcpp_json_builder` tree written out by
-/// `uvcpp_json_write`, the framework's yyjson backend.
-///
-/// `count` leads and the item keys follow the order below, which is the order
-/// this response has always used -- nlohmann's `std::map` sort, and the same
-/// order `/api/items` uses. So `rating` is rebuilt key by key: the response
-/// says `count` before `score`, while the old code inserted `score` first and
-/// let nlohmann sort it.
-///
-/// Column names are the profile's, not an invention: `id`, `name`, `category`,
-/// `price`, `quantity`, `active`, `tags`, then `rating_score`/`rating_count`
-/// folded into one nested `rating` object. Every number stays an integer --
-/// the profile reads `price` and `rating.score` as INTEGER and says so.
-/// `count` is the number of rows actually returned, never the requested limit.
-///
-/// Unlike `/json` there is no `total`: the profile's `/async-db` shape does not
-/// have one, and this handler has never added it.
-bool build_async_db_json(std::string& out, const uvcpp_db_table& table) {
-  const std::vector<uvcpp_db_row>& rows = table.rows();
+/// `{"count": N, "items": [...]}` from the raw result. The key order and the
+/// integer/text shape are the same as the table path; only the per-cell
+/// `uvcpp_db_value` and the per-row column-name scans are gone. `tags` uses
+/// the JSONB fast path instead of parse-then-copy.
+bool build_async_db_json(std::string& out, const uvcpp_db_raw_result& raw) {
+  if (!raw.valid() || raw.column_count() != kRawColumnCount) return false;
+
   uvcpp_json_builder b;
+  b.reserve(raw.row_count() * 16 + 16, raw.row_count() * 256 + 256);
   uvcpp_json_node root = b.make_object();
   b.set_root(root);
-  b.add_int(root, "count", static_cast<long long>(rows.size()));
+  b.add_int(root, "count", static_cast<long long>(raw.row_count()));
   uvcpp_json_node arr = b.add_array(root, "items");
-  for (size_t i = 0; i < rows.size(); ++i) {
-    const uvcpp_db_row& row = rows[i];
+  for (size_t i = 0; i < raw.row_count(); ++i) {
+    const uvcpp_db_raw_value id = raw.value(i, kRawId);
+    const uvcpp_db_raw_value name = raw.value(i, kRawName);
+    const uvcpp_db_raw_value category = raw.value(i, kRawCategory);
+    const uvcpp_db_raw_value price = raw.value(i, kRawPrice);
+    const uvcpp_db_raw_value quantity = raw.value(i, kRawQuantity);
+    const uvcpp_db_raw_value active = raw.value(i, kRawActive);
+    const uvcpp_db_raw_value tags = raw.value(i, kRawTags);
+    const uvcpp_db_raw_value score = raw.value(i, kRawRatingScore);
+    const uvcpp_db_raw_value rating_count = raw.value(i, kRawRatingCount);
+
     uvcpp_json_node o = b.push_object(arr);
-    b.add_bool(o, "active", row["active"].to_bool());
-    b.add_string(o, "category", row["category"].to_text());
-    b.add_int(o, "id", row["id"].to_int64());
-    b.add_string(o, "name", row["name"].to_text());
-    b.add_int(o, "price", row["price"].to_int64());
-    b.add_int(o, "quantity", row["quantity"].to_int64());
+    b.add_bool(o, "active", raw_bool(active));
+    // `add_string_view` copies from (ptr, len) without constructing a
+    // std::string for every text cell.
+    b.add_string_view(o, "category",
+                      category.is_null ? "" : category.bytes.data,
+                      category.is_null ? 0 : category.bytes.size);
+    b.add_int(o, "id", raw_ll(id));
+    b.add_string_view(o, "name", name.is_null ? "" : name.bytes.data,
+                      name.is_null ? 0 : name.bytes.size);
+    b.add_int(o, "price", raw_ll(price));
+    b.add_int(o, "quantity", raw_ll(quantity));
     uvcpp_json_node r = b.add_object(o, "rating");
-    b.add_int(r, "count", row["rating_count"].to_int64());
-    b.add_int(r, "score", row["rating_score"].to_int64());
-    copy_tags(b, o, row["tags"].to_text());
+    b.add_int(r, "count", raw_ll(rating_count));
+    b.add_int(r, "score", raw_ll(score));
+    raw_tags(b, o, tags);
   }
 
   const json_write_status st = uvcpp_json_write(root, out);
@@ -883,11 +1000,11 @@ void handle_async_db(uvcpp_web_app* app, uvcpp_web_request& req,
   params.add(lo).add(hi).add(limit);
 
   uvcpp_web_response* rp = &resp;
-  const int rc = g_db.query(
+  const int rc = g_db.query_raw(
       app->loop(), kAsyncDbSql, params,
-      [rp, next](uvcpp_db_status status, const uvcpp_db_table& table) {
+      [rp, next](uvcpp_db_status status, const uvcpp_db_raw_result& raw) {
         std::string body;
-        if (uvcpp_db_ok(status)) build_async_db_json(body, table);
+        if (uvcpp_db_ok(status)) build_async_db_json(body, raw);
         // A statement that did not run and a body that could not be written
         // (the writer leaves `out` empty on failure) are the same answer here:
         // the documented empty result set, not a body that is short by rows.
@@ -904,6 +1021,328 @@ void handle_async_db(uvcpp_web_app* app, uvcpp_web_request& req,
     write_empty_table(body);
     resp.json_str(std::move(body));
     resp.end();
+  }
+}
+
+/// Append one message with the HTML entities the profile checks. Runs are
+/// copied straight through; only the five special bytes allocate a replacement.
+void append_html_escaped(std::string& out, const char* data, size_t size) {
+  size_t run = 0;
+  for (size_t i = 0; i < size; ++i) {
+    const char c = data[i];
+    const char* repl = nullptr;
+    switch (c) {
+      case '&': repl = "&amp;"; break;
+      case '<': repl = "&lt;"; break;
+      case '>': repl = "&gt;"; break;
+      case '"': repl = "&quot;"; break;
+      case '\'': repl = "&#39;"; break;
+      default: break;
+    }
+    if (repl == nullptr) continue;
+    out.append(data + run, i - run);
+    out += repl;
+    run = i + 1;
+  }
+  out.append(data + run, size - run);
+}
+
+void append_int(std::string& out, long long value) {
+  char buf[24];
+  char* end = buf + sizeof(buf);
+  unsigned long long magnitude =
+      value < 0 ? 0ULL - static_cast<unsigned long long>(value)
+                : static_cast<unsigned long long>(value);
+  do {
+    *--end = static_cast<char>('0' + magnitude % 10);
+    magnitude /= 10;
+  } while (magnitude != 0);
+  if (value < 0) *--end = '-';
+  out.append(end, static_cast<size_t>(buf + sizeof(buf) - end));
+}
+
+struct FortuneView {
+  long long id;
+  const char* data;
+  size_t size;
+};
+
+/// A tiny Mustache-shaped template engine for the fortunes page.
+///
+/// The template is an independent artifact (`/fortunes.tmpl`); it is parsed
+/// once at startup into a flat program of literal/field/loop instructions and
+/// rendered once per request. Variables are HTML-escaped by default; there is
+/// no raw-output marker. This keeps Standard's separate-template and
+/// auto-escaping contract without paying for a generic dictionary per row.
+class FortuneTemplate {
+ public:
+  bool load(const char* path, std::string* err) {
+    ready_ = false;
+    source_.clear();
+    ops_.clear();
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+      if (err) *err = std::string("cannot open ") + path;
+      return false;
+    }
+    source_.assign(std::istreambuf_iterator<char>(in),
+                   std::istreambuf_iterator<char>());
+    if (!compile(err)) return false;
+    ready_ = true;
+    return true;
+  }
+
+  bool ready() const { return ready_; }
+
+  void render(const std::vector<FortuneView>& rows, std::string& out) const {
+    out.clear();
+    out.reserve(rows.size() * 160 + 512);
+    render_range(0, ops_.size(), nullptr, rows, out);
+  }
+
+ private:
+  enum Kind : unsigned char {
+    kLiteral = 0,
+    kPageTitle,
+    kId,
+    kMessage,
+    kLoopBegin,
+    kLoopEnd,
+  };
+
+  struct Op {
+    Kind kind;
+    size_t offset;
+    size_t length;
+    size_t jump;
+  };
+
+  static void trim(std::string& s) {
+    size_t first = 0;
+    while (first < s.size() &&
+           (s[first] == ' ' || s[first] == '\t' || s[first] == '\r' ||
+            s[first] == '\n')) {
+      ++first;
+    }
+    size_t last = s.size();
+    while (last > first &&
+           (s[last - 1] == ' ' || s[last - 1] == '\t' ||
+            s[last - 1] == '\r' || s[last - 1] == '\n')) {
+      --last;
+    }
+    s = s.substr(first, last - first);
+  }
+
+  void add_literal(size_t begin, size_t end) {
+    if (end <= begin) return;
+    Op op = {kLiteral, begin, end - begin, 0};
+    ops_.push_back(op);
+  }
+
+  bool compile(std::string* err) {
+    size_t pos = 0;
+    std::vector<size_t> open_loops;
+    while (pos < source_.size()) {
+      const size_t open = source_.find("{{", pos);
+      if (open == std::string::npos) {
+        add_literal(pos, source_.size());
+        pos = source_.size();
+        break;
+      }
+      add_literal(pos, open);
+      const size_t close = source_.find("}}", open + 2);
+      if (close == std::string::npos) {
+        if (err) *err = "unterminated template tag";
+        return false;
+      }
+      std::string token = source_.substr(open + 2, close - open - 2);
+      trim(token);
+      if (token.empty()) {
+        if (err) *err = "empty template tag";
+        return false;
+      }
+      if (token[0] == '#') {
+        if (token.substr(1) != "fortunes") {
+          if (err) *err = "unknown template section: " + token;
+          return false;
+        }
+        if (!open_loops.empty()) {
+          if (err) *err = "nested template sections are not supported";
+          return false;
+        }
+        Op op = {kLoopBegin, 0, 0, 0};
+        open_loops.push_back(ops_.size());
+        ops_.push_back(op);
+      } else if (token[0] == '/') {
+        if (token.substr(1) != "fortunes" || open_loops.empty()) {
+          if (err) *err = "unexpected template section close: " + token;
+          return false;
+        }
+        Op op = {kLoopEnd, 0, 0, 0};
+        ops_.push_back(op);
+        ops_[open_loops.back()].jump = ops_.size();
+        open_loops.pop_back();
+      } else if (token == "page_title") {
+        Op op = {kPageTitle, 0, 0, 0};
+        ops_.push_back(op);
+      } else if (token == "id") {
+        Op op = {kId, 0, 0, 0};
+        ops_.push_back(op);
+      } else if (token == "message") {
+        Op op = {kMessage, 0, 0, 0};
+        ops_.push_back(op);
+      } else {
+        if (err) *err = "unknown template variable: " + token;
+        return false;
+      }
+      pos = close + 2;
+    }
+    if (!open_loops.empty()) {
+      if (err) *err = "unclosed template section";
+      return false;
+    }
+    return true;
+  }
+
+  void render_range(size_t begin, size_t end, const FortuneView* row,
+                    const std::vector<FortuneView>& rows,
+                    std::string& out) const {
+    for (size_t i = begin; i < end; ++i) {
+      const Op& op = ops_[i];
+      switch (op.kind) {
+        case kLiteral:
+          out.append(source_.data() + op.offset, op.length);
+          break;
+        case kPageTitle:
+          out += "Fortunes";
+          break;
+        case kId:
+          if (row != nullptr) append_int(out, row->id);
+          break;
+        case kMessage:
+          if (row != nullptr) append_html_escaped(out, row->data, row->size);
+          break;
+        case kLoopBegin:
+          if (row == nullptr) {
+            const size_t body_end = op.jump - 1;  // index of kLoopEnd
+            for (size_t r = 0; r < rows.size(); ++r) {
+              render_range(i + 1, body_end, &rows[r], rows, out);
+            }
+            i = op.jump - 1;
+          }
+          break;
+        case kLoopEnd:
+          break;
+      }
+    }
+  }
+
+  std::string source_;
+  std::vector<Op> ops_;
+  bool ready_ = false;
+};
+
+FortuneTemplate g_fortunes_template;
+
+bool load_fortunes_template() {
+  std::string err;
+  if (!g_fortunes_template.load("/fortunes.tmpl", &err)) {
+    std::fprintf(stderr, "libuvcpp: fortunes template: %s\n", err.c_str());
+    return false;
+  }
+  return true;
+}
+
+/// `/fortunes`'s request path: query result in, one rendered page out.
+bool render_fortunes(const uvcpp_db_raw_result& raw, std::string& out) {
+  // Keep the vector alive on this loop thread: 201 rows per request otherwise
+  // pay a fresh heap allocation even though the capacity is always the same.
+  static thread_local std::vector<FortuneView> rows;
+  rows.clear();
+  rows.reserve((raw.valid() ? raw.row_count() : 0) + 1);
+  if (raw.valid() && raw.column_count() >= 2) {
+    for (size_t i = 0; i < raw.row_count(); ++i) {
+      const uvcpp_db_raw_value id = raw.value(i, 0);
+      const uvcpp_db_raw_value message = raw.value(i, 1);
+      FortuneView row;
+      row.id = id.is_null || id.bytes.data == nullptr
+                   ? 0
+                   : to_ll(id.bytes.data, id.bytes.size);
+      row.data = message.is_null || message.bytes.data == nullptr
+                     ? ""
+                     : message.bytes.data;
+      row.size = message.is_null || message.bytes.data == nullptr
+                     ? 0
+                     : message.bytes.size;
+      rows.push_back(row);
+    }
+  }
+  rows.push_back(FortuneView{0, kRuntimeFortune,
+                             sizeof(kRuntimeFortune) - 1});
+
+  std::sort(rows.begin(), rows.end(),
+            [](const FortuneView& a, const FortuneView& b) {
+              const size_t n = a.size < b.size ? a.size : b.size;
+              const int cmp = n == 0 ? 0 : std::memcmp(a.data, b.data, n);
+              if (cmp != 0) return cmp < 0;
+              return a.size < b.size;
+            });
+
+  if (!g_fortunes_template.ready()) return false;
+  g_fortunes_template.render(rows, out);
+  return !out.empty();
+}
+
+void write_fortunes_fallback(uvcpp_web_response& resp) {
+  std::string body;
+  uvcpp_db_raw_result empty;
+  if (render_fortunes(empty, body) && !body.empty()) {
+    resp.body_take(std::move(body), "text/html; charset=utf-8");
+  } else {
+    resp.status(500).text("fortunes render failed");
+  }
+  resp.end();
+}
+
+/// `GET /fortunes`. The pool's raw callback runs on this loop thread; the
+/// template expansion therefore happens on the same thread that owns the
+/// response and never blocks the event loop on libpq.
+void handle_fortunes(uvcpp_web_app* app, uvcpp_web_request& /*req*/,
+                     uvcpp_web_response& resp, uvcpp_web_next next) {
+  if (!g_fortunes_template.ready()) {
+    resp.status(500).text("fortunes template unavailable");
+    resp.end();
+    next();
+    return;
+  }
+  if (!g_db_ready) {
+    write_fortunes_fallback(resp);
+    return;
+  }
+
+  uvcpp_web_response* rp = &resp;
+  const int rc = g_db.query_raw(
+      app->loop(), kFortunesSql, uvcpp_db_params(),
+      [rp, next](uvcpp_db_status status, const uvcpp_db_raw_result& raw) {
+        std::string body;
+        if (uvcpp_db_ok(status)) render_fortunes(raw, body);
+        if (body.empty()) {
+          // A statement that did not run and a failed expansion both keep the
+          // documented shape useful: the runtime row is still renderable.
+          uvcpp_db_raw_result empty;
+          render_fortunes(empty, body);
+        }
+        if (!body.empty()) {
+          rp->body_take(std::move(body), "text/html; charset=utf-8");
+        } else {
+          rp->status(500).text("fortunes render failed");
+        }
+        rp->end();
+        next();
+      });
+  if (rc < 0) {
+    // Not dispatched: the callback will not run.
+    write_fortunes_fallback(resp);
   }
 }
 
@@ -1293,6 +1732,10 @@ int main() {
   // attempt fails, `init_database` leaves a retry thread behind rather than
   // giving up -- see there for the race it is covering.
   init_database();
+  if (!load_fortunes_template()) {
+    std::fprintf(stderr, "libuvcpp: /fortunes will answer 500 until the "
+                         "template is available\n");
+  }
 
   const int loops = worker_loops();
 
@@ -1316,10 +1759,23 @@ int main() {
   // opening a second one for the h1 profiles to trip over.
   h1.set_h2c_enabled(true);
   h1.set_loops(loops);
+  h1.set_max_body_size(8u * 1024u * 1024u);
+  if (h1.http_server() != nullptr) {
+    h1.http_server()->set_header_timeout_ms(5000);
+    h1.http_server()->set_request_timeout_ms(5000);
+    h1.http_server()->set_idle_timeout_ms(5000);
+    h1.http_server()->set_max_queued_writes(1024);
+    h1.http_server()->set_max_chunk_count(32768);
+    h1.http_server()->set_max_header_value_bytes(4096);
+    h1.http_server()->set_max_percent_tokens(256);
+  }
 
   h1.get("/baseline11", handle_baseline11);
   h1.post("/baseline11", handle_baseline11);
   h1.get("/pipeline", handle_pipeline);
+  // The compliance route lives on the same listener/parser/router as the
+  // benchmarked routes; h1 and h2c are the two protocols this app serves.
+  register_spec_routes(h1);
   h1.get("/json/:count", handle_json);
   h1.post("/echo", handle_echo);
   h1.get("/delay/:ms", [&h1](uvcpp_web_request& req, uvcpp_web_response& resp,
@@ -1329,6 +1785,10 @@ int main() {
   h1.get("/async-db", [&h1](uvcpp_web_request& req, uvcpp_web_response& resp,
                             uvcpp_web_next next) {
     handle_async_db(&h1, req, resp, next);
+  });
+  h1.get("/fortunes", [&h1](uvcpp_web_request& req, uvcpp_web_response& resp,
+                            uvcpp_web_next next) {
+    handle_fortunes(&h1, req, resp, next);
   });
   h1.websocket("/ws", handle_ws);
 
@@ -1433,8 +1893,24 @@ int main() {
     // nothing else.
     h1_tls.set_http2_enabled(false);
     h1_tls.set_loops(loops);
+    h1_tls.set_max_body_size(8u * 1024u * 1024u);
+    if (h1_tls.http_server() != nullptr) {
+      h1_tls.http_server()->set_header_timeout_ms(5000);
+      h1_tls.http_server()->set_request_timeout_ms(5000);
+      h1_tls.http_server()->set_idle_timeout_ms(5000);
+      h1_tls.http_server()->set_max_queued_writes(1024);
+      h1_tls.http_server()->set_max_chunk_count(32768);
+    h1_tls.http_server()->set_max_header_value_bytes(4096);
+    h1_tls.http_server()->set_max_percent_tokens(256);
+    }
     h1_tls.enable_ssl(kCertFile, kKeyFile);
 
+    // CON-1M-TLS drives the baseline GET on this listener. Without it
+    // :8081 answered 404 to every request of the ramp (gcannon reported
+    // "unexpected status" at 1024 connections and the profile saved 0 rps),
+    // while the same route on :8080 held the million.
+    h1_tls.get("/baseline11", handle_baseline11);
+    h1_tls.post("/baseline11", handle_baseline11);
     h1_tls.get("/json/:count", handle_json);
     h1_tls.post("/echo", handle_echo);
     h1_tls.serve_static("/static", kStaticRoot, kStaticOpts);
@@ -1473,9 +1949,20 @@ int main() {
       .set_access_log(false);
   h2c.set_h2c_enabled(true);
   h2c.set_loops(loops);
+  h2c.set_max_body_size(8u * 1024u * 1024u);
+  if (h2c.http_server() != nullptr) {
+    h2c.http_server()->set_header_timeout_ms(5000);
+    h2c.http_server()->set_request_timeout_ms(5000);
+    h2c.http_server()->set_idle_timeout_ms(5000);
+    h2c.http_server()->set_max_queued_writes(1024);
+    h2c.http_server()->set_max_chunk_count(32768);
+    h2c.http_server()->set_max_header_value_bytes(4096);
+    h2c.http_server()->set_max_percent_tokens(256);
+  }
 
   h2c.get("/baseline2", handle_baseline2);
   h2c.get("/json/:count", handle_json);
+  register_spec_routes(h2c);
 
   {
     const int rc = h2c.start_background();
@@ -1495,12 +1982,23 @@ int main() {
         .set_log_level(log_level::OFF)
         .set_access_log(false);
     h2.set_loops(loops);
+    h2.set_max_body_size(8u * 1024u * 1024u);
+    if (h2.http_server() != nullptr) {
+      h2.http_server()->set_header_timeout_ms(5000);
+      h2.http_server()->set_request_timeout_ms(5000);
+      h2.http_server()->set_idle_timeout_ms(5000);
+      h2.http_server()->set_max_queued_writes(1024);
+      h2.http_server()->set_max_chunk_count(32768);
+    h2.http_server()->set_max_header_value_bytes(4096);
+    h2.http_server()->set_max_percent_tokens(256);
+    }
     h2.enable_ssl(kCertFile, kKeyFile);  // HTTP/2 is on by default; the ALPN
                                          // list stays the framework's own
                                          // {h2, http/1.1}.
 
     h2.get("/baseline2", handle_baseline2);
     h2.serve_static("/static", kStaticRoot, kStaticOpts);
+    register_spec_routes(h2);
     // unary-grpc-tls: the same service the h2c leg answers, reached over TLS.
     h2.post("/benchmark.BenchmarkService/GetSum", handle_grpc_sum);
 
@@ -1607,6 +2105,10 @@ int main() {
     // QUIC has no cleartext mode to fall back on; set_loops() has to come
     // before both (it answers UV_EBUSY once the endpoint exists).
     h3.set_quic_ssl_context(&quic_tls);
+    h3.set_header_timeout_ms(5000);
+    h3.set_max_chunk_count(32768);
+    h3.set_max_header_value_bytes(4096);
+    h3.set_max_percent_tokens(256);
     h3.get("/baseline2", handle_baseline2_h3);
     // static-h3: the same tree the h1/h2 legs serve. on_request() is the
     // no-route-match handler, so /baseline2 above still wins and everything

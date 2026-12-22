@@ -12,9 +12,11 @@ COPY --from=build /app/build/libs/ktor-tuned-httparena.jar .
 EXPOSE 8080 8081 8082 8443
 ENTRYPOINT ["java", \
   "-server", \
+  "-XX:+UseContainerSupport", \
+  "-XX:MaxMetaspaceSize=256m", \
+  "-XX:ReservedCodeCacheSize=128m", \
+  "-Xss512k", \
   "-XX:+UseG1GC", \
-  "-XX:+UseNUMA", \
-  "-XX:+AlwaysPreTouch", \
   "-Dio.netty.transport.noNative=false", \
   "-Dio.netty.buffer.checkBounds=false", \
   "-Dio.netty.buffer.checkAccessible=false", \

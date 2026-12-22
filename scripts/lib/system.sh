@@ -3,13 +3,12 @@
 # that affects measurement stability lives here.
 #
 # Usage:
-#   system_tune      # apply all settings
-#   system_restore   # revert per-run state (loopback MTU) on EXIT trap
+#   system_tune           # apply all settings
+#   system_tune_governor  # only the CPU governor  } the parts of system_tune a
+#   system_tune_sockets   # only the socket limits } host keeps until it reboots
+#   system_restore        # revert per-run state (loopback MTU) on EXIT trap
 
-# Apply system tuning. Safe to call multiple times.
-system_tune() {
-    info "tuning host for benchmark runs"
-
+system_tune_governor() {
     # CPU governor → performance. Intentionally NOT reverted afterwards (see
     # system_restore): this is a dedicated bench host, and the old
     # revert-to-powersave was drifting the box off performance between runs.
@@ -26,7 +25,12 @@ system_tune() {
             sudo sh -c "echo performance > $g" 2>/dev/null || true
         done
     fi
+}
 
+# Like the governor, these are never reverted, so they last only until the host
+# reboots: a script that needs them calls this itself rather than counting on a
+# benchmark having run since boot (resilience.sh does).
+system_tune_sockets() {
     info "setting kernel socket limits"
     sudo sysctl -w net.core.somaxconn=65535          >/dev/null 2>&1 || warn "somaxconn"
     sudo sysctl -w net.ipv4.tcp_max_syn_backlog=65535 >/dev/null 2>&1 || true
@@ -59,10 +63,21 @@ system_tune() {
     # 5432 for the Redis and Postgres sidecars.
     sudo sysctl -w net.ipv4.ip_local_reserved_ports='5432,6379,8080,8081,8082,8443,9090' \
         >/dev/null 2>&1 || warn "ip_local_reserved_ports"
+}
 
-    info "setting UDP buffer sizes for QUIC"
-    sudo sysctl -w net.core.rmem_max=7500000 >/dev/null 2>&1 || true
-    sudo sysctl -w net.core.wmem_max=7500000 >/dev/null 2>&1 || true
+# Apply system tuning. Safe to call multiple times.
+system_tune() {
+    info "tuning host for benchmark runs"
+    system_tune_governor
+    system_tune_sockets
+
+    # The most a server gets when it asks for a socket buffer. One that asks for
+    # less is not affected: quic-go asks for 7 MiB and ioxide for 8. msquic, under
+    # Kestrel, asks for INT32_MAX, so its receive buffer is always this cap.
+    # The validate job (validate.yml) sets the same two.
+    info "setting UDP buffer caps for QUIC"
+    sudo sysctl -w net.core.rmem_max=16777216 >/dev/null 2>&1 || true
+    sudo sysctl -w net.core.wmem_max=16777216 >/dev/null 2>&1 || true
 
     info "setting loopback MTU to 1500 (realistic Ethernet)"
     sudo ip link set lo mtu 1500 2>/dev/null || warn "could not set loopback MTU"
@@ -88,6 +103,110 @@ system_tune() {
     info "dropping kernel caches"
     sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches' 2>/dev/null || true
     sync
+}
+
+# Raise a sysctl to at least `want`; never lowers one that is already higher.
+_raise_sysctl() {
+    local key="$1" want="$2" have
+    have=$(sysctl -n "$key" 2>/dev/null) || { warn "sysctl $key is not available"; return 0; }
+    [ "$have" -ge "$want" ] 2>/dev/null && return 0
+    sudo sysctl -w "$key=$want" >/dev/null 2>&1 || warn "could not raise $key ($have < $want)"
+}
+
+# The limits a million held connections run into, raised only when the run
+# includes the held-connection profile (connections-1m). Each one is a
+# ceiling rather than a setting, so a host left with them raised measures
+# every other profile exactly as before; like the governor, they are not put
+# back.
+#
+#   fs.nr_open                  the most fds a process may be given, and the
+#                               ceiling on RLIMIT_NOFILE. A million sockets
+#                               in one server, and a million more in one
+#                               gcannon, need 2M (CONN1M_NOFILE) to be allowed
+#   vm.max_map_count            a server that maps a stack plus a guard per
+#                               coroutine or green thread keeps ~4 maps a
+#                               connection: millions at a million connections,
+#                               against a 65,530 default
+#   net.netfilter.nf_conntrack_max
+#                               docker's rules switch conntrack on for the
+#                               host, loopback included, and a full table drops
+#                               SYNs. A million live entries plus the last
+#                               run's million in TIME_WAIT (120s) need room
+#                               for both
+#   nf_conntrack hashsize       so those entries are not chained deep in a
+#                               table sized for a quarter of a million
+system_tune_held_connections() {
+    info "raising host limits for the held-connection profile"
+    _raise_sysctl fs.nr_open 16777216
+    _raise_sysctl vm.max_map_count 4194304
+    if [ -e /proc/sys/net/netfilter/nf_conntrack_max ]; then
+        _raise_sysctl net.netfilter.nf_conntrack_max 16777216
+        local hs=/sys/module/nf_conntrack/parameters/hashsize
+        if [ -r "$hs" ] && [ "$(cat "$hs" 2>/dev/null || echo 0)" -lt 4194304 ] 2>/dev/null; then
+            sudo sh -c "echo 4194304 > $hs" 2>/dev/null || warn "could not raise the conntrack hash size"
+        fi
+    fi
+}
+
+# ── Held connections: wait out the last fleet ───────────────────────────────
+#
+# A held-connection run ends with a million connections to close, and a process
+# exiting does not close them by itself: a server stopped while still holding
+# its side leaves it to one kernel worker. On the bench host a 60 s cool-down
+# was shorter than that, and the runs after it connected slower, with less
+# memory available, and measured a higher p50. So the harness waits for the
+# socket count to come back down rather than for a fixed time.
+
+# TCP sockets the kernel holds in any state but TIME_WAIT (kept apart, capped by
+# tcp_max_tw_buckets): "alloc" in /proc/net/sockstat. A socket counts until it
+# is freed, so a fleet still being closed after its process exited counts too.
+host_tcp_sockets() {
+    awk '$1 == "TCP:" { for (i = 2; i < NF; i += 2) if ($i == "alloc") { print $(i + 1); exit } }' \
+        /proc/net/sockstat 2>/dev/null || true
+}
+
+# What a drain waits to get under: the host's count with nothing of ours
+# running, plus HELD_CONN_DRAIN_SLACK. Taken once, before the first profile; a
+# host still closing someone else's fleet counts as holding 20,000 at most.
+HELD_CONN_DRAIN_TARGET=""
+held_conn_baseline() {
+    local base
+    base=$(host_tcp_sockets)
+    [ -n "$base" ] || return 0
+    if [ "$base" -gt 20000 ]; then
+        warn "the host already holds $base TCP sockets; held-connection runs wait for it to get under $((20000 + HELD_CONN_DRAIN_SLACK))"
+        base=20000
+    fi
+    HELD_CONN_DRAIN_TARGET=$((base + HELD_CONN_DRAIN_SLACK))
+}
+
+# held_conn_drain <when>: wait until the host is back under
+# HELD_CONN_DRAIN_TARGET. Gives up, and says so, when the count has not fallen
+# by a thousand in HELD_CONN_DRAIN_STALL seconds (a server that never closes its
+# side: stopping it hands the rest to the kernel, and the next drain waits for
+# that) or after HELD_CONN_DRAIN_TIMEOUT seconds in all.
+held_conn_drain() {
+    local when="$1" cur
+    [ -n "$HELD_CONN_DRAIN_TARGET" ] || return 0
+    cur=$(host_tcp_sockets)
+    [ -n "$cur" ] || return 0
+    [ "$cur" -le "$HELD_CONN_DRAIN_TARGET" ] && return 0
+    local from=$cur start=$SECONDS best=$cur best_at=$SECONDS
+    while [ "$cur" -gt "$HELD_CONN_DRAIN_TARGET" ]; do
+        if [ $((SECONDS - start)) -ge "$HELD_CONN_DRAIN_TIMEOUT" ]; then
+            warn "teardown $when: $cur TCP sockets still open after ${HELD_CONN_DRAIN_TIMEOUT}s (from $from); going on"
+            return 0
+        fi
+        if [ $((SECONDS - best_at)) -ge "$HELD_CONN_DRAIN_STALL" ]; then
+            warn "teardown $when: stuck at $cur TCP sockets for ${HELD_CONN_DRAIN_STALL}s (from $from); going on"
+            return 0
+        fi
+        sleep 1
+        cur=$(host_tcp_sockets)
+        [ -n "$cur" ] || return 0
+        if [ "$cur" -lt $((best - 1000)) ]; then best=$cur; best_at=$SECONDS; fi
+    done
+    info "teardown $when: $from -> $cur TCP sockets in $((SECONDS - start))s"
 }
 
 # Revert everything we touched. Call from EXIT trap.

@@ -1,26 +1,6 @@
 {
   "framework": "zix",
   "results": {
-    "async-db-1024": {
-      "framework": "zix",
-      "language": "Zig",
-      "rps": 400444,
-      "avg_latency": "1.98ms",
-      "p99_latency": "20.40ms",
-      "cpu": "3183.3%",
-      "memory": "337MiB",
-      "connections": 1024,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 1,
-      "bandwidth": "1.51GB/s",
-      "input_bw": "26.73MB/s",
-      "reconnects": 159686,
-      "status_2xx": 4004440,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
     "baseline-4096": {
       "framework": "zix",
       "language": "Zig",
@@ -468,25 +448,6 @@
       "input_bw": "209.20MB/s",
       "reconnects": 1353727,
       "status_2xx": 13540964,
-      "status_3xx": 0,
-      "status_4xx": 0,
-      "status_5xx": 0
-    },
-    "pipelined-4096": {
-      "framework": "zix",
-      "language": "Zig",
-      "rps": 58761616,
-      "avg_latency": "1.11ms",
-      "p99_latency": "1.59ms",
-      "cpu": "6408.9%",
-      "memory": "193MiB",
-      "connections": 4096,
-      "threads": 64,
-      "duration": "5s",
-      "pipeline": 16,
-      "bandwidth": "3.61GB/s",
-      "reconnects": 0,
-      "status_2xx": 293808080,
       "status_3xx": 0,
       "status_4xx": 0,
       "status_5xx": 0

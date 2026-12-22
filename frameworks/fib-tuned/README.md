@@ -7,8 +7,8 @@ the same as there; see its README.
 ## Stack
 
 - **Language:** Go 1.27.3 (fib's own `go.mod` requires it)
-- **Framework:** fib v1.7.2: `http`, `http3`, `grpc`, `tls` and `middleware` packages
-- **Compression:** `andybalholm/brotli`, `klauspost/compress` (zstd, gzip, deflate)
+- **Framework:** fib v1.13.0: `http`, `http3`, `grpc`, `tls` and `middleware` packages
+- **Compression:** `molecule-man/go-brrr` (brotli, as fasthttp uses), `klauspost/compress` (zstd, gzip, deflate)
 - **JSON:** `bytedance/sonic`, as fiber-tuned uses, for the `/json` and `/async-db` responses,
   which answer through `Context.JSON` as in `fib`, with sonic set as fib's `JSONEncoder`:
   json-tls served 1.06M requests a second with it against 747k through `encoding/json` on 64
@@ -35,10 +35,26 @@ keeps anything live, so a higher target trades memory for the collector's share 
 200 keeps most of 400's throughput where the collector is what limits it, at about half the
 memory.
 
-fib's configuration is `fib`'s, its defaults with fit's request-body streaming, and the entry is served through fib's `prefork` package, as
-in `fib`: a child process for every two CPUs, each with its own heap, and so its own `GOGC=200`
-target. fib's defaults recycle each request's `*http.Request`, `Header`, `URL` and `*Context`
-once its response is finished; no handler here keeps any of them past its response.
+fib's configuration is `fib`'s, including its resilience read buffers, header cap and
+request-body streaming, and the entry is served through fib's `prefork` package, as in `fib`:
+a child process for every two CPUs, each with its own heap, and so its own `GOGC=200` target.
+fib's defaults recycle each request's `*http.Request`, `Header`, `URL` and `*Context` once its
+response is finished; no handler here keeps any of them past its response.
+
+The entry opts into HttpArena's `/resilience` suite (`"resilience": true` in `meta.json`); its
+`POST /parse` parses JSON, form and multipart bodies with Go's standard facilities and
+decompresses a gzip or deflate `Content-Encoding` body, for the suite's parser-differential
+attacks. The buffered and the decoded body are each capped at 4 MiB; a larger one answers 413.
+The resilience limits are `fib`'s (1 KiB headers, 4 KiB read buffers, 8 KiB streamed threshold
+and buffer, an 8 KiB plaintext HTTP/1 echo send cap and 4 KiB socket send buffer, a 2 s write
+ timeout on the HTTP/1.1-only TLS listeners (8081, 9000; the h2-capable configs have none,
+ since fib's h2 server arms a per-stream timer for WriteTimeout), the HTTP/2
+reset/control-frame budgets and 8 continuation frames), with the plaintext 8080 sockets also
+limited to an 8 KiB kernel receive buffer, each prefork child's pending send
+budget at 64 MiB and its h2c engine capped at 2048 connections (1 MiB per-connection send
+queue like the main engine; 64 KiB closed healthy 32-stream JSON bursts); at most 32 `/parse` requests
+parse at once per child. A plaintext HTTP/1 GET of a static file larger than 32 KiB without
+encoding, range or condition goes by sendfile and is reset after 100 ms, as in `fib`.
 
 ## The middleware
 
@@ -60,5 +76,14 @@ variants are already on disk.
   default quality 4 and ~26 us at quality 0, for 1489 -> 1944 bytes on the wire.
 - A coded body that is no shorter is sent as it was, and every response that could have been
   coded carries `Vary: Accept-Encoding`.
-- Writers are recycled through `sync.Pool`, and the coded body is copied out of a pooled buffer
-  at its exact length; one zstd encoder serves every request through `EncodeAll`.
+- Writers are recycled through `sync.Pool` (go-brrr's `Writer`, reset with the body's length
+  as its size hint, as its one-shot `Compress` is told it), and one zstd encoder serves every
+  request through `EncodeAll`. On 8 CPUs go-brrr took `json-comp` from 115k to 202k req/s
+  against andybalholm/brotli.
+- The coded body is written into a pooled buffer, which goes back to the pool from an
+  `OnFinish` hook. Only on HTTP/1, and only for a coded body of 4 KiB or less: fib v1.8.0's
+  HTTP/1 send copies a body that short into the connection's buffer, and sends a longer one
+  from the array itself, as HTTP/2 and HTTP/3 do every body, so those arrays are left to the
+  collector. A coded `/json/50` is under 2 KB in every coding.
+- `Accept-Encoding` is parsed once per distinct value: the last one and the coding it chose
+  are kept, so the `gzip, br` every `json-comp` request sends is answered by one comparison.

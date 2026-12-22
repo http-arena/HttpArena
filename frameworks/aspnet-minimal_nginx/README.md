@@ -4,11 +4,11 @@ ASP.NET Core minimal API behind Nginx reverse proxy. Participates in `gateway-64
 
 ## Stack
 
-- **Language:** C# / .NET 10
+- **Language:** C# / .NET 11
 - **Framework:** ASP.NET Core Minimal APIs
 - **Engine:** Kestrel (HTTP/1.1 on port 8080, behind nginx)
 - **Proxy:** nginx 1.27-alpine (TLS termination, static files, auth_request)
-- **Build:** Framework-dependent publish, `mcr.microsoft.com/dotnet/aspnet:10.0` runtime with `libgssapi-krb5-2`
+- **Build:** Framework-dependent publish, `mcr.microsoft.com/dotnet/aspnet:11.0` runtime with `libgssapi-krb5-2`
 
 ## Tests
 
@@ -87,4 +87,4 @@ Empirically tuned for this entry:
 - `libgssapi-krb5-2` installed in the runtime image — required by `StackExchange.Redis` for TLS/auth layer initialization (crashes without it even on plain TCP)
 - Routes behind `/api/*` are only registered when `REDIS_URL` is set (guarded by `if (!string.IsNullOrWhiteSpace(redisUrl))`) — otherwise ASP.NET's endpoint builder fails to resolve `HybridCache` as a DI dependency and every route returns 500
 - Postgres runs on tmpfs (`--tmpfs /var/lib/postgresql/data`) for write performance
-- Shares `Handlers.cs`, `AppData.cs`, `Models.cs` from `aspnet-minimal/` via Dockerfile COPY
+- Shares `Handlers.cs`, `Services/` and `Types/` from `aspnet-minimal/` via Dockerfile COPY

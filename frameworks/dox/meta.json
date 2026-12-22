@@ -1,0 +1,48 @@
+{
+  "display_name": "dox",
+  "language": "Dart",
+  "type": "experimental",
+  "mode": "standard",
+  "completeness": {
+    "routing": true,
+    "middleware": true,
+    "request": true,
+    "response": true
+  },
+  "engine": "dox_http_server",
+  "description": "Dox, a Dart web framework, on dox_http_server, its pure Dart HTTP server (epoll through dart:ffi), with one isolate per CPU core. gRPC uses dox_grpc. Queries use Dox ORM models; fortunes render with dox_view.",
+  "repo": "https://github.com/dartondox/dox",
+  "website": "https://dartondox.dev",
+  "enabled": true,
+  "resilience": true,
+  "spec": [
+    "h1",
+    "h2",
+    "ws"
+  ],
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "async",
+    "connections-1m",
+    "latency-10k",
+    "latency-1m",
+    "json-comp",
+    "json-tls",
+    "8gbit",
+    "baseline-h2",
+    "static-h2",
+    "baseline-h2c",
+    "json-h2c",
+    "async-db",
+    "fortunes",
+    "unary-grpc",
+    "unary-grpc-tls",
+    "echo-ws",
+    "echo-ws-pipeline",
+    "echo-ws-limited"
+  ],
+  "maintainers": [
+    "necessarylion"
+  ]
+}

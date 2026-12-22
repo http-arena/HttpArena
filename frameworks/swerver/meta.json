@@ -15,9 +15,9 @@
   "enabled": true,
   "tests": [
     "baseline", "latency-1m", "latency-10k",
-    "pipelined",
     "async",
     "limited-conn",
+    "connections-1m",
     "json-tls",
     "8gbit",
     "static-tls",
@@ -33,5 +33,7 @@
     "async-db",
     "fortunes"
   ],
+  "spec": ["h1", "h2", "h3"],
+  "resilience": true,
   "maintainers": ["justinGrosvenor"]
 }

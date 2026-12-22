@@ -10,13 +10,13 @@
     "response": true
   },
   "engine": "effinitive",
-  "description": "Ultra-high-performance custom HTTP server for .NET 10 — built from scratch for maximum speed.",
+  "description": "Ultra-high-performance custom HTTP server for .NET 11 — built from scratch for maximum speed.",
   "repo": "https://github.com/HBartosch/Effinitive",
   "enabled": true,
   "tls_check": true,
+  "spec": ["h2", "h3", "ws"],
   "tests": [
-    "baseline", "latency-1m", "latency-10k", "latency-500k-8cpu",
-    "pipelined",
+    "baseline", "latency-1m", "latency-10k",
     "limited-conn",
     "async",
     "json-comp",

@@ -1,5 +1,8 @@
 name: Benchmark PR
 
+# "[q:<id>]" is how the queue (scripts/bench_queue.py) finds the run it started for a job.
+run-name: "${{ format('Benchmark PR #{0} · {1}{2}', inputs.pr, inputs.framework, inputs.job != '' && format(' [q:{0}]', inputs.job) || '') }}"
+
 on:
   workflow_dispatch:
     inputs:
@@ -19,6 +22,22 @@ on:
         default: ''
       compare:
         description: 'Compare against another framework instead of this one (e.g. genhttp-kestrel) — single-framework runs only'
+        required: false
+        default: ''
+      spec_only:
+        description: 'Run only the compliance suites the framework lists in "spec" in meta.json (true/false) - the /spec command'
+        required: false
+        default: ''
+      resilience_only:
+        description: 'Run only the resilience suite, for entries that opt in with "resilience" in meta.json (true/false) - the /resilience command'
+        required: false
+        default: ''
+      job:
+        description: 'The benchmark queue job this run is for - set by the queue (queue.yml), empty when started by hand'
+        required: false
+        default: ''
+      sha:
+        description: 'The commit to measure: the head when the run was asked for. Empty: the pull request head as it is now'
         required: false
         default: ''
 
@@ -48,16 +67,20 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # No `runner` environment, so no approval: requests are queued as they are posted
+  # (pr-commands.yml), and the queue (queue.yml) starts this only for jobs whose signature,
+  # made when they were queued, checks out. Started by hand, it needs write access.
   benchmark:
     if: vars.RUNNER_LOCAL != 'true'
     runs-on: self-hosted
-    environment: runner
     # /benchmark-test over a popular profile legitimately runs for many hours.
     timeout-minutes: 2880
     steps:
+      # The commit that was the head when the run was asked for, when the queue started
+      # this: code pushed after the request waits for a request of its own.
       - uses: actions/checkout@v5
         with:
-          ref: refs/pull/${{ inputs.pr }}/head
+          ref: ${{ inputs.sha != '' && inputs.sha || format('refs/pull/{0}/head', inputs.pr) }}
           fetch-depth: 0
 
       # Turn the framework input into the concrete list this run will benchmark.
@@ -116,25 +139,24 @@ jobs:
           echo "count=$COUNT" >> "$GITHUB_OUTPUT"
           echo "Benchmarking $COUNT framework(s): $LIST"
 
-      # When --save is requested, merge origin/main into the PR branch first.
-      # The bot commits its results back to the PR head; on an old branch the
-      # site/data/*.json files have drifted vs. main and the bot commit
-      # immediately makes the PR CONFLICTING. Merging main here lands the
-      # bench commit on a base that's already in sync, so the PR stays
-      # MERGEABLE. Skipped for non-save runs since they don't push back.
-      - name: Merge main into PR branch
+      # When saving (every queued run saves), the run measures the pull request merged
+      # with origin/main: main's harness and main's site/data, so the results are made
+      # the way main makes them and on main's numbers. The merge stays in this checkout;
+      # only the results go back to the branch ("Commit saved results"). A branch main
+      # cannot merge into automatically is stopped here, before anything is measured.
+      - name: Merge main into the checkout
         if: inputs.save == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git fetch origin main --depth=1
+          git fetch origin main
           if ! git merge --no-edit origin/main; then
             git merge --abort 2>/dev/null || true
             gh pr comment "${{ inputs.pr }}" \
               --repo "${{ github.repository }}" \
-              --body "⚠️ \`/benchmark --save\` aborted: \`main\` has diverged and cannot be auto-merged into this branch. Please merge or rebase \`main\` manually, push, and re-run \`/benchmark --save\`."
+              --body "⚠️ The run was stopped before it measured anything: \`main\` has diverged and cannot be auto-merged into this branch, which every run does before it saves its results. Please merge or rebase \`main\` manually, push, and ask again."
             exit 1
           fi
 
@@ -150,7 +172,7 @@ jobs:
           # replaces staged main's copy of every file under site/data, and copying the
           # PR's files back over does not delete, so a file the PR removed stayed in the
           # index and rode along in the results commit.
-          git fetch origin main --depth=1
+          git fetch origin main
           rm -rf /tmp/main_site_data
           mkdir -p /tmp/main_site_data
           git archive origin/main:site/data | tar -x -C /tmp/main_site_data
@@ -163,11 +185,22 @@ jobs:
         env:
           LIST: ${{ steps.resolve.outputs.list }}
           PROFILE: ${{ inputs.profile }}
+          SPEC_ONLY: ${{ inputs.spec_only }}
+          RESILIENCE_ONLY: ${{ inputs.resilience_only }}
         run: |
           set -o pipefail
           mkdir -p /tmp/bench_logs
           FAILED=""
           FIRST=true
+          # This file runs from main but the scripts come from the PR, and a branch
+          # cut before the compliance suites (#1777) has no scripts/spec.sh. A
+          # /benchmark there skips the suites instead of marking every entry
+          # failed; a /spec there still fails.
+          have_spec=true
+          if [ ! -f scripts/spec.sh ]; then
+            have_spec=false
+            echo "::notice::scripts/spec.sh is not on this branch (it predates #1777): merge main to run the compliance suites"
+          fi
           for fw in $LIST; do
             # Settle between frameworks. The previous entry's container has only
             # just been torn down: its sockets are still draining through
@@ -177,17 +210,63 @@ jobs:
             # over a hundred entries every one of them would inherit it from
             # whoever happened to precede it. Not applied before the first.
             if [ "$FIRST" = "true" ]; then FIRST=false; else sleep 15; fi
-            echo "::group::benchmark $fw"
-            # Always save results to disk for comparison; only commit if --save requested
-            if ! ./scripts/benchmark.sh "$fw" "$PROFILE" --save 2>&1 | tee "/tmp/bench_logs/$fw.log"; then
-              echo "::error::benchmark.sh failed for $fw"
-              FAILED="${FAILED:+$FAILED }$fw"
+            bench_ok=true
+            if [ "$SPEC_ONLY" != "true" ] && [ "$RESILIENCE_ONLY" != "true" ]; then
+              echo "::group::benchmark $fw"
+              # Always save results to disk for comparison; only commit if --save requested
+              if ! ./scripts/benchmark.sh "$fw" "$PROFILE" --save 2>&1 | tee "/tmp/bench_logs/$fw.log"; then
+                echo "::error::benchmark.sh failed for $fw"
+                FAILED="${FAILED:+$FAILED }$fw"
+                bench_ok=false
+              fi
+              echo "::endgroup::"
             fi
-            echo "::endgroup::"
+            # The compliance suites the entry lists in "spec" (meta.json): run by
+            # /spec, and by a /benchmark over every test. -t narrows a run to the
+            # tests it names, and the suites are not one of them. After a benchmark
+            # spec.sh reuses the image benchmark.sh just built; when the benchmark
+            # failed that image may be stale, so the suites wait for the next run.
+            # Like the benchmark, the scores always go to disk and are committed
+            # only on --save.
+            if [ "$SPEC_ONLY" = "true" ] || { $have_spec && [ "$RESILIENCE_ONLY" != "true" ] && [ -z "$PROFILE" ] && $bench_ok; }; then
+              echo "::group::spec $fw"
+              skip_build=1
+              [ "$SPEC_ONLY" = "true" ] && skip_build=0
+              if ! SPEC_SKIP_BUILD=$skip_build ./scripts/spec.sh "$fw" --save 2>&1 | tee "/tmp/bench_logs/$fw.spec.log"; then
+                echo "::error::spec.sh failed for $fw"
+                case " $FAILED " in
+                  *" $fw "*) ;;
+                  *) FAILED="${FAILED:+$FAILED }$fw" ;;
+                esac
+              fi
+              echo "::endgroup::"
+            fi
+            # The resilience suite (scripts/resilience.sh), for entries that opt in
+            # with "resilience": true in meta.json. Destructive and needs the whole
+            # machine, so it runs ONLY on its own via /resilience (RESILIENCE_ONLY) —
+            # a normal /benchmark never triggers it. It builds the image itself
+            # (nothing else did). resilience.sh self-gates on the meta flag too, so
+            # this is a quick no-op for an entry that did not opt in. Verdicts go to
+            # disk, committed only on --save.
+            if [ "$RESILIENCE_ONLY" = "true" ]; then
+              res_on=$(python3 -c "import json,sys;print('1' if json.load(open('frameworks/%s/meta.json'%sys.argv[1])).get('resilience') else '0')" "$fw" 2>/dev/null || echo 0)
+              if [ "$res_on" = "1" ]; then
+                echo "::group::resilience $fw"
+                if ! RES_SKIP_BUILD=0 ./scripts/resilience.sh "$fw" --save 2>&1 | tee "/tmp/bench_logs/$fw.resilience.log"; then
+                  echo "::error::resilience.sh failed for $fw"
+                  case " $FAILED " in
+                    *" $fw "*) ;;
+                    *) FAILED="${FAILED:+$FAILED }$fw" ;;
+                  esac
+                fi
+                echo "::endgroup::"
+              fi
+            fi
           done
           echo "failed=$FAILED" >> "$GITHUB_OUTPUT"
 
       - name: Compare with main
+        if: inputs.spec_only != 'true' && inputs.resilience_only != 'true'
         env:
           LIST: ${{ steps.resolve.outputs.list }}
           COUNT: ${{ steps.resolve.outputs.count }}
@@ -213,6 +292,22 @@ jobs:
             cp -r /tmp/bench_site_data/* site/data/ 2>/dev/null || true
           fi
 
+      # Only the results go back to the pull request, committed on top of its own head -
+      # not on the merge of main this run measured. Pushing the merge carried main's commits
+      # into the branch, and GITHUB_TOKEN may never push a change to .github/workflows, so
+      # any workflow change on main since the branch was cut refused the whole push, after
+      # the run (the most common "not saved" until now). The branch also collected a merge
+      # per run. The results commit goes on the head this run measured or - when the branch
+      # has moved on since without touching the entries measured (main merged in through
+      # "Update branch", say) - on the new head, so that is no reason to lose a run either.
+      #
+      # A fork's branch takes the push only when the pull request allows edits from
+      # maintainers, and GitHub offers that only on forks owned by a personal account. For an
+      # organization's fork, or a personal one with it off, the same results go to
+      # results/pr-<n> in this repository instead: a branch off main that each run adds to,
+      # with a pull request of its own, merged after the one it is for. The push is made with
+      # GITHUB_TOKEN either way, and nothing outside site/data and site/static/logs is
+      # committed.
       - name: Commit saved results
         if: inputs.save == 'true'
         env:
@@ -220,37 +315,190 @@ jobs:
           LIST: ${{ steps.resolve.outputs.list }}
           COUNT: ${{ steps.resolve.outputs.count }}
           PROFILE: ${{ inputs.profile }}
+          SPEC_ONLY: ${{ inputs.spec_only }}
+          RESILIENCE_ONLY: ${{ inputs.resilience_only }}
+          PINNED_SHA: ${{ inputs.sha }}
+          PR: ${{ inputs.pr }}
         run: |
-          PR_DATA=$(gh api "/repos/${{ github.repository }}/pulls/${{ inputs.pr }}" --jq '.head.ref + " " + .head.repo.full_name')
-          PR_BRANCH=$(echo "$PR_DATA" | awk '{print $1}')
-          PR_REPO=$(echo "$PR_DATA" | awk '{print $2}')
+          BASE_REPO="${{ github.repository }}"
+          case "$PR" in ''|*[!0-9]*) echo "::error::pr must be a number, not '$PR'"; exit 1 ;; esac
+          PR_DATA=$(gh api "/repos/$BASE_REPO/pulls/$PR" --jq '[.head.ref, (.head.repo.full_name // "-"), .head.sha, .maintainer_can_modify, (.head.repo.owner.type // "-")] | map(tostring) | join(" ")')
+          read -r PR_BRANCH PR_REPO NOW CAN_MODIFY OWNER_TYPE <<< "$PR_DATA"
+          # the commit this run measured: the one the queue pinned, else the head checked out
+          RAN="$PINNED_SHA"
+          [ -n "$RAN" ] || RAN=$(git rev-parse "refs/remotes/pull/$PR/head" 2>/dev/null || true)
+
+          # Where the results go: the pull request's own branch when this repository can push to
+          # it, else results/pr-<n> here. The workflow names that branch; nothing in the pull
+          # request does.
+          if [ "$PR_REPO" = "$BASE_REPO" ] || [ "$CAN_MODIFY" = "true" ]; then
+            ON_HEAD=true
+            TARGET="$PR_BRANCH"
+            PUSH_REPO="$PR_REPO"
+          else
+            ON_HEAD=false
+            TARGET="results/pr-$PR"
+            PUSH_REPO="$BASE_REPO"
+          fi
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          # Results are one file per framework (#751), so a run only ever stages
-          # the frameworks it benchmarked — everything lands in a single commit.
-          # The filename is the slugified display_name.
+
+          # What this run wrote, and nothing else. The head it saves onto can hold what another
+          # run saved in the meantime (two requests on one pull request are both pinned to the
+          # head they were asked on), and copying this tree's whole files over it put back
+          # what that run had replaced (#1972). Container logs, compliance scores (spec.sh),
+          # resilience verdicts (resilience.sh) and current.json go as files, when this run
+          # created, rewrote or removed them against the commit it checked out: an entry that
+          # dropped "spec" or "resilience" drops its file. Results go as rows (below).
+          dirs=()
+          paths=(site/data/current.json)
           for fw in $LIST; do
-            find site/static/logs -name "$fw.log" -exec git add -f {} + 2>/dev/null || true
-            SLUG=$(python3 -c "import json,re,sys;n=json.load(open('frameworks/%s/meta.json'%sys.argv[1])).get('display_name',sys.argv[1]);print((re.sub(r'[^A-Za-z0-9._-]+','-',n).strip('-') or 'unnamed').lower())" "$fw" 2>/dev/null || echo "")
-            [ -n "$SLUG" ] && git add -f "site/data/results/${SLUG}.json" 2>/dev/null || true
+            dirs+=("frameworks/$fw")
+            paths+=("site/static/logs/*/$fw.log" "site/data/spec/${fw}.json" "site/data/resilience/${fw}.json")
           done
-          git add -f site/data/frameworks.json site/data/current.json 2>/dev/null || true
-          if git diff --cached --quiet; then
-            echo "No results to commit"
-          else
-            if [ "$COUNT" = "1" ]; then
-              MSG="Benchmark results: $LIST $PROFILE [skip ci]"
+          mapfile -d '' -t files < <(git ls-files -z --modified --others -- "${paths[@]}")
+
+          BASE="$RAN"
+          if [ -n "$NOW" ] && [ -n "$RAN" ] && [ "$NOW" != "$RAN" ]; then
+            git fetch -q origin "+refs/pull/$PR/head:refs/remotes/pull/$PR/now" 2>/dev/null || true
+            if [ "$(git rev-parse -q --verify "refs/remotes/pull/$PR/now" || true)" = "$NOW" ] && git diff --quiet "$RAN" "$NOW" -- "${dirs[@]}"; then
+              echo "The branch moved to ${NOW:0:9} since ${RAN:0:9} was measured, without touching the entries measured: saving onto it"
+              BASE="$NOW"
             else
-              MSG="Benchmark results: $COUNT frameworks (${PROFILE:-all tests}) [skip ci]"
+              WHY="the branch moved to \`${NOW:0:9}\` while \`${RAN:0:9}\` was waiting or being measured, and changed the entries this run measured, so the numbers are for code the branch no longer has"
+              echo "::error::Results not saved: ${WHY}"
+              gh pr comment "$PR" --repo "$BASE_REPO" \
+                --body "⚠️ **This run's results were not saved**: ${WHY}. Nothing was committed, and the board keeps the numbers it has. Ask again to measure the new code."
+              exit 1
             fi
-            git commit -m "$MSG"
-            git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${PR_REPO}.git"
-            git push origin HEAD:"${PR_BRANCH}" || echo "Warning: could not push to fork (permissions)"
           fi
 
+          # The commit is made in a worktree of its own, so the steps after this one keep the
+          # tree the run measured. It starts from BASE on the pull request's branch, and on
+          # results/pr-<n> from where the earlier runs left it, else from main as it is now.
+          SAVE_ON="$BASE"
+          if ! $ON_HEAD; then
+            git fetch origin main
+            SAVE_ON=$(git rev-parse origin/main)
+            if git fetch -q origin "+refs/heads/$TARGET:refs/remotes/origin/$TARGET" 2>/dev/null; then
+              SAVE_ON=$(git rev-parse "refs/remotes/origin/$TARGET")
+            fi
+          fi
+          SAVE="$RUNNER_TEMP/bench-save"
+          rm -rf "$SAVE"
+          git worktree prune
+          git worktree add -q --detach "$SAVE" "$SAVE_ON"
+          trap 'cd "$GITHUB_WORKSPACE" && git worktree remove --force "$SAVE" 2>/dev/null || true' EXIT
+          for f in "${files[@]}"; do
+            if [ -f "$f" ]; then
+              mkdir -p "$SAVE/$(dirname "$f")"
+              cp "$f" "$SAVE/$f"
+            else
+              rm -f "$SAVE/$f"
+            fi
+          done
+          # the rows benchmark.sh wrote to results/, folded into the results files of the commit
+          # saved onto, as benchmark.sh folded them into this tree: a row the run did not
+          # measure stays as it is
+          if [ "$SPEC_ONLY" != "true" ] && [ "$RESILIENCE_ONLY" != "true" ] && [ -d results ]; then
+            python3 -c 'import sys; sys.path.insert(0, "scripts"); import rebuild_site_data as r; from pathlib import Path; r.merge_results(Path("results"), Path(sys.argv[1]) / "site" / "data", purge=False)' "$SAVE" > /dev/null
+            files+=(site/data/results)
+          fi
+          # frameworks.json is rebuilt from every meta.json of the commit saved onto. On the pull
+          # request's branch those are the branch's, so it carries the pull request's own
+          # entries and none of main's. On results/pr-<n> they are main's, so the ones the pull
+          # request changed are put in first, as BASE has them, for the rebuild only: they are
+          # not committed.
+          if ! $ON_HEAD; then
+            git diff --name-only -z "origin/main...$BASE" -- 'frameworks/*/meta.json' |
+              while IFS= read -r -d '' m; do
+                if git cat-file -e "$BASE:$m" 2>/dev/null; then
+                  mkdir -p "$SAVE/${m%/*}"
+                  git show "$BASE:$m" > "$SAVE/$m"
+                else
+                  rm -f "$SAVE/$m"
+                fi
+              done
+          fi
+          python3 -c 'import sys; sys.path.insert(0, "scripts"); import rebuild_site_data as r; from pathlib import Path; r.rebuild_frameworks_json(Path(sys.argv[1]), Path(sys.argv[1]) / "site" / "data")' "$SAVE" > /dev/null
+          files+=(site/data/frameworks.json)
+
+          cd "$SAVE"
+          for f in "${files[@]}"; do git add -f -A -- "$f" 2>/dev/null || true; done
+          if git diff --cached --quiet; then
+            echo "No results to commit"
+            exit 0
+          fi
+          if grep -qv '^site/data/\|^site/static/logs/' <<< "$(git diff --cached --name-only)"; then
+            echo "::error::Results not saved: the commit would change files outside site/data and site/static/logs"
+            git diff --cached --name-only
+            exit 1
+          fi
+          if [ "$SPEC_ONLY" = "true" ]; then
+            if [ "$COUNT" = "1" ]; then
+              MSG="Spec results: $LIST [skip ci]"
+            else
+              MSG="Spec results: $COUNT frameworks [skip ci]"
+            fi
+          elif [ "$RESILIENCE_ONLY" = "true" ]; then
+            if [ "$COUNT" = "1" ]; then
+              MSG="Resilience results: $LIST [skip ci]"
+            else
+              MSG="Resilience results: $COUNT frameworks [skip ci]"
+            fi
+          elif [ "$COUNT" = "1" ]; then
+            MSG="Benchmark results: $LIST $PROFILE [skip ci]"
+          else
+            MSG="Benchmark results: $COUNT frameworks (${PROFILE:-all tests}) [skip ci]"
+          fi
+          git commit -q -m "$MSG"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${PUSH_REPO}.git"
+          # A push that does not land loses the results, so it fails the job and says so on
+          # the PR instead of passing with a warning nobody reads.
+          if ! out=$(git push origin "HEAD:refs/heads/${TARGET}" 2>&1); then
+            echo "$out"
+            if grep -q "fetch first\|non-fast-forward" <<< "$out"; then
+              WHY="a commit reached \`${TARGET}\` while the results were being saved"
+            else
+              WHY="the push to \`${PUSH_REPO}\` was refused"
+            fi
+            echo "::error::Results not saved: ${WHY}"
+            gh pr comment "$PR" --repo "$BASE_REPO" \
+              --body "⚠️ **This run's results were not saved**: ${WHY}. Nothing was committed, and the board keeps the numbers it has. Save them with a new run."
+            exit 1
+          fi
+          echo "$out"
+          echo "Saved onto ${SAVE_ON:0:9}, on ${TARGET}: $MSG"
+          $ON_HEAD && exit 0
+
+          # results/pr-<n> gets one pull request, opened by the first run that saves there. A
+          # GITHUB_TOKEN can open it only if the repository lets GitHub Actions create pull
+          # requests; if it cannot, the comment links to the form that opens it.
+          if [ "$OWNER_TYPE" = "Organization" ]; then
+            REASON="\`${PR_REPO}\` is an organization's fork, and GitHub lets maintainers push only to forks owned by a personal account"
+            NEXT="Later runs on this pull request add their results there too."
+          else
+            REASON="*Allow edits from maintainers* is off"
+            NEXT="Turn it on, and the next run commits its results to this branch instead."
+          fi
+          URL=$(gh api "repos/$BASE_REPO/pulls?state=open&head=${BASE_REPO%%/*}:${TARGET}" --jq '.[0].html_url // empty') || URL=""
+          if [ -z "$URL" ]; then
+            URL=$(gh pr create --repo "$BASE_REPO" --base main --head "$TARGET" --title "Results for #$PR" \
+              --body "The results of the saved runs on #$PR, whose branch cannot take them: ${REASON}.
+
+          Merge this after #$PR. Each saved run there adds a commit here, with the rows it measured, its logs, and \`site/data/frameworks.json\` with the entries of #$PR.") || URL=""
+          fi
+          if [ -n "$URL" ]; then
+            WHERE="$URL"
+          else
+            WHERE="the branch \`${TARGET}\` ([open its pull request](https://github.com/$BASE_REPO/compare/main...${TARGET}?expand=1&title=Results+for+%23$PR&body=Merge+this+after+%23$PR.))"
+          fi
+          gh pr comment "$PR" --repo "$BASE_REPO" \
+            --body "📦 **This run's results are saved in ${WHERE}**, to be merged after this pull request, because this branch cannot take them: ${REASON}. ${NEXT}"
+
       - name: Post results to PR
-        if: always()
+        if: always() && inputs.resilience_only != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LIST: ${{ steps.resolve.outputs.list }}
@@ -259,6 +507,7 @@ jobs:
           PROFILE: ${{ inputs.profile }}
           COMPARE: ${{ inputs.compare }}
           FW_INPUT: ${{ inputs.framework }}
+          SPEC_ONLY: ${{ inputs.spec_only }}
         run: |
           if [ -z "$LIST" ]; then
             echo "No frameworks were resolved; nothing to post."
@@ -269,7 +518,7 @@ jobs:
           # Build the per-framework markdown: results table with deltas, plus a
           # collapsed log (full tail for single runs, failures only for multi).
           python3 -c '
-          import sys, re, os
+          import sys, re, os, subprocess
 
           logs_dir = "/tmp/bench_logs"
           failed = set(sys.argv[1].split())
@@ -336,9 +585,67 @@ jobs:
                       if m3 and rows:
                           rows[-1].update(cpureq=m3.group(1), p99=m3.group(2),
                                           p999=m3.group(3), ratio=m3.group(4))
+                      # uneven-cost is about how much of the /spin rate an entry
+                      # held once /spin moved onto two of its CPUs. /spin is 1.6%
+                      # of the offered rate, so rps stays near it either way.
+                      if line.startswith("=== Uneven-cost: ") and rows:
+                          u = {}
+                          for key, pat in (("spin_even", r"/spin even (\S+) of its rate \(p99 (\S+)\)"),
+                                           ("spin", r"skewed (\S+) \(p99 (\S+)\) \| GET"),
+                                           ("get", r"GET skewed (\S+) \(p99 (\S+)\)")):
+                              m4 = re.search(pat, line)
+                              if m4:
+                                  u[key], u[key + "_p99"] = m4.group(1), m4.group(2)
+                          m4 = re.search(r"readings agree (\S+)", line)
+                          u["agree"] = m4.group(1) if m4 else ""
+                          rows[-1]["uneven"] = u
               return rows
 
+          def micros(v):
+              # The generator prints latencies in microseconds, "93.0us". Its
+              # histogram stops at 5 s, so a p99 of 5 s means 5 s or more.
+              try:
+                  x = float(v[:-2] if v.endswith("us") else v)
+              except ValueError:
+                  return v or "—"
+              if x >= 5000000:
+                  return "≥5 s"
+              if x >= 1000000:
+                  return "{:.2f} s".format(x / 1e6)
+              if x >= 1000:
+                  return "{:.1f} ms".format(x / 1e3)
+              return "{:.0f} µs".format(x)
+
+          def share(v, low=None):
+              # Two decimals, bold under low.
+              try:
+                  x = float(v)
+              except ValueError:
+                  return v or "—"
+              return ("**{:.2f}**" if low is not None and x < low else "{:.2f}").format(x)
+
+          def uneven_table(rows, deltas):
+              out = ["| Test | Conn | /spin held | /spin p99 | GET p99 | Same CPU | RPS | CPU | Mem | Δ RPS | Δ Mem |",
+                     "|------|------|------------|-----------|---------|----------|-----|-----|-----|-------|-------|"]
+              for r in rows:
+                  u = r["uneven"]
+                  d = deltas.get(r["prof"] + "/" + r["conns"], {})
+                  out.append("| {} | {} | {} → {} | {} → {} | {} | {} | {:,} | {}% | {} | {} | {} |".format(
+                      r["prof"], r["conns"],
+                      share(u.get("spin_even", ""), 0.98), share(u.get("spin", ""), 0.98),
+                      micros(u.get("spin_even_p99", "")), micros(u.get("spin_p99", "")),
+                      micros(u.get("get_p99", "")), share(u.get("agree", "")),
+                      r["rps"], r["cpu"], r["mem"], d.get("rps", ""), d.get("mem", "")))
+              return "\n".join(out)
+
           def table(rows, deltas):
+              # uneven-cost rows have columns of their own, so a table of their own.
+              plain = [r for r in rows if "uneven" not in r]
+              uneven = [r for r in rows if "uneven" in r]
+              return "\n\n".join(([rate_table(plain, deltas)] if plain else []) +
+                                 ([uneven_table(uneven, deltas)] if uneven else []))
+
+          def rate_table(rows, deltas):
               paced = any("cpureq" in r for r in rows)
               if paced:
                   out = ["| Test | Conn | RPS | Rate | CPU/req | p99 | p99.9 | CPU | Mem | Δ RPS | Δ Mem |",
@@ -379,46 +686,95 @@ jobs:
               text = tail(logs_dir + "/" + fw + ".composite.md", 50).strip()
               return "\n\n" + text if text else ""
 
+          def spec(fw, limit=None):
+              # The compliance scores this run measured, from scripts/spec_comment.py;
+              # limit caps the failures listed per suite (0: scores only).
+              args = ["python3", "scripts/spec_comment.py", fw] + ([str(limit)] if limit is not None else [])
+              try:
+                  out = subprocess.run(args, capture_output=True, text=True, timeout=60).stdout.strip()
+              except Exception:
+                  out = ""
+              return "\n\n" + out if out else ""
+
+          spec_only = os.environ.get("SPEC_ONLY") == "true"
+          log_suffix = ".spec.log" if spec_only else ".log"
+
           def details(summary, text):
               return "<details><summary>" + summary + "</summary>\n\n```\n" + text + "\n```\n</details>"
 
-          if len(fws) == 1:
-              fw = fws[0]
-              rows = parse_rows(logs_dir + "/" + fw + ".log", fw)
-              deltas = parse_deltas(logs_dir + "/" + fw + ".compare.md")
-              head = table(rows, deltas) + composite(fw) if rows else "No results captured"
-              body = head + "\n\n" + details("Full log", tail(logs_dir + "/" + fw + ".log", 200))
-          else:
-              heads = []
-              extras = []
+          # What the uneven-cost columns mean, said once above the tables.
+          UNEVEN_NOTE = ("_uneven-cost, before → after the 1,024 `/spin` connections moved onto two of the server’s CPUs. "
+                         "**/spin held**: the share of `/spin` requests answered, 1.00 when the server kept up. "
+                         "**Same CPU**: how consistently each connection was served on one CPU. Near 1, the move really "
+                         "put the work on two CPUs; low, the runtime spreads work by itself._\n\n")
+
+          def note():
+              if spec_only:
+                  return ""
               for fw in fws:
-                  rows = parse_rows(logs_dir + "/" + fw + ".log", fw)
-                  deltas = parse_deltas(logs_dir + "/" + fw + ".compare.md")
+                  if any("uneven" in r for r in parse_rows(logs_dir + "/" + fw + ".log", fw)):
+                      return UNEVEN_NOTE
+              return ""
+
+          def build(limit, tails):
+              if len(fws) == 1:
+                  fw = fws[0]
+                  if spec_only:
+                      head = spec(fw, limit).strip() or "No compliance scores captured"
+                  else:
+                      rows = parse_rows(logs_dir + "/" + fw + ".log", fw)
+                      deltas = parse_deltas(logs_dir + "/" + fw + ".compare.md")
+                      head = (table(rows, deltas) + composite(fw) if rows else "No results captured") + spec(fw, limit)
+                  if fw in failed:
+                      head = "**Run failed; valid partial results follow.**\n\n" + head
+                  if tails:
+                      head += "\n\n" + details("Full log", tail(logs_dir + "/" + fw + log_suffix, 200))
+                  return note() + head
+              parts = []
+              for fw in fws:
                   mark = "❌" if fw in failed else "✅"
                   head = "### " + mark + " `" + fw + "`\n\n"
-                  head += table(rows, deltas) + composite(fw) if rows else "_No results captured._"
-                  extra = ""
-                  if fw in failed:
-                      extra = "\n\n" + details("Log tail", tail(logs_dir + "/" + fw + ".log", 60))
-                  heads.append(head)
-                  extras.append(extra)
-              body = "\n\n".join(h + e for h, e in zip(heads, extras))
-              # GitHub comments cap at 65536 chars: drop the log tails first,
-              # then hard-truncate as a last resort.
-              if len(body) > 60000:
-                  body = "\n\n".join(heads)
-              if len(body) > 60000:
-                  body = body[:60000] + "\n\n… (truncated)"
+                  if spec_only:
+                      head += spec(fw, limit).strip() or "_No compliance scores captured._"
+                  else:
+                      rows = parse_rows(logs_dir + "/" + fw + ".log", fw)
+                      deltas = parse_deltas(logs_dir + "/" + fw + ".compare.md")
+                      head += (table(rows, deltas) + composite(fw) if rows else "_No results captured._") + spec(fw, limit)
+                  if tails and fw in failed:
+                      head += "\n\n" + details("Log tail", tail(logs_dir + "/" + fw + log_suffix, 60))
+                  parts.append(head)
+              return note() + "\n\n".join(parts)
+
+          # GitHub comments cap at 65536 chars. A long comment loses its log tails
+          # first, then lists fewer failures per suite, then none: every entry keeps
+          # its scores. Cutting the text is the last resort.
+          for limit, tails in ((None, True), (None, False), (25, False), (10, False), (0, False)):
+              body = build(limit, tails)
+              if len(body) <= 60000:
+                  break
+          if len(body) > 60000:
+              body = body[:60000] + "\n\n… (truncated)"
 
           with open("/tmp/bench_body.txt", "w") as out:
               out.write(body)
           ' "$FAILED" $LIST
 
-          body="## Benchmark Results"$'\n\n'
-          if [ "$COUNT" = "1" ]; then
+          if [ "$SPEC_ONLY" = "true" ]; then
+            body="## Spec Results"$'\n\n'
+            if [ "$COUNT" = "1" ]; then
+              body+="**Framework:** \`$LIST\`"
+            else
+              body+="**Frameworks:** $COUNT"
+            fi
+            if [ -n "$FAILED" ]; then
+              body+=" | **Failed:** $(echo "$FAILED" | wc -w)"
+            fi
+          elif [ "$COUNT" = "1" ]; then
+            body="## Benchmark Results"$'\n\n'
             body+="**Framework:** \`$LIST\` | **Test:** \`$profile_label\`"
             [ -n "$COMPARE" ] && body+=" | **Compared to:** \`$COMPARE\`"
           else
+            body="## Benchmark Results"$'\n\n'
             if [ "$FW_INPUT" = "all" ]; then
               body+="**Frameworks:** all subscribed to \`$PROFILE\` — $COUNT total"
             else
@@ -434,6 +790,25 @@ jobs:
           gh pr comment "${{ inputs.pr }}" --repo "${{ github.repository }}" --body "$body"
           rm -rf /tmp/bench_logs /tmp/bench_body.txt /tmp/bench_full.txt /tmp/bench_table.txt /tmp/bench_comparison.md /tmp/pr_site_data /tmp/main_site_data /tmp/bench_site_data 2>/dev/null || true
 
+      - name: Post resilience report to PR
+        if: always() && inputs.resilience_only == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LIST: ${{ steps.resolve.outputs.list }}
+        run: |
+          # A separate comment carrying the full resilience report. Only entries
+          # that opted in (meta.json "resilience": true) and actually ran leave a
+          # file in results/resilience/, so on a run where none did the generator
+          # prints nothing and no comment is posted.
+          body=$(python3 scripts/resilience_comment.py $LIST 2>/dev/null || true)
+          if [ -n "$body" ]; then
+            printf '%s\n' "$body" > /tmp/resilience_body.md
+            gh pr comment "${{ inputs.pr }}" --repo "${{ github.repository }}" --body-file /tmp/resilience_body.md
+            rm -f /tmp/resilience_body.md
+          else
+            echo "No resilience results this run — no report comment."
+          fi
+
       - name: Flag failed frameworks
         if: steps.bench.outputs.failed != ''
         env:
@@ -441,3 +816,18 @@ jobs:
         run: |
           echo "::error::Benchmark failed for: $FAILED"
           exit 1
+
+  # The bench host is free: the queue starts the next approved job now rather than at its
+  # next ten-minute tick. Whatever the benchmark did, it ran, failed, was cancelled or its
+  # runner went away; queue.yml asks GitHub which, and tells the queue.
+  queue-next:
+    needs: benchmark
+    if: always() && inputs.job != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start the queue's next run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run queue.yml --repo "$GITHUB_REPOSITORY" --ref main
