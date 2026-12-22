@@ -1,4 +1,4 @@
-ARG NAATI_REF=v0.1.13
+ARG NAATI_REF=v0.1.14
 
 FROM debian:trixie AS build
 
