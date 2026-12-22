@@ -30,7 +30,7 @@ RUN mkdir -p /var/lib/v/vmodules && \
 
 WORKDIR /app
 COPY app.v db.v json_doc.v ./
-RUN v -cc gcc -prod -prealloc -o server .
+RUN v -cc gcc -prod -o server .
 
 FROM debian:bookworm-slim
 RUN apt-get -qq update && \
