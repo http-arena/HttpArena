@@ -37,16 +37,9 @@
           ]
         },
         "h2c": {
-          "passed": 145,
+          "passed": 146,
           "total": 146,
-          "failed": [
-            {
-              "id": "http2/5.1/11",
-              "test": "closed: Sends a DATA frame",
-              "expected": "",
-              "got": "EOF"
-            }
-          ]
+          "failed": []
         }
       }
     },
