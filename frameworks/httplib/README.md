@@ -21,9 +21,10 @@ APIs.
 - `WS /ws` echoes text/binary frames with their original opcode.
 
 The framework is pinned in the `Dockerfile` to commit
-`85e5ee03d3dbe6e7da31c339e32cda956cd4f907`, which includes the upstream GCC/Clang build
-fixes, response-compression / request-body read-path optimizations, and request/response DTO
-reflection helpers, fetched at image build time. Dependencies are pinned through vcpkg commit
+`d91febca6c7590ec7ea79497ad540a352c9266e0`, which includes the upstream GCC/Clang build
+fixes, response-compression / request-body read-path optimizations, request/response DTO
+reflection helpers, and the immutable runtime-config snapshot for the server request path,
+fetched at image build time. Dependencies are pinned through vcpkg commit
 `84bab45d415d22042bd0b9081aea57f362da3f35`.
 
 ## Standard-mode note
