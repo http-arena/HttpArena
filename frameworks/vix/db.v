@@ -3,6 +3,7 @@ module main
 import db.pg
 import os
 import vix
+import vix.internal.bytes as vbytes
 
 // injected_fortune is the row fortunes appends at request time, which is how the
 // profile tells a rendered page from a cached one.
@@ -77,35 +78,15 @@ fn fortunes_route(state &State) vix.Handler {
 }
 
 fn render_fortunes(mut out []u8, fortunes []Fortune) {
-	out << '<!doctype html><html><head><meta charset="utf-8"><title>Fortunes</title></head><body><table><tr><th>id</th><th>message</th></tr>'.bytes()
+	vbytes.push_string(mut out, '<!doctype html><html><head><meta charset="utf-8"><title>Fortunes</title></head><body><table><tr><th>id</th><th>message</th></tr>')
 	for f in fortunes {
-		out << '<tr><td>'.bytes()
-		append_decimal(mut out, f.id)
-		out << '</td><td>'.bytes()
-		out << vix.html_escape(f.message).bytes()
-		out << '</td></tr>'.bytes()
+		vbytes.push_string(mut out, '<tr><td>')
+		vbytes.append_i64(mut out, f.id)
+		vbytes.push_string(mut out, '</td><td>')
+		vbytes.push_string(mut out, vix.html_escape(f.message))
+		vbytes.push_string(mut out, '</td></tr>')
 	}
-	out << '</table></body></html>'.bytes()
-}
-
-fn append_decimal(mut out []u8, n i64) {
-	mut v := u64(n)
-	if n < 0 {
-		out << `-`
-		v = u64(-(n + 1)) + 1
-	}
-	if v == 0 {
-		out << `0`
-		return
-	}
-	mut buf := [20]u8{}
-	mut i := buf.len
-	for v > 0 {
-		i--
-		buf[i] = u8(`0` + v % 10)
-		v /= 10
-	}
-	out << buf[i..]
+	vbytes.push_string(mut out, '</table></body></html>')
 }
 
 // nn reads a column that the driver may hand over as NULL, which is `''` here
