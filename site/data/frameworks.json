@@ -1210,7 +1210,7 @@
   },
   "hanami": {
     "dir": "hanami",
-    "description": "Hanami 2.3 actions and router on Puma, one worker per core. Routing and params through the Hanami API, JSON generated per request, gzip through Rack::Deflater.",
+    "description": "Hanami actions and router.",
     "repo": "https://github.com/hanami/hanami",
     "type": "flagship",
     "engine": "Falcon",
@@ -2035,6 +2035,20 @@
       "middleware": false,
       "request": true,
       "response": false
+    }
+  },
+  "nhttp": {
+    "dir": "nhttp",
+    "description": "nhttp: pure-Erlang HTTP/1.1, HTTP/2 and HTTP/3 server. One TLS listener serves h1 and h2 by ALPN and h3 over QUIC on the same port number. A cleartext listener serves h2c with prior knowledge.",
+    "repo": "https://github.com/nomasystems/nhttp",
+    "type": "emerging",
+    "engine": "nhttp",
+    "mode": "standard",
+    "completeness": {
+      "routing": false,
+      "middleware": false,
+      "request": false,
+      "response": true
     }
   },
   "nifra-bun": {
