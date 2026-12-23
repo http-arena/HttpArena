@@ -7,6 +7,8 @@ import strconv
 import strings
 import vix
 import vix.hub
+import vix.internal.bytes as vbytes
+import vix.internal.json as vjson
 import vix.middleware.gzip
 import vix.plugin.ws
 import vix.viper
@@ -38,25 +40,6 @@ struct DatasetItem {
 	rating   Rating
 }
 
-// DatasetOut is one item of the `json-comp` answer, with `total` added for the
-// request's multiplier.
-struct DatasetOut {
-	id       i64
-	name     string
-	category string
-	price    i64
-	quantity i64
-	active   bool
-	tags     []string
-	rating   Rating
-	total    i64
-}
-
-struct DatasetResp {
-	items []DatasetOut
-	count int
-}
-
 // State is the application state. `dataset` is written once before the server
 // starts and read by every worker without a lock; `loop` is the hub loop, and
 // `db` is a pool that is thread-safe by itself.
@@ -73,11 +56,16 @@ fn env_int(name string, fallback int) int {
 	return int(strconv.parse_int(raw, 10, 32) or { fallback })
 }
 
-// baseline answers `a + b`, which is the whole of the profile's work.
+// baseline answers `a + b`, which is the whole of the profile's work. The
+// answer is written into the response's reusable buffer and the content type
+// is explicit so the serializer does not fall back to octet-stream for Bytes.
 fn baseline(mut c vix.Ctx) ! {
-	a := i64(c.req.query_int('a') or { 0 })
-	b := i64(c.req.query_int('b') or { 0 })
-	c.resp.text((a + b).str())
+	a := c.req.query_i64('a') or { 0 }
+	b := c.req.query_i64('b') or { 0 }
+	c.resp.body_buf.clear()
+	vbytes.append_i64(mut c.resp.body_buf, a + b)
+	c.resp.body = vix.Bytes{}
+	c.resp.content_type = 'text/plain; charset=utf-8'
 }
 
 // spec_get answers the compliance probe's GET /spec and HEAD /spec.
@@ -122,49 +110,68 @@ fn pipeline(mut c vix.Ctx) ! {
 // it was sent with `Content-Length` or chunked, so the two templates share this
 // handler.
 fn baseline_post(mut c vix.Ctx) ! {
-	body := c.req.body_str() or { '' }
-	n := strconv.parse_int(body.trim_space(), 10, 64) or {
+	n := c.req.body_i64() or {
 		c.resp.status(400)
 		c.resp.text('the body is not an integer')
 		return
 	}
-	a := i64(c.req.query_int('a') or { 0 })
-	b := i64(c.req.query_int('b') or { 0 })
-	c.resp.text((a + b + n).str())
+	a := c.req.query_i64('a') or { 0 }
+	b := c.req.query_i64('b') or { 0 }
+	c.resp.body_buf.clear()
+	vbytes.append_i64(mut c.resp.body_buf, a + b + n)
+	c.resp.body = vix.Bytes{}
+	c.resp.content_type = 'text/plain; charset=utf-8'
 }
 
-// json_items is the `json-comp` answer: the first `count` items of the dataset
-// with `total` computed from the request's multiplier. The body is serialized
-// from the current items on every request, never cached.
-fn (s &State) json_items(count int, m i64) DatasetResp {
-	mut items := []DatasetOut{cap: count}
+// append_json_items writes the `json-comp` answer: the first `count` items of
+// the dataset with `total` computed from the request's multiplier. The body is
+// serialized from the current items on every request, never cached.
+fn append_json_items(mut out []u8, dataset []DatasetItem, count int, m i64) {
+	vbytes.push_string(mut out, '{"items":[')
 	for i in 0 .. count {
-		it := s.dataset[i]
-		items << DatasetOut{
-			id:       it.id
-			name:     it.name
-			category: it.category
-			price:    it.price
-			quantity: it.quantity
-			active:   it.active
-			tags:     it.tags
-			rating:   it.rating
-			total:    it.price * it.quantity * m
+		if i > 0 {
+			out << u8(`,`)
 		}
+		it := dataset[i]
+		vbytes.push_string(mut out, '{"id":')
+		vbytes.append_i64(mut out, it.id)
+		vbytes.push_string(mut out, ',"name":')
+		vjson.append_string(mut out, it.name)
+		vbytes.push_string(mut out, ',"category":')
+		vjson.append_string(mut out, it.category)
+		vbytes.push_string(mut out, ',"price":')
+		vbytes.append_i64(mut out, it.price)
+		vbytes.push_string(mut out, ',"quantity":')
+		vbytes.append_i64(mut out, it.quantity)
+		vbytes.push_string(mut out, ',"active":')
+		vbytes.push_string(mut out, if it.active { 'true' } else { 'false' })
+		vbytes.push_string(mut out, ',"tags":[')
+		for j, tag in it.tags {
+			if j > 0 {
+				out << u8(`,`)
+			}
+			vjson.append_string(mut out, tag)
+		}
+		vbytes.push_string(mut out, '],"rating":{"score":')
+		vbytes.append_i64(mut out, it.rating.score)
+		vbytes.push_string(mut out, ',"count":')
+		vbytes.append_i64(mut out, it.rating.count)
+		vbytes.push_string(mut out, '},"total":')
+		vbytes.append_i64(mut out, it.price * it.quantity * m)
+		out << u8(`}`)
 	}
-	return DatasetResp{
-		items: items
-		count: count
-	}
+	vbytes.push_string(mut out, '],"count":')
+	vbytes.append_i64(mut out, i64(count))
+	out << u8(`}`)
 }
 
-// json_route answers the `json-comp` profile. The body is serialized with the
-// framework's `Response.json` on every request; the gzip middleware installed on
-// the route compresses it when the client accepts gzip.
+// json_route answers the `json-comp` profile. The body is written directly into
+// the response's reusable buffer on every request; the gzip middleware installed
+// on the route compresses it when the client accepts gzip.
 fn json_route(state &State) vix.Handler {
 	return fn [state] (mut c vix.Ctx) ! {
-		n := c.req.param_int('count') or { 0 }
-		mut m := i64(c.req.query_int('m') or { 0 })
+		n := int(c.req.param_i32('count') or { 0 })
+		mut m := c.req.query_i64('m') or { 0 }
 		if m == 0 {
 			m = 1
 		}
@@ -175,7 +182,10 @@ fn json_route(state &State) vix.Handler {
 		} else {
 			n
 		}
-		c.resp.json(state.json_items(count, m))
+		c.resp.body_buf.clear()
+		append_json_items(mut c.resp.body_buf, state.dataset, count, m)
+		c.resp.body = vix.Bytes{}
+		c.resp.content_type = 'application/json; charset=utf-8'
 	}
 }
 
