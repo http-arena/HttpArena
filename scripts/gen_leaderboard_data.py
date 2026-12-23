@@ -1935,6 +1935,10 @@ SCOPE_BLURB = {"h1": "all HTTP/1.1 profiles", "h2": "all HTTP/2 profiles",
 DEFAULT_SCOPE = "h1"
 DEFAULT_TYPES = ("flagship", "emerging")
 
+# The name as people type it: Search Console has "http arena" at twice the
+# impressions of "httparena", and the one-word form does not contain the other.
+SITE_ALT_NAME = "HTTP Arena"
+
 SITE_DESC = ("Independent webserver benchmarks across every major framework and protocol "
              "(H1, H2, H3, gRPC, WebSocket) in multiple categories.")
 
@@ -1991,7 +1995,7 @@ def _org_nodes():
          "url": SITE + "/", "logo": SITE + "/favicon.svg",
          "sameAs": ["https://github.com/MDA2AV/HttpArena"]},
         {"@type": "WebSite", "@id": SITE + "/#website", "url": SITE + "/",
-         "name": "HttpArena", "inLanguage": "en",
+         "name": "HttpArena", "alternateName": SITE_ALT_NAME, "inLanguage": "en",
          "publisher": {"@id": SITE + "/#org"}},
     ]
 
@@ -3292,23 +3296,143 @@ def _fw_body(fw, m, lang, ranks, runs, round_name, lang_url="", achievements=(),
     return '<div class="doc-body">' + "".join(out) + "</div>"
 
 
+# ── search titles and descriptions ───────────────────────────────────────────
+# Worded after Search Console and Google autocomplete, not after the board:
+# people search "fastapi benchmark", "how fast is fastapi", "is fastapi faster than
+# flask" and "how fast is rust compared to go". So the texts say what the page is
+# about in general and leave the figures, ranks and protocols to the page. That
+# also keeps them valid in link previews, which are cached for weeks.
+# The <h1> repeats the title and the description of a framework is also its first
+# paragraph, because Google builds title links and snippets from visible text.
+
+# meta.json's short language labels, spelled the way they are searched for.
+SEO_LANG = {"JS": "JavaScript", "TS": "TypeScript"}
+# A second name with searches of its own, mentioned once in the description.
+SEO_LANG_ALIAS = {"C#": "C# (.NET)", "Go": "Go (Golang)"}
+
+# The entries a visitor is likely to know, best known first, with the name they
+# know them by. Named for recognition and never as a ranking; one that is no
+# longer published drops out by itself (_seo_known).
+SEO_KNOWN = {
+    "C": [("nginx", "nginx"), ("h2o", "H2O"), ("mongoose", "Mongoose")],
+    "C#": [("aspnet-minimal", "ASP.NET Core"), ("fastendpoints", "FastEndpoints"),
+           ("servicestack", "ServiceStack")],
+    "C++": [("drogon", "Drogon"), ("userver", "userver"), ("cinatra", "Cinatra")],
+    "Clojure": [("reitit", "Reitit"), ("http-kit", "http-kit"), ("pedestal", "Pedestal")],
+    "Elixir": [("phoenix-bandit", "Phoenix"), ("plug-cowboy", "Plug")],
+    "Go": [("gin", "Gin"), ("fiber", "Fiber"), ("echo", "Echo"), ("chi", "chi")],
+    "Java": [("spring-boot", "Spring Boot"), ("quarkus-jvm", "Quarkus"),
+             ("micronaut", "Micronaut"), ("vertx", "Vert.x")],
+    "JS": [("express", "Express"), ("fastify", "Fastify"), ("koa", "Koa")],
+    "Kotlin": [("ktor", "Ktor"), ("http4k", "http4k")],
+    "PHP": [("swoole", "Swoole"), ("hyperf", "Hyperf"), ("php-fpm", "PHP-FPM")],
+    "Python": [("django", "Django"), ("fastapi", "FastAPI"), ("flask", "Flask"),
+               ("aiohttp", "aiohttp")],
+    "Ruby": [("rails", "Ruby on Rails"), ("sinatra", "Sinatra"), ("hanami", "Hanami")],
+    "Rust": [("actix", "Actix"), ("axum", "Axum"), ("rocket", "Rocket"), ("salvo", "Salvo")],
+    "TS": [("hono-node", "Hono"), ("bun", "Bun"), ("nestjs", "NestJS"), ("elysia", "Elysia")],
+}
+# The languages a language is searched against, after Google autocomplete for
+# "<language> vs" and "<language> performance vs". Any other gets Rust and Go.
+SEO_LANG_PEERS = {
+    "C": ("C++", "Rust"), "C#": ("Rust", "Java"), "C++": ("Rust", "C#"),
+    "Clojure": ("Java", "Scala"), "D": ("C++", "Rust"), "Dart": ("Go", "JS"),
+    "Elixir": ("Go", "Rust"), "Erlang": ("Elixir", "Go"), "F#": ("C#", "OCaml"),
+    "Go": ("Rust", "Java"), "Haskell": ("Rust", "OCaml"), "Java": ("Rust", "Go"),
+    "JS": ("Python", "Java"), "Julia": ("Python", "Rust"), "Kotlin": ("Java", "Go"),
+    "Lua": ("Python", "JS"), "Luau": ("Lua", "Python"), "Mojo": ("Python", "Rust"),
+    "OCaml": ("Haskell", "Rust"), "Perl": ("Python", "PHP"), "PHP": ("Python", "Go"),
+    "Python": ("Rust", "Go"), "Ruby": ("Python", "Go"), "Rust": ("C++", "Go"),
+    "Scala": ("Java", "Kotlin"), "Swift": ("Rust", "Go"), "TS": ("Python", "Rust"),
+    "V": ("Rust", "Zig"), "Zig": ("Rust", "C"),
+}
+# Who a proxy is compared with, and an entry with no known company in its language.
+SEO_KNOWN_PROXIES = [("nginx", "nginx"), ("caddy", "Caddy"), ("varnish", "Varnish"), ("h2o", "H2O")]
+SEO_KNOWN_ANY = [("spring-boot", "Spring Boot"), ("express", "Express"), ("fastapi", "FastAPI")]
+
+# Beyond this Google cuts or rewrites nearly every title.
+SEO_TITLE_MAX = 65
+
+
+def _seo_lang(lang):
+    return SEO_LANG.get(lang, lang)
+
+
+def _seo_title(long, short):
+    return long if len(long + " – HttpArena") <= SEO_TITLE_MAX else short
+
+
+def _seo_known(known, published, fw="", limit=3):
+    """The names out of `known` that have a page, without `fw` itself or the
+    product it is a variant of."""
+    return [label for entry, label in known
+            if entry in published and entry != fw and label.lower() not in fw.lower()][:limit]
+
+
+def _fw_noun(kind, runs):
+    """What to call an entry in its title: what it is, or the one protocol it runs."""
+    if kind == "infrastructure":
+        return "reverse proxy"
+    families = {p["category"] for p, _c, _r in runs}
+    if families == {"WebSocket"}:
+        return "WebSocket server"
+    if families == {"gRPC"}:
+        return "gRPC server"
+    return "web framework" if kind_has_mode(kind) else "HTTP server"
+
+
+def _fw_seo(fw, kind, lang, runs, published):
+    """(title, description) of a framework page."""
+    noun, name = _fw_noun(kind, runs), _seo_lang(lang)
+    # the language of a proxy is not what anyone looks it up by
+    what = " ".join(x for x in ["" if kind == "infrastructure" else name, noun] if x)
+    title = _seo_title(f"{fw} benchmark: {what} performance", f"{fw} benchmark: {what}")
+    if kind == "infrastructure":
+        peers = ", ".join(_seo_known(SEO_KNOWN_PROXIES, published, fw, 2)) + " and other web servers"
+    elif noun in ("WebSocket server", "gRPC server"):
+        peers = f"other {noun}s in {name} and other languages"
+    else:
+        near = _seo_known(SEO_KNOWN.get(lang, ()), published, fw, 2)
+        peers = (", ".join(near) + f" and other {name} frameworks" if near else
+                 ", ".join(_seo_known(SEO_KNOWN_ANY, published, fw)) + " and other web frameworks")
+    return title, (f"How fast is {fw}? {SITE_ALT_NAME} performance benchmark of the {what}, "
+                   f"compared to {peers}.")
+
+
+def _lang_seo(lang, scopes, entries, siblings):
+    """(title, description) of a language page."""
+    peers = ", ".join([_seo_lang(x) for x in SEO_LANG_PEERS.get(lang, ("Rust", "Go"))
+                       if x in siblings])
+    against = f"compared to {peers} and other languages." if peers else "compared to other languages."
+    name, full = _seo_lang(lang), SEO_LANG_ALIAS.get(lang, _seo_lang(lang))
+    n_fw = sum(1 for _fw, kind in entries if kind_has_mode(kind))
+    ask = f"How fast is {name} on the web? {SITE_ALT_NAME} performance benchmark of "
+    if len(entries) == 1:
+        fw = entries[0][0]
+        noun = "web framework" if n_fw else "HTTP server"
+        return (_seo_title(f"{name} {noun} benchmark: {fw} performance",
+                           f"{name} {noun} benchmark: {fw}"),
+                f"{ask}the {name} {noun} {fw}, {against}")
+    # Two frameworks make a comparison of frameworks. With fewer the page is
+    # mostly engines or proxies, and says so.
+    nouns = ("web frameworks" if n_fw > 1 else
+             "web servers & frameworks" if n_fw else "HTTP servers")
+    title = _seo_title(f"Fastest {name} {nouns}: benchmark comparison",
+                       f"Fastest {name} {nouns}: benchmark")
+    names = _seo_known(SEO_KNOWN.get(lang, ()), {fw for fw, _k in entries}, limit=2)
+    if not names:
+        names = [r[0] for rows in scopes.values() for r in _league_first(rows)]
+        names = list(dict.fromkeys(names))[:2]
+    many = "web frameworks" if n_fw > 1 and lang != "C" else "web servers"
+    return title, f"{ask}{full} {many} like {' and '.join(names)}, {against}"
+
+
 def _fw_page(fw, m, lang, ranks, runs, round_name, og_url, lang_url="", achievements=(),
-             lang_scopes=None, updated="", has_compare=False, spec=None):
+             lang_scopes=None, updated="", has_compare=False, spec=None, published=()):
     e = _html.escape
     url = SITE + _fw_url(fw)
-    title = f"{fw} performance benchmark & ranking"
-    # the main family when the entry runs it, its first one otherwise. Quoting
-    # whichever rank happens to be best would read as picked, and be picked
-    lead = next((r for r in ranks if r[0] == DEFAULT_SCOPE), ranks[0] if ranks else None)
-    # "web framework" vs "HTTP server" mirrors the wording the lang pages use,
-    # so a search snippet for this entry and for its language list read as the
-    # same vocabulary rather than two different ways of describing one thing.
-    kind_word = "web framework" if kind_has_mode(m.get("type", "emerging")) else "HTTP server"
-    desc = (f"{fw}" + (f" ({lang})" if lang else "") + f" {kind_word} performance: "
-            + (f"ranked {lead[1]} of {lead[2]} in HttpArena, " if lead else "benchmarked in HttpArena, ")
-            + f"compared on throughput, latency, CPU and memory over {len(runs)} runs.")
-    og_desc = (f"{fw}" + (f" ({lang})" if lang else "") + f" {kind_word} performance in HttpArena: "
-               "throughput, latency, CPU and memory, measured on the same machine as every other entry.")
+    kind = m.get("type", "emerging")
+    title, desc = _fw_seo(fw, kind, lang, runs, published)
     graph = [
         {"@type": "WebPage", "@id": url + "#page", "name": title, "description": desc,
          "url": url, "inLanguage": "en", "isPartOf": {"@id": SITE + "/#website"},
@@ -3337,7 +3461,7 @@ def _fw_page(fw, m, lang, ranks, runs, round_name, og_url, lang_url="", achievem
             + '<meta property="og:type" content="article">'
             + '<meta property="og:site_name" content="HttpArena">'
             + '<meta property="og:title" content="' + e(title) + '">'
-            + '<meta property="og:description" content="' + e(og_desc) + '">'
+            + '<meta property="og:description" content="' + e(desc) + '">'
             + '<meta property="og:url" content="' + url + '">'
             + _og_meta(og_url)
             + _jsonld({"@context": "https://schema.org", "@graph": graph})
@@ -3346,8 +3470,9 @@ def _fw_page(fw, m, lang, ranks, runs, round_name, og_url, lang_url="", achievem
     header = _header("frameworks")
     body = ('<div class="docs-layout one-col"><main class="doc-main">'
             '<article class="doc-wrap">'
-            '<h1 class="doc-title">' + e(fw) + "</h1>"
+            '<h1 class="doc-title">' + e(title) + "</h1>"
             '<div class="sheet-page">'
+            '<div class="doc-body"><p class="lead-answer">' + e(desc) + "</p></div>"
             + _fw_body(fw, m, lang, ranks, runs, round_name, lang_url, achievements,
                        lang_scopes, updated, has_compare, spec)
             + "</div></article></main></div>")
@@ -3456,23 +3581,13 @@ def _lang_page(lang, scopes, all_entries, round_name, siblings=(), updated="",
     """
     e = _html.escape
     url = SITE + _lang_url(lang)
-    title = lang + " web framework benchmarks: performance comparison"
+    title, desc = _lang_seo(lang, scopes, all_entries, siblings)
     n = len(all_entries)
     faq = _lang_faq(lang, scopes, n, round_name, has_compare)
     lead_scope = _lead_scope(scopes)
     # The leagues of the family this page leads with, each best first. Its first
     # league is the one the opening sentence is about.
     leagues = _by_league(scopes[lead_scope]) if lead_scope else []
-    # Kept short on purpose: this is the search-snippet and og:description, not
-    # the page. The composite-score sentence with its numbers belongs to the
-    # on-page "answer" paragraph below, which a reader (or an assistant) reaches
-    # after clicking through; stuffing that detail into the tag just makes the
-    # snippet unreadable.
-    desc = (f"Which {lang} web framework is fastest? See the full list of {n} "
-            f"{lang} web frameworks and HTTP servers, compared by performance "
-            f"in a composite score table.")
-    og_desc = (f"The {lang} web frameworks and HTTP servers in HttpArena, compared by "
-               "performance on the same machine.")
 
     # One table per league, never one per family: a composite is taken against
     # the leader of the entry's own league, over the profiles that league
@@ -3535,7 +3650,7 @@ def _lang_page(lang, scopes, all_entries, round_name, siblings=(), updated="",
             + '<meta property="og:type" content="website">'
             + '<meta property="og:site_name" content="HttpArena">'
             + '<meta property="og:title" content="' + e(title) + '">'
-            + '<meta property="og:description" content="' + e(og_desc) + '">'
+            + '<meta property="og:description" content="' + e(desc) + '">'
             + '<meta property="og:url" content="' + url + '">'
             + _og_meta(og_url)
             + _jsonld({"@context": "https://schema.org", "@graph": graph})
@@ -5142,7 +5257,7 @@ def build_fw_pages(profiles, results, meta, fw_lang, badge_index, achievements,
         (dest / "index.html").write_text(
             _fw_page(fw, m, lang, ranks, runs, round_name, og_url, lang_url,
                      achievements.get(fw, ()), lang_scopes.get(lang), updated,
-                     lang in compare_langs, (spec_full or {}).get(fw)),
+                     lang in compare_langs, (spec_full or {}).get(fw), set(named)),
             encoding="utf-8")
         if with_og:
             chips = [(lang, _lang_accent(lang))] if lang else []
