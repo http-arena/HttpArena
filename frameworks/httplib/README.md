@@ -11,11 +11,12 @@ APIs.
 - `GET /delay/:ms` using an asynchronous timer (`httplib::util::sleep`).
 - `POST /json?k=N` parses the request into `boost::json::value`, recursively reverses/rotates all
   arrays, and serializes the result with `boost::json`.
-- `GET /json/:count?m=N` builds `{items, count}` per request from the dataset loaded at startup;
-  plaintext responses are compressed via the framework's built-in response negotiation.
+- `GET /json/:count?m=N` builds `{items, count}` per request from the dataset loaded at startup
+  and serializes it through Boost.JSON / the framework response API; plaintext responses are
+  compressed via the framework's built-in response negotiation.
 - `POST /echo` over TLS echoes the body verbatim for Content-Length, chunked, and empty bodies.
 - `GET /static/*` over TLS uses `set_static_mount_point` against the mounted `/data/static` directory
-  and follows disk changes; the `.js` MIME type is normalized through the route's `after` aspect.
+  and follows disk changes.
 - `WS /ws` echoes text/binary frames with their original opcode.
 
 The framework is pinned in the `Dockerfile` to commit

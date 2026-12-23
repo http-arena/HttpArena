@@ -1,17 +1,15 @@
 #include <httplib/server.hpp>
 #include <httplib/util/sleep.hpp>
+#include <httplib/util/string_util.hpp>
 
 #include <boost/asio/co_spawn.hpp>
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/thread_pool.hpp>
 #include <boost/json.hpp>
-#include <boost/json/monotonic_resource.hpp>
-#include <boost/json/serializer.hpp>
 #include <boost/system/error_code.hpp>
 
 #include <algorithm>
 #include <atomic>
-#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <exception>
@@ -32,56 +30,6 @@ namespace
     constexpr std::string_view static_dir = "/data/static";
     constexpr std::string_view cert_path = "/certs/server.crt";
     constexpr std::string_view key_path = "/certs/server.key";
-
-    bool
-    parse_int64(std::string_view text, std::int64_t& value)
-    {
-        if (text.empty())
-        {
-            return false;
-        }
-
-        auto const* begin = text.data();
-        auto const* end = begin + text.size();
-        auto result = std::from_chars(begin, end, value);
-        return result.ec == std::errc{} && result.ptr == end;
-    }
-
-    bool
-    parse_int64_trimmed(std::string_view text, std::int64_t& value)
-    {
-        auto is_space = [](char c) {
-            return c == ' ' || c == '\t' || c == '\r' || c == '\n';
-        };
-        while (!text.empty() && is_space(text.front()))
-        {
-            text.remove_prefix(1);
-        }
-        while (!text.empty() && is_space(text.back()))
-        {
-            text.remove_suffix(1);
-        }
-        return parse_int64(text, value);
-    }
-
-    std::int64_t
-    parse_query_int(server::request& req, std::string const& key, std::int64_t fallback)
-    {
-        auto value = req.query_params().try_at<std::int64_t>(key);
-        return value ? *value : fallback;
-    }
-
-    bool
-    parse_query_int_strict(server::request& req, std::string const& key, std::int64_t& out)
-    {
-        auto value = req.query_params().try_at<std::int64_t>(key);
-        if (!value)
-        {
-            return false;
-        }
-        out = *value;
-        return true;
-    }
 
     void
     transform_arrays(boost::json::value& value, std::uint64_t k)
@@ -127,62 +75,6 @@ namespace
         std::int64_t rating_score = 0;
         std::int64_t rating_count = 0;
     };
-
-    void
-    append_json_escaped(std::string& out, std::string_view text)
-    {
-        static constexpr char hex[] = "0123456789abcdef";
-        out.push_back('"');
-        for (char const c : text)
-        {
-            auto const uc = static_cast<unsigned char>(c);
-            switch (c)
-            {
-                case '"':
-                    out.append("\\\"");
-                    break;
-                case '\\':
-                    out.append("\\\\");
-                    break;
-                case '\b':
-                    out.append("\\b");
-                    break;
-                case '\f':
-                    out.append("\\f");
-                    break;
-                case '\n':
-                    out.append("\\n");
-                    break;
-                case '\r':
-                    out.append("\\r");
-                    break;
-                case '\t':
-                    out.append("\\t");
-                    break;
-                default:
-                    if (uc < 0x20)
-                    {
-                        out.append("\\u00");
-                        out.push_back(hex[uc >> 4]);
-                        out.push_back(hex[uc & 0x0f]);
-                    }
-                    else
-                    {
-                        out.push_back(c);
-                    }
-                    break;
-            }
-        }
-        out.push_back('"');
-    }
-
-    void
-    append_json_int(std::string& out, std::int64_t value)
-    {
-        char buffer[32];
-        auto const result = std::to_chars(buffer, buffer + sizeof(buffer), value);
-        out.append(buffer, result.ptr);
-    }
 
     std::shared_ptr<std::vector<dataset_item>>
     load_dataset()
@@ -296,52 +188,45 @@ namespace
         return items;
     }
 
-    void
-    append_dataset_items(std::string& out,
-                         std::vector<dataset_item> const& dataset,
-                         std::int64_t count,
-                         std::int64_t multiplier)
+    boost::json::object
+    make_dataset_items(std::vector<dataset_item> const& dataset,
+                       std::int64_t count,
+                       std::int64_t multiplier)
     {
-        out.append("{\"items\":[");
+        boost::json::array items;
+        items.reserve(static_cast<std::size_t>(count));
         for (std::int64_t i = 0; i < count; ++i)
         {
-            if (i > 0)
-            {
-                out.push_back(',');
-            }
             auto const& item = dataset[static_cast<std::size_t>(i)];
-            out.append("{\"id\":");
-            append_json_int(out, item.id);
-            out.append(",\"name\":");
-            append_json_escaped(out, item.name);
-            out.append(",\"category\":");
-            append_json_escaped(out, item.category);
-            out.append(",\"price\":");
-            append_json_int(out, item.price);
-            out.append(",\"quantity\":");
-            append_json_int(out, item.quantity);
-            out.append(",\"active\":");
-            out.append(item.active ? "true" : "false");
-            out.append(",\"tags\":[");
-            for (std::size_t t = 0; t < item.tags.size(); ++t)
+            boost::json::object entry;
+            entry["id"] = item.id;
+            entry["name"] = item.name;
+            entry["category"] = item.category;
+            entry["price"] = item.price;
+            entry["quantity"] = item.quantity;
+            entry["active"] = item.active;
+
+            boost::json::array tags;
+            tags.reserve(item.tags.size());
+            for (auto const& tag : item.tags)
             {
-                if (t > 0)
-                {
-                    out.push_back(',');
-                }
-                append_json_escaped(out, item.tags[t]);
+                tags.emplace_back(tag);
             }
-            out.append("],\"rating\":{\"score\":");
-            append_json_int(out, item.rating_score);
-            out.append(",\"count\":");
-            append_json_int(out, item.rating_count);
-            out.append("},\"total\":");
-            append_json_int(out, item.price * item.quantity * multiplier);
-            out.push_back('}');
+            entry["tags"] = std::move(tags);
+
+            boost::json::object rating;
+            rating["score"] = item.rating_score;
+            rating["count"] = item.rating_count;
+            entry["rating"] = std::move(rating);
+            entry["total"] = item.price * item.quantity * multiplier;
+
+            items.push_back(std::move(entry));
         }
-        out.append("],\"count\":");
-        append_json_int(out, count);
-        out.push_back('}');
+
+        boost::json::object result;
+        result["items"] = std::move(items);
+        result["count"] = count;
+        return result;
     }
 
     server::http_server::compress_predicate
@@ -356,20 +241,6 @@ namespace
         };
     }
 
-    struct javascript_mime_aspect
-    {
-        bool
-        after(server::request& req, server::response& resp)
-        {
-            auto path = req.path();
-            if (path.size() >= 3 && path.substr(path.size() - 3) == ".js")
-            {
-                resp.set("Content-Type", "application/javascript");
-            }
-            return true;
-        }
-    };
-
     void
     setup_common_handlers(server::http_server& http, std::shared_ptr<std::vector<dataset_item>> const& dataset)
     {
@@ -378,22 +249,22 @@ namespace
         router.set_http_handler<httplib::method::get>(
             "/baseline11",
             [](server::request& req, server::response& resp) {
-                std::int64_t a = 0;
-                std::int64_t b = 0;
-                if (!parse_query_int_strict(req, "a", a) || !parse_query_int_strict(req, "b", b))
+                auto a = req.query_params().try_at<std::int64_t>("a");
+                auto b = req.query_params().try_at<std::int64_t>("b");
+                if (!a || !b)
                 {
                     resp.set_error_content(httplib::status::bad_request);
                     return;
                 }
-                resp.set_string_content(std::to_string(a + b), "text/plain");
+                resp.set_string_content(std::to_string(*a + *b), "text/plain");
             });
 
         router.set_lazy_http_handler<httplib::method::post>(
             "/baseline11",
             [](server::request& req, server::response& resp) -> asio::awaitable<void> {
-                std::int64_t a = 0;
-                std::int64_t b = 0;
-                if (!parse_query_int_strict(req, "a", a) || !parse_query_int_strict(req, "b", b))
+                auto a = req.query_params().try_at<std::int64_t>("a");
+                auto b = req.query_params().try_at<std::int64_t>("b");
+                if (!a || !b)
                 {
                     resp.set_error_content(httplib::status::bad_request);
                     co_return;
@@ -408,21 +279,33 @@ namespace
                 }
 
                 std::int64_t body_value = 0;
-                if (!parse_int64_trimmed(body, body_value))
+                try
+                {
+                    body_value = httplib::util::from_chars_strict<std::int64_t>(body);
+                }
+                catch (std::exception const&)
                 {
                     resp.set_error_content(httplib::status::bad_request);
                     co_return;
                 }
 
-                resp.set_string_content(std::to_string(a + b + body_value), "text/plain");
+                resp.set_string_content(std::to_string(*a + *b + body_value), "text/plain");
             });
 
         router.set_http_handler<httplib::method::get>(
             "/delay/:ms",
             [](server::request& req, server::response& resp) -> asio::awaitable<void> {
-                auto raw = req.path_param("ms");
                 std::int64_t milliseconds = 0;
-                if (!parse_int64(raw, milliseconds) || milliseconds < 0)
+                try
+                {
+                    milliseconds = req.path_param<std::int64_t>("ms");
+                }
+                catch (std::exception const&)
+                {
+                    resp.set_error_content(httplib::status::bad_request);
+                    co_return;
+                }
+                if (milliseconds < 0)
                 {
                     resp.set_error_content(httplib::status::bad_request);
                     co_return;
@@ -440,70 +323,49 @@ namespace
             "/json",
             [](server::request& req, server::response& resp) -> asio::awaitable<void> {
                 boost::system::error_code body_ec;
-                auto body = co_await req.read_string(body_ec);
+                auto document = co_await req.read_json(body_ec);
                 if (body_ec)
                 {
                     resp.set_error_content(httplib::status::bad_request);
                     co_return;
                 }
 
-                boost::json::monotonic_resource resource(body.size() * 4 + 1024);
-                boost::system::error_code json_ec;
-                boost::json::parse_options options;
-                options.max_depth = 64;
-                options.numbers = boost::json::number_precision::precise;
-                auto document = boost::json::parse(body, json_ec, boost::json::storage_ptr(&resource), options);
-                if (json_ec)
-                {
-                    resp.set_error_content(httplib::status::bad_request);
-                    co_return;
-                }
-
-                auto const k_raw = parse_query_int(req, "k", 0);
+                auto const k_value = req.query_params().try_at<std::int64_t>("k");
+                auto const k_raw = k_value ? *k_value : 0;
                 auto const k = k_raw < 0 ? static_cast<std::uint64_t>(-k_raw) : static_cast<std::uint64_t>(k_raw);
                 transform_arrays(document, k);
-
-                std::string serialized;
-                serialized.reserve(body.size() + 64);
-                boost::json::serializer serializer;
-                serializer.reset(&document);
-                char buffer[8192];
-                while (!serializer.done())
-                {
-                    auto const chunk = serializer.read(buffer, sizeof(buffer));
-                    if (!chunk.empty())
-                    {
-                        serialized.append(chunk.data(), chunk.size());
-                    }
-                }
-                resp.set_string_content(std::move(serialized), "application/json; charset=utf-8");
-                resp.set(httplib::field::cache_control, "no-store");
+                resp.set_json_content(std::move(document));
             });
 
         router.set_http_handler<httplib::method::get>(
             "/json/:count",
             [dataset](server::request& req, server::response& resp) {
-                auto raw_count = req.path_param("count");
                 std::int64_t count = 0;
-                if (!parse_int64(raw_count, count) || count < 1
-                    || !dataset || static_cast<std::size_t>(count) > dataset->size())
+                try
+                {
+                    count = req.path_param<std::int64_t>("count");
+                }
+                catch (std::exception const&)
+                {
+                    resp.set_error_content(httplib::status::bad_request);
+                    return;
+                }
+                if (count < 1 || !dataset || static_cast<std::size_t>(count) > dataset->size())
                 {
                     resp.set_error_content(httplib::status::bad_request);
                     return;
                 }
 
-                auto const multiplier = parse_query_int(req, "m", 1);
+                auto const m_value = req.query_params().try_at<std::int64_t>("m");
+                auto const multiplier = m_value ? *m_value : 1;
                 if (multiplier < 0)
                 {
                     resp.set_error_content(httplib::status::bad_request);
                     return;
                 }
 
-                std::string body;
-                body.reserve(static_cast<std::size_t>(count) * 200 + 64);
-                append_dataset_items(body, *dataset, count, multiplier);
-                resp.set_string_content(std::move(body), "application/json; charset=utf-8");
-                resp.set(httplib::field::cache_control, "no-store");
+                auto body = make_dataset_items(*dataset, count, multiplier);
+                resp.set_json_content(boost::json::value(std::move(body)));
             });
     }
 
@@ -580,7 +442,7 @@ main()
             }
             resp.set_string_content(std::move(body), "application/octet-stream");
         });
-    tls.router().set_static_mount_point("/static", std::string(static_dir), javascript_mime_aspect{});
+    tls.router().set_static_mount_point("/static", std::string(static_dir));
 
     try
     {
