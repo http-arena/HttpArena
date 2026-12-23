@@ -39,7 +39,7 @@ class App < Roda
     RETURNING id
   SQL
 
-  plugin :public, root: DATA_DIR, gzip: true, brotli: true
+  plugin :public, root: File.join(DATA_DIR, 'static'), gzip: true, brotli: true
   plugin :request_headers
   plugin :plain_hash_response_headers
   plugin :halt
@@ -208,7 +208,7 @@ class App < Roda
       end
     end
 
-    r.public
+    r.on('static') { r.public }
   end
 
   private
