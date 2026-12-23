@@ -1,3 +1,4 @@
+#include <httplib/json.hpp>
 #include <httplib/server.hpp>
 #include <httplib/util/sleep.hpp>
 #include <httplib/util/string_util.hpp>
@@ -63,6 +64,13 @@ namespace
         }
     }
 
+    struct dataset_rating
+    {
+        std::int64_t score = 0;
+        std::int64_t count = 0;
+    };
+    HTTPLIB_DTO(dataset_rating, (), (score, count))
+
     struct dataset_item
     {
         std::int64_t id = 0;
@@ -72,9 +80,9 @@ namespace
         std::int64_t quantity = 0;
         bool active = false;
         std::vector<std::string> tags;
-        std::int64_t rating_score = 0;
-        std::int64_t rating_count = 0;
+        dataset_rating rating;
     };
+    HTTPLIB_DTO(dataset_item, (), (id, name, category, price, quantity, active, tags, rating))
 
     std::shared_ptr<std::vector<dataset_item>>
     load_dataset()
@@ -97,95 +105,14 @@ namespace
             std::cerr << "failed to parse dataset: " << ec.message() << '\n';
             return {};
         }
-        if (!document.is_array())
+        auto items = httplib::json::try_value_to<std::vector<dataset_item>>(std::move(document));
+        if (!items)
         {
-            std::cerr << "dataset root is not an array\n";
+            std::cerr << "failed to convert dataset: " << items.error().message() << '\n';
             return {};
         }
 
-        auto items = std::make_shared<std::vector<dataset_item>>();
-        auto const& array = document.as_array();
-        items->reserve(array.size());
-        for (auto const& element : array)
-        {
-            if (!element.is_object())
-            {
-                std::cerr << "dataset item is not an object\n";
-                return {};
-            }
-            auto const& object = element.as_object();
-            auto get_int = [&](std::string_view key, std::int64_t& value) {
-                auto it = object.find(key);
-                if (it == object.end() || !it->value().is_int64())
-                {
-                    return false;
-                }
-                value = it->value().as_int64();
-                return true;
-            };
-            auto get_string = [&](std::string_view key, std::string& value) {
-                auto it = object.find(key);
-                if (it == object.end() || !it->value().is_string())
-                {
-                    return false;
-                }
-                value = std::string(it->value().as_string());
-                return true;
-            };
-
-            dataset_item item;
-            if (!get_int("id", item.id) || !get_string("name", item.name)
-                || !get_string("category", item.category) || !get_int("price", item.price)
-                || !get_int("quantity", item.quantity))
-            {
-                std::cerr << "dataset item missing required fields\n";
-                return {};
-            }
-            auto const active_it = object.find("active");
-            if (active_it == object.end() || !active_it->value().is_bool())
-            {
-                std::cerr << "dataset item missing active\n";
-                return {};
-            }
-            item.active = active_it->value().as_bool();
-
-            auto const tags_it = object.find("tags");
-            if (tags_it == object.end() || !tags_it->value().is_array())
-            {
-                std::cerr << "dataset item missing tags\n";
-                return {};
-            }
-            for (auto const& tag : tags_it->value().as_array())
-            {
-                if (!tag.is_string())
-                {
-                    std::cerr << "dataset tag is not a string\n";
-                    return {};
-                }
-                item.tags.emplace_back(tag.as_string());
-            }
-
-            auto const rating_it = object.find("rating");
-            if (rating_it == object.end() || !rating_it->value().is_object())
-            {
-                std::cerr << "dataset item missing rating\n";
-                return {};
-            }
-            auto const& rating = rating_it->value().as_object();
-            auto const score_it = rating.find("score");
-            auto const count_it = rating.find("count");
-            if (score_it == rating.end() || count_it == rating.end() || !score_it->value().is_int64()
-                || !count_it->value().is_int64())
-            {
-                std::cerr << "dataset rating missing fields\n";
-                return {};
-            }
-            item.rating_score = score_it->value().as_int64();
-            item.rating_count = count_it->value().as_int64();
-            items->push_back(std::move(item));
-        }
-
-        return items;
+        return std::make_shared<std::vector<dataset_item>>(std::move(*items));
     }
 
     boost::json::object
@@ -215,8 +142,8 @@ namespace
             entry["tags"] = std::move(tags);
 
             boost::json::object rating;
-            rating["score"] = item.rating_score;
-            rating["count"] = item.rating_count;
+            rating["score"] = item.rating.score;
+            rating["count"] = item.rating.count;
             entry["rating"] = std::move(rating);
             entry["total"] = item.price * item.quantity * multiplier;
 

@@ -12,17 +12,18 @@ APIs.
 - `POST /json?k=N` parses the request into `boost::json::value`, recursively reverses/rotates all
   arrays, and serializes the result with `boost::json`.
 - `GET /json/:count?m=N` builds `{items, count}` per request from the dataset loaded at startup
-  and serializes it through Boost.JSON / the framework response API; plaintext responses are
-  compressed via the framework's built-in response negotiation.
+  (via `HTTPLIB_DTO` types and `httplib::json::try_value_to`) and serializes it through
+  Boost.JSON / the framework response API; plaintext responses are compressed via the
+  framework's built-in response negotiation.
 - `POST /echo` over TLS echoes the body verbatim for Content-Length, chunked, and empty bodies.
 - `GET /static/*` over TLS uses `set_static_mount_point` against the mounted `/data/static` directory
   and follows disk changes.
 - `WS /ws` echoes text/binary frames with their original opcode.
 
 The framework is pinned in the `Dockerfile` to commit
-`26b1a86ac3bc9837da64f538ef660965190b887d`, which includes the upstream GCC/Clang build
-fixes and response-compression / request-body read-path optimizations, fetched at image
-build time. Dependencies are pinned through vcpkg commit
+`85e5ee03d3dbe6e7da31c339e32cda956cd4f907`, which includes the upstream GCC/Clang build
+fixes, response-compression / request-body read-path optimizations, and request/response DTO
+reflection helpers, fetched at image build time. Dependencies are pinned through vcpkg commit
 `84bab45d415d22042bd0b9081aea57f362da3f35`.
 
 ## Standard-mode note
