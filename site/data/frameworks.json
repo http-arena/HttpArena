@@ -3466,28 +3466,56 @@
     "description": "Web framework in C++ with different language APIs(Python, C, C++, C#)",
     "repo": "https://github.com/LazyPanda07/WebFramework",
     "type": "production",
-    "engine": "WebFramework"
+    "engine": "WebFramework",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
   },
   "WebFramework C++": {
     "dir": "web-framework-cpp",
     "description": "Web framework in C++ with different language APIs(Python, C, C++, C#)",
     "repo": "https://github.com/LazyPanda07/WebFramework",
     "type": "production",
-    "engine": "WebFramework"
+    "engine": "WebFramework",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
   },
   "WebFramework C#": {
     "dir": "web-framework-csharp",
     "description": "Web framework in C++ with different language APIs(Python, C, C++, C#)",
     "repo": "https://github.com/LazyPanda07/WebFramework",
     "type": "production",
-    "engine": "WebFramework"
+    "engine": "WebFramework",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
   },
   "WebFramework Python": {
     "dir": "web-framework-python",
     "description": "Web framework in C++ with different language APIs(Python, C, C++, C#)",
     "repo": "https://github.com/LazyPanda07/WebFramework",
     "type": "production",
-    "engine": "WebFramework"
+    "engine": "WebFramework",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
   },
   "workerman-websocket": {
     "dir": "workerman-websocket",

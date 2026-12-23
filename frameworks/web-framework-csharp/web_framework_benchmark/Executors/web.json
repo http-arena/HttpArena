@@ -24,5 +24,20 @@
     "loadType": "initialization",
     "route": "ws",
     "webSocketExecutorName": "Executors.WebSocketEcho"
+  },
+  "Executors.Async": {
+    "api": "csharp",
+    "loadType": "dynamic",
+    "route": "delay/{int:ms}"
+  },
+  "Executors.AsyncDb": {
+    "api": "csharp",
+    "loadType": "initialization",
+    "route": "async-db"
+  },
+  "Executors.Fortunes": {
+    "api": "csharp",
+    "loadType": "initialization",
+    "route": "fortunes"
   }
 }

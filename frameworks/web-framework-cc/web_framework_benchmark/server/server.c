@@ -3,11 +3,11 @@
 
 #include <import.h>
 
-static void on_start();
+static void on_start(uint16_t port);
 
 int main(int argc, char** argv)
 {
-	wf_initialize_web_framework("WebFramework");
+	wf_initialize_web_framework(NULL);
 
 	config_t config;
 	const char* ptr = getenv("THREADS");
@@ -22,6 +22,19 @@ int main(int argc, char** argv)
 
 		return 1;
 	}
+
+#ifdef __LINUX__
+	exception = wf_override_configuration_boolean(config, "$[]WebFramework.HTTPS.useHTTPS", true, false);
+
+	if (exception)
+	{
+		fprintf(stderr, "%s\n", wf_get_error_message(exception));
+
+		wf_delete_web_framework_exception(exception);
+
+		return -1;
+	}
+#endif
 
 	if (ptr)
 	{
@@ -80,7 +93,8 @@ int main(int argc, char** argv)
 	return 0;
 }
 
-void on_start()
+void on_start(uint16_t port)
 {
 	printf("Server is running...\n");
+	fflush(stdout);
 }

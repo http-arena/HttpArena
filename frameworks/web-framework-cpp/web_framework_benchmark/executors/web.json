@@ -1,4 +1,5 @@
 {
+  "$schema": "https://raw.githubusercontent.com/LazyPanda07/WebFramework/refs/heads/main/schemas/executors_schema.json",
   "Baseline11": {
     "api": "cxx",
     "loadType": "initialization",
@@ -24,5 +25,20 @@
     "loadType": "initialization",
     "route": "ws",
     "webSocketExecutorName": "WebSocketEcho"
+  },
+  "Async": {
+    "api": "cxx",
+    "loadType": "dynamic",
+    "route": "delay/{int:ms}"
+  },
+  "AsyncDb": {
+    "api": "cxx",
+    "loadType": "initialization",
+    "route": "async-db"
+  },
+  "Fortunes": {
+    "api": "cxx",
+    "loadType": "initialization",
+    "route": "fortunes"
   }
 }

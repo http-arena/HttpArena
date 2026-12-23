@@ -9,6 +9,10 @@ int main(int argc, char** argv) try
 
 	framework::utility::Config config("config.json");
 
+#ifdef __LINUX__
+	config.overrideConfiguration("$[]WebFramework.HTTPS.useHTTPS", true);
+#endif
+
 	if (const char* ptr = std::getenv("THREADS"))
 	{
 		if (int value = std::stoi(ptr); value > 8)
@@ -24,7 +28,7 @@ int main(int argc, char** argv) try
 
 	framework::WebFramework server(config);
 
-	server.start(true, []() { std::cout << "Server is running..." << std::endl; });
+	server.start(true, [](uint16_t port) { std::cout << "Server is running..." << std::endl; });
 
 	return 0;
 }

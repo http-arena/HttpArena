@@ -2,7 +2,7 @@
 
 #include <charconv>
 
-namespace executor
+namespace executors
 {
 	// The server hands a body of at least this size to the executor a packet at
 	// a time instead of in one piece; it mirrors largeBodySizeThreshold in

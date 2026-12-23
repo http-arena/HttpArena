@@ -9,6 +9,9 @@ add_library(
 	src/json_executor.c
 	src/pipeline.c
 	src/ws.c
+	src/async.c 
+	src/async_db.c
+	src/fortunes.c
 )
 
 target_link_libraries(
@@ -17,4 +20,5 @@ target_link_libraries(
 )
 
 install(TARGETS ${PROJECT_NAME} DESTINATION .)
+install(DIRECTORY assets DESTINATION .)
 install(FILES web.json DESTINATION .)
