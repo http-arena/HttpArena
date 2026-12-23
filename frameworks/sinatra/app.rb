@@ -50,8 +50,7 @@ class App < Sinatra::Base
       set :dataset_items, nil
     end
 
-    set :static, true
-    set :public_folder, DATA_DIR
+    set :static, false
   end
 
   CRUD_COLUMNS = 'id, name, category, price, quantity, active, tags, rating_score, rating_count'
