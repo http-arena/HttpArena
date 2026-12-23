@@ -2374,10 +2374,12 @@ html[data-theme="dark"] .tv-experimental{--tc:#e8b066; --tf:rgba(217,142,43,.28)
 .rackt td.no .r2{background:linear-gradient(135deg,#f1f4f7,#aab3bd 55%,#e3e8ed); color:#1a1f24}
 .rackt td.no .r3{background:linear-gradient(135deg,#f0bf95,#b9713a 55%,#e3a878); color:#241003}
 .doc-body .rackt tr.tuned td:first-child{background:var(--hazard) left/5px 100% no-repeat, var(--face)}
-.rackt .en>a{font:700 1.02rem/1.2 var(--label); letter-spacing:.02em; color:var(--text); text-decoration:none}
-.rackt .en>a:hover{color:var(--accent)}
+.rackt .en>a{font:700 1.02rem/1.2 var(--label); letter-spacing:.02em; color:var(--accent); text-decoration:none}
+.rackt .en>a:hover{text-decoration:underline}
 .doc-body .abt{display:block; color:var(--text-2); font-size:.78rem; line-height:1.4}
-.rackt .out{display:flex; gap:.8rem; font-size:.76rem; line-height:1.5}
+.rackt .out{display:flex; gap:.8rem; font-size:.74rem; line-height:1.5}
+.doc-body .rackt .out a{color:var(--muted); font-weight:400}
+.doc-body .rackt .out a:hover{color:var(--accent)}
 .rackt th.ov,.rackt th.by,.rackt th.wr{text-align:right}
 .rackt .ov{width:88px}
 .led7{position:relative; display:flex; align-items:center; justify-content:flex-end; height:34px; padding:0 9px; background:var(--lcd-bg); border-radius:2px; box-shadow:inset 0 1px 3px rgba(0,0,0,.55), 0 1px 0 var(--edge-hi)}

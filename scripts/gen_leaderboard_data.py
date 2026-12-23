@@ -34,7 +34,7 @@ import language_page  # noqa: E402  (what a language page says)
 import og_cards  # noqa: E402  (the image a shared link unfurls into)
 from hackathon import htcpcp as _htcpcp  # noqa: E402  (the December Hackathon's rules: /hackathon/'s Try the pot)
 from seo import (  # noqa: E402
-    _website, _fw_seo)
+    _seo_lang, _website, _fw_seo)
 from site_common import (  # noqa: E402
     SITE, SITE_ALT_NAME, SCOPE_NAME, OVERALL_SCOPES, DEFAULT_SCOPE, MODE_TYPES,
     kind_has_mode, LEAGUES, LEAGUE_ORDER, _league, _league_head, _league_many, _by_league,
@@ -3305,7 +3305,10 @@ def _lang_page(lang, og_url, *args):
             + _CSS_LINK
             + "</head>")
     body = ('<div class="docs-layout one-col"><main class="doc-main">'
-            '<article class="doc-wrap"><h1 class="doc-title">' + e(title) + "</h1>"
+            '<article class="doc-wrap"><div class="doc-ctl"><nav class="doc-crumbs" aria-label="Breadcrumb">'
+            '<a href="/frameworks/">Frameworks</a><i>/</i>'
+            '<span aria-current="page">' + e(_seo_lang(lang)) + "</span></nav></div>"
+            '<h1 class="doc-title">' + e(title) + "</h1>"
             '<div class="doc-body sheet-page">' + content + "</div></article></main></div>")
     return head + _header("frameworks") + body + _THEME_TOGGLE + "</body></html>"
 

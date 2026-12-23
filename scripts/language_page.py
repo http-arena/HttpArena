@@ -3,6 +3,7 @@ fast, and how the language does against others. gen_leaderboard_data.py puts the
 document around it and passes the numbers in."""
 from __future__ import annotations
 
+import datetime
 import html as _html
 import re
 from urllib.parse import quote
@@ -11,9 +12,15 @@ from seo import (
     FW_NAMES, SEO_LANG_ALIAS, SEO_KNOWN, SEO_LANG_PEERS, _seo_lang, _website, _fw_name,
     _lang_seo)
 from site_common import (
-    SITE, SCOPE_NAME, OVERALL_SCOPES, DEFAULT_SCOPE, LEAGUE_COL, LEAGUE_WHY, _league_plain,
+    SITE, SCOPE_NAME, OVERALL_SCOPES, DEFAULT_SCOPE, LEAGUE_COL, LEAGUE_WHY, _league_plain, _league_many, _league_one,
     _cap, _league, _by_league, _fw_url, _lang_url, _compare_url, _and, _scroll, _faq_html,
     _faq_node, _updated_line)
+
+
+def _long_date(day):
+    """"December 15, 2026" for "2026-12-15"."""
+    d = datetime.date.fromisoformat(day)
+    return f"{d:%B} {d.day}, {d.year}"
 
 
 def _lead_scope(scopes):
@@ -222,6 +229,25 @@ def _lang_faq(lang, scopes, overall, entries, lang_scopes, leaders):
         s = f"{label} reaches {score(f)} with {_fw_name(f[0])}"
         return s + (f" and {score(k)} with the popular {_fw_name(k[0])}" if k and k[0] != f[0] else "")
     mine = standing(name, known, fastest)
+    # "fastapi vs flask performance": the two best known against each other
+    pair = [r for fw in SEO_KNOWN.get(lang, ()) for r in rows if r[0] == fw][:2]
+    if len(pair) == 2:
+        (a, b), (x, y) = map(_fw_name, (pair[0][0], pair[1][0])), map(score, pair)
+        qa.append((
+            f"{a} vs {b}: which is faster?",
+            (f"{a} and {b} are about equally fast" if abs(x - y) <= 3 else f"{a if x > y else b} is faster")
+            + f" for {what}: {a} has a speed score of {x} and {b} one of {y}."))
+    # the newer protocols, where somebody was beaten
+    lead = [(SCOPE_NAME[s], best_of) for s in ("h2", "h3", "grpc", "ws")
+            for best_of in [dict(_by_league(scopes.get(s, ()))).get(league, [])]
+            if s != scope and len(best_of) > 1]
+    if lead:
+        wins = {}
+        for p, r in lead:
+            wins.setdefault(_fw_name(r[0][0]), []).append(p)
+        qa.append((
+            f"Which {name} {one} is the fastest for {_and([p for p, _r in lead])}?",
+            "In our tests, " + _and([f"{w} for {_and(ps)}" for w, ps in wins.items()]) + "."))
     qa.append((
         f"Is {name} fast for web applications?",
         f"On a scale where 100 is the fastest {one} of any language for {what}, {mine}. "
@@ -294,15 +320,16 @@ def lang_content(lang, lang_scopes, overall, leaders, meta, all_entries, sibling
                  % (link(top[0]), e(name), one, score(top)))
         a += " A score of 100 is the best %s of any language." % one
         out.append('<p class="lead-answer">' + a + "</p>")
-    kinds = {_league(k) for _fw, k in all_entries}
-    many = ("framework" if kinds <= {"framework", "experimental"} else
-            "server" if not kinds & {"framework", "experimental"} else "framework and server")
-    if n > 1:
-        many = " and ".join(w + "s" for w in many.split(" and "))
-    out.append("<p>We run the same tests against %s %s %s on the same machine%s, so you can see how "
-               "fast they are for REST APIs, backends and web applications.</p>"
-               % ("%d" % n if n > 1 else "the", e(SEO_LANG_ALIAS.get(lang, name)), many,
-                  " as every other language" if n == 1 else ""))
+    # counted from the tables below, so the sentence and the tables agree
+    full = SEO_LANG_ALIAS.get(lang, name)
+    counts = ["%s %s" % (len(rows) if len(rows) > 1 else "one", (_league_many if len(rows) > 1 else _league_one)(
+        lg, full if i == 0 else "")) for i, (lg, rows) in enumerate(leagues)]
+    if counts:
+        out.append("<p>We tested %s on the same machine, with the same tests, so you can see how fast "
+                   "%s for REST APIs, backends and web applications.%s</p>"
+                   % (e(_and(counts)), "they are" if len(overall) > 1 else "it is",
+                      ' Last measured on <time datetime="%s">%s</time>.' % (updated, _long_date(updated))
+                      if updated else ""))
     acts = ['<a class="btn" href="%s">Compare two %s frameworks</a>' % (_compare_url(lang), e(name))
             ] if has_compare else []
     acts.append('<a class="btn" href="%s">Compare with other languages</a>' % _compare_url(None))
@@ -319,19 +346,20 @@ def lang_content(lang, lang_scopes, overall, leaders, meta, all_entries, sibling
         out.append("<p>The overall score adds up the results for all protocols, so it rewards speed "
                    "as well as breadth: no points for a protocol an entry does not take part in. "
                    "If you only need plain HTTP, look at the HTTP/1.1 column.</p>")
-        out.append(table(league, rows))
         if any(r[2] for r in rows):
-            out.append('<p class="note">Striped entries are tuned: they run with settings chosen for speed. '
-                       "All others use the defaults you get out of the box.</p>")
+            out.append('<p class="note">Striped entries are tuned: they run with settings chosen for speed, '
+                       "and their world rank is among all entries. The others use the defaults you get out "
+                       "of the box and are ranked without the tuned ones.</p>")
+        out.append(table(league, rows))
         versus = _lang_versus(lang, lead_scope, league, lang_scopes, leaders)
         if versus:
             peers = [_seo_lang(x) for x in SEO_LANG_PEERS.get(lang, ("Rust", "Go")) if x in siblings]
             out.append('<h2 id="languages">%s compared to %s</h2>'
                        % (e(name), e(", ".join(peers) + " and other languages" if peers
                                      else "other languages")))
-            out.append("<p>How fast is %s next to other languages? This compares %s: "
+            out.append("<p>How fast is %s next to other languages? This compares %s (%s): "
                        "the fastest %s of each language%s.</p>"
-                       % (e(name), SCOPE_PLAIN[lead_scope], one,
+                       % (e(name), SCOPE_PLAIN[lead_scope], SCOPE_NAME[lead_scope], one,
                           ", and a popular one" if league == "framework" else ""))
             out.append(versus)
 
