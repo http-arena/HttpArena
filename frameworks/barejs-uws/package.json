@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "barejs": "0.3.8",
+    "barejs": "0.3.9",
     "handlebars": "4.7.10",
     "pg": "8.23.1",
     "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.72.0"
