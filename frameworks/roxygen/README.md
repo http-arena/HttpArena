@@ -10,8 +10,10 @@ Roxygen's HTTP/3 support uses [mvfstr](https://github.com/meta/mvfst) for QUIC.
 | HTTP/2 over TLS | TCP 8443 | `/baseline2`, `/static/*` | `baseline-h2`, `static-h2` |
 | HTTP/3 | UDP 8443 | `/baseline2`, `/static/*` | `baseline-h3`, `static-h3` |
 
-All three protocols use the same request handler, including for `/spec` and
-`/spec/headers`.
+All three protocols use the same request handler. For requests without a
+body, `HttpHandler::respond_now` returns a `FixedResponse` directly. Requests
+with a body use the asynchronous handler and the same routing logic. For
+example, `POST /spec` reads and echoes the request body.
 
 ## Configuration
 
