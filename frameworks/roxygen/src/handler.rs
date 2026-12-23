@@ -14,11 +14,11 @@ use roxygen_core::error::HttpErrorCode;
 use roxygen_core::events::HttpBodyEvent;
 use roxygen_core::events::HttpBodyEventKind;
 use roxygen_core::events::HttpHeaderEvent;
+use roxygen_core::handler::FixedResponse;
 use roxygen_core::handler::HandlerSessionContext;
 use roxygen_core::handler::HttpHandler;
 use roxygen_core::handler::LocalHandlerFuture;
 use roxygen_core::headers::HttpHeaderCode;
-use roxygen_core::http::HttpMethod;
 use roxygen_core::message::HttpMessage;
 use roxygen_core::message::MessageTypeError;
 use roxygen_core::source::HttpSource;
@@ -178,6 +178,10 @@ impl Handler {
 }
 
 impl HttpHandler for Handler {
+    fn respond_now(&self, request: &HttpMessage) -> Option<Result<FixedResponse, HttpError>> {
+        Some(Route::parse(request).respond(&self.worker, None))
+    }
+
     fn handle_request(
         &self,
         _context: HandlerSessionContext,
@@ -185,35 +189,78 @@ impl HttpHandler for Handler {
     ) -> LocalHandlerFuture {
         let worker = Rc::clone(&self.worker);
         Box::pin(async move {
-            let mut head = request.read_header_event_unboxed().await?;
-            let message = head.headers();
-            let url = message.request_url().unwrap_or_default();
-            let (path, query) = match url.iter().position(|&byte| byte == b'?') {
-                Some(at) => (&url[..at], &url[at + 1..]),
-                None => (url, &b""[..]),
+            let head = request.read_header_event_unboxed().await?;
+            let route = Route::parse(head.headers());
+            let body = match route {
+                Route::Spec {
+                    message,
+                    list_headers,
+                } if !head.eom() => {
+                    let keep = !list_headers && message.request_method() == Some("POST");
+                    Some(read_body(&mut request, keep).await?)
+                }
+                _ => None,
             };
-            let heads = &worker.heads;
-            if path == b"/baseline2" {
-                return baseline(heads, request, query);
-            }
-            if let Some(count) = path.strip_prefix(b"/json/") {
-                return json(worker.arena, heads, request, count, query);
-            }
-            if let Some(name) = path.strip_prefix(b"/static/") {
-                let accept = message
-                    .headers()
-                    .get_single_or_empty(HttpHeaderCode::AcceptEncoding);
-                return worker.files.respond(name, accept);
-            }
-            if path == b"/spec" || path == b"/spec/headers" {
-                let list_headers = path == b"/spec/headers";
-                let method = head.headers_mut().method().map_err(internal)?;
-                // Boxed so that the rarely used /spec state does not grow every request's
-                // future.
-                return Box::pin(spec(&worker.heads, request, head, method, list_headers)).await;
-            }
-            respond(request, heads.not_found.clone(), Bytes::new())
+            Ok(respond(request, route.respond(&worker, body)?))
         })
+    }
+}
+
+enum Route<'a> {
+    Baseline(&'a [u8]),
+    Json {
+        count: &'a [u8],
+        query: &'a [u8],
+    },
+    Static {
+        name: &'a [u8],
+        accept: &'a [u8],
+    },
+    Spec {
+        message: &'a HttpMessage,
+        list_headers: bool,
+    },
+    NotFound,
+}
+
+impl<'a> Route<'a> {
+    fn parse(message: &'a HttpMessage) -> Self {
+        let url = message.request_url().unwrap_or_default();
+        let (path, query) = match url.iter().position(|&byte| byte == b'?') {
+            Some(at) => (&url[..at], &url[at + 1..]),
+            None => (url, &b""[..]),
+        };
+        if path == b"/baseline2" {
+            Self::Baseline(query)
+        } else if let Some(count) = path.strip_prefix(b"/json/") {
+            Self::Json { count, query }
+        } else if let Some(name) = path.strip_prefix(b"/static/") {
+            let accept = message
+                .headers()
+                .get_single_or_empty(HttpHeaderCode::AcceptEncoding);
+            Self::Static { name, accept }
+        } else if path == b"/spec" || path == b"/spec/headers" {
+            Self::Spec {
+                message,
+                list_headers: path == b"/spec/headers",
+            }
+        } else {
+            Self::NotFound
+        }
+    }
+
+    fn respond(self, worker: &Worker, body: Option<BufQueue>) -> Result<FixedResponse, HttpError> {
+        let heads = &worker.heads;
+        match self {
+            Self::Baseline(query) => baseline(heads, query),
+            Self::Json { count, query } => json(worker.arena, heads, count, query),
+            Self::Static { name, accept } => worker.files.respond_now(name, accept),
+            Self::Spec {
+                message,
+                list_headers,
+            } => spec(heads, message, list_headers, body),
+            Self::NotFound => fixed((*heads.not_found).clone(), Bytes::new()),
+        }
     }
 }
 
@@ -221,29 +268,17 @@ fn internal(error: impl std::fmt::Display) -> HttpError {
     HttpError::with_message(HttpErrorCode::INTERNAL_ERROR, error.to_string())
 }
 
-/// Answers with `head`, which carries the body's headers, and `body`.
-///
-/// The response goes into the request's holder. The request has been read up to
-/// its headers, and a request body that is still unread is stopped, as dropping
-/// the holder would stop it.
-fn respond(
-    request: HttpSourceHolder,
-    head: Box<HttpMessage>,
-    body: Bytes,
-) -> Result<HttpSourceHolder, HttpError> {
+fn fixed(head: HttpMessage, body: Bytes) -> Result<FixedResponse, HttpError> {
     let length = body.len();
     let body = BufQueue::from_bytes(body, length).map_err(internal)?;
-    Ok(respond_with_queue(request, head, body))
+    Ok(FixedResponse::from_parts(head, body))
 }
 
-/// [`respond`] with a body that is already a queue.
-fn respond_with_queue(
-    mut request: HttpSourceHolder,
-    head: Box<HttpMessage>,
-    body: BufQueue,
-) -> HttpSourceHolder {
+/// Reusing the request holder stops any unread request body.
+fn respond(mut request: HttpSourceHolder, response: FixedResponse) -> HttpSourceHolder {
+    let (head, body) = response.into_parts();
     request.set_source(Box::new(Response {
-        head: Some(head),
+        head: Some(Box::new(head)),
         body,
     }));
     request
@@ -385,29 +420,24 @@ fn parse_i64(text: &[u8]) -> Option<i64> {
     Some(value)
 }
 
-fn baseline(
-    heads: &Heads,
-    request: HttpSourceHolder,
-    query: &[u8],
-) -> Result<HttpSourceHolder, HttpError> {
+fn baseline(heads: &Heads, query: &[u8]) -> Result<FixedResponse, HttpError> {
     let [a, b] = query_ints(query, [b"a", b"b"]);
     let sum = Decimal::new(a.wrapping_add(b));
     let sum = sum.as_bytes();
-    respond(request, heads.baseline.clone(), Bytes::copy_from_slice(sum))
+    fixed((*heads.baseline).clone(), Bytes::copy_from_slice(sum))
 }
 
 fn json(
     arena: &Arena,
     heads: &Heads,
-    request: HttpSourceHolder,
     count: &[u8],
     query: &[u8],
-) -> Result<HttpSourceHolder, HttpError> {
+) -> Result<FixedResponse, HttpError> {
     let Some(count) = std::str::from_utf8(count)
         .ok()
         .and_then(|count| count.parse::<usize>().ok())
     else {
-        return respond(request, heads.not_found.clone(), Bytes::new());
+        return fixed((*heads.not_found).clone(), Bytes::new());
     };
     let [m] = query_ints(query, [b"m"]);
     let items: Vec<ItemOut<'_>> = arena
@@ -432,49 +462,41 @@ fn json(
     let count = items.len();
     let body = serde_json::to_vec(&JsonOut { items, count }).map_err(internal)?;
     let head = with_type(heads.ok.clone(), b"application/json");
-    respond(request, head, Bytes::from(body))
+    fixed(*head, Bytes::from(body))
 }
 
 /// The largest request body `/spec` reads.
 const MAX_SPEC_BODY: usize = 16 << 20;
 
-/// `/spec` and `/spec/headers`, the routes the protocol-compliance suites use.
-/// They read the request body through the same holder as every other route.
-async fn spec(
+fn spec(
     heads: &Heads,
-    mut request: HttpSourceHolder,
-    head: HttpHeaderEvent,
-    method: Option<HttpMethod>,
+    message: &HttpMessage,
     list_headers: bool,
-) -> Result<HttpSourceHolder, HttpError> {
-    let keep_body = !list_headers && method == Some(HttpMethod::Post);
-    let body = if head.eom() {
-        BufQueue::new(0)
-    } else {
-        read_body(&mut request, keep_body).await?
-    };
-    let text = || with_type(heads.ok.clone(), b"text/plain");
-
+    body: Option<BufQueue>,
+) -> Result<FixedResponse, HttpError> {
+    let text = || *with_type(heads.ok.clone(), b"text/plain");
     if list_headers {
-        let listing: Vec<u8> = head
-            .headers()
+        let listing: Vec<u8> = message
             .headers()
             .iter()
             .flat_map(|(_, name, value)| [name, &b": "[..], value, &b"\n"[..]].concat())
             .collect();
-        return respond(request, text(), Bytes::from(listing));
+        return fixed(text(), Bytes::from(listing));
     }
-    match method {
-        Some(HttpMethod::Get) => respond(request, text(), Bytes::from_static(b"spec ok")),
-        Some(HttpMethod::Head) => respond(request, text(), Bytes::new()),
-        Some(HttpMethod::Post) => {
+    match message.request_method() {
+        Some("GET") => fixed(text(), Bytes::from_static(b"spec ok")),
+        Some("HEAD") => fixed(text(), Bytes::new()),
+        Some("POST") => {
             let head = with_type(heads.ok.clone(), b"application/octet-stream");
-            Ok(respond_with_queue(request, head, body))
+            Ok(FixedResponse::from_parts(
+                *head,
+                body.unwrap_or_else(|| BufQueue::new(0)),
+            ))
         }
-        Some(HttpMethod::Options) => respond(request, allow(heads.ok.clone()), Bytes::new()),
+        Some("OPTIONS") => fixed(*allow(heads.ok.clone()), Bytes::new()),
         _ => {
             let head = status_head(405).map_err(internal)?;
-            respond(request, allow(with_length(head, 0)), Bytes::new())
+            fixed(*allow(with_length(head, 0)), Bytes::new())
         }
     }
 }
@@ -711,26 +733,90 @@ mod tests {
         holder
     }
 
+    fn handler() -> Handler {
+        Handler::new(Box::leak(Box::new(Arena {
+            dataset: Vec::new(),
+            static_dir: PathBuf::new(),
+            heads: Heads::new().unwrap(),
+        })))
+    }
+
     #[test]
     fn responses_match_fixed_source_responses() {
-        let heads = Heads::new().unwrap().for_worker();
-        for (query, body) in [
-            (&b"a=13&b=42"[..], &b"55"[..]),
-            (b"a=-5", b"-5"),
-            (b"", b"0"),
-            (b"a=9223372036854775807&b=1", b"-9223372036854775808"),
+        let handler = handler();
+        for (url, body) in [
+            ("/baseline2?a=13&b=42", &b"55"[..]),
+            ("/baseline2?a=-5", b"-5"),
+            ("/baseline2", b"0"),
+            (
+                "/baseline2?a=9223372036854775807&b=1",
+                b"-9223372036854775808",
+            ),
+            ("/spec", b"spec ok"),
         ] {
-            let response = baseline(&heads, request(), query).unwrap();
-            assert_same_response(response, fixed_response(Some(b"text/plain"), 200, body));
+            let mut message = HttpMessage::new();
+            message.set_method(HttpMethod::Get).unwrap();
+            message.set_url(url, false).unwrap();
+            let response = handler.respond_now(&message).unwrap().unwrap();
+            assert_same_response(
+                respond(request(), response),
+                fixed_response(Some(b"text/plain"), 200, body),
+            );
         }
-        let response = respond(request(), heads.not_found.clone(), Bytes::new()).unwrap();
-        assert_same_response(response, fixed_response(None, 404, b""));
+
+        let mut message = HttpMessage::new();
+        message.set_method(HttpMethod::Get).unwrap();
+        for url in ["/unknown", "/json/invalid"] {
+            message.set_url(url, false).unwrap();
+            let response = handler.respond_now(&message).unwrap().unwrap();
+            assert_same_response(respond(request(), response), fixed_response(None, 404, b""));
+        }
+        message.set_url("/json/0?m=3", false).unwrap();
+        let response = handler.respond_now(&message).unwrap().unwrap();
         let body = br#"{"items":[],"count":0}"#;
-        let head = with_type(heads.ok.clone(), b"application/json");
-        let response = respond(request(), head, Bytes::from_static(body)).unwrap();
         assert_same_response(
-            response,
+            respond(request(), response),
             fixed_response(Some(b"application/json"), 200, body),
+        );
+    }
+
+    #[test]
+    fn spec_methods_with_empty_responses() {
+        let handler = handler();
+        let allowed = b"GET, HEAD, POST, OPTIONS".as_slice();
+        for (method, status, allow) in [
+            (HttpMethod::Head, 200, &b""[..]),
+            (HttpMethod::Options, 200, allowed),
+            (HttpMethod::Put, 405, allowed),
+        ] {
+            let mut request = HttpMessage::new();
+            request.set_method(method).unwrap();
+            request.set_url("/spec", false).unwrap();
+            let (mut head, body) = handler.respond_now(&request).unwrap().unwrap().into_parts();
+            assert_eq!(head.status_code().unwrap(), status);
+            assert_eq!(head.headers().get_single_or_empty("Allow"), allow);
+            assert!(body.is_empty());
+        }
+    }
+
+    #[test]
+    fn spec_echoes_the_post_body_when_present() {
+        let handler = handler();
+        let mut message = HttpMessage::new();
+        message.set_url("/spec?ignored", false).unwrap();
+        message.set_method(HttpMethod::Post).unwrap();
+        let empty = handler.respond_now(&message).unwrap().unwrap();
+        assert_same_response(
+            respond(request(), empty),
+            fixed_response(Some(b"application/octet-stream"), 200, b""),
+        );
+        let body = BufQueue::copy_from_slice(b"echo", 4).unwrap();
+        let echoed = Route::parse(&message)
+            .respond(&handler.worker, Some(body))
+            .unwrap();
+        assert_same_response(
+            respond(request(), echoed),
+            fixed_response(Some(b"application/octet-stream"), 200, b"echo"),
         );
     }
 
@@ -769,7 +855,7 @@ mod tests {
             stopped: Rc::clone(&stopped),
         }));
         assert!(!read_head(&mut request).eom());
-        let response = baseline(&heads, request, b"a=1").unwrap();
+        let response = respond(request, baseline(&heads, b"a=1").unwrap());
         assert_eq!(
             stopped.get(),
             Some(None),
@@ -781,7 +867,7 @@ mod tests {
     #[test]
     fn a_response_head_is_read_once() {
         let heads = Heads::new().unwrap();
-        let mut response = baseline(&heads, request(), b"a=1").unwrap();
+        let mut response = respond(request(), baseline(&heads, b"a=1").unwrap());
         read_head(&mut response);
         let mut source = Response {
             head: None,

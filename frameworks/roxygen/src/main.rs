@@ -1,9 +1,5 @@
-//! HttpArena entry for Roxygen, Meta's HTTP/1.1 and HTTP/2 library for Rust.
-//!
-//! Two `HttpServer`s share one process: prior-knowledge h2c on 8082 and HTTP/2
-//! over TLS on 8443. Each runs one worker thread per CPU in the container's
-//! affinity mask, and both use Roxygen's owned HTTP/2 driver, which polls every
-//! stream of a connection from one future instead of running a task per request.
+//! HttpArena entry for Roxygen. The TLS server shares its workers and handlers
+//! between HTTP/2 over TCP and HTTP/3 over QUIC. A second server handles h2c.
 
 mod handler;
 
@@ -19,6 +15,8 @@ use std::time::Duration;
 use roxygen_codec::CodecSetting;
 use roxygen_core::handler::HttpHandlerRef;
 use roxygen_core::http::CodecProtocol;
+use roxygen_server::QuicListenerConfig;
+use roxygen_server::QuicTls;
 use roxygen_server::acceptor::ServerSessionConfig;
 use roxygen_server::server::HandlerFactory;
 use roxygen_server::server::HttpServer;
@@ -27,6 +25,7 @@ use roxygen_server::server::ServerSocketConfig;
 use roxygen_server::server::StaticTlsCredentials;
 use roxygen_server::server::TlsCredentialProvider;
 use roxygen_transport::tls::TlsServerOptions;
+use roxygen_transport::tls::builtin_crypto_provider;
 use rustls::CipherSuite;
 use rustls::ServerConfig as RustlsConfig;
 use rustls::crypto::ring;
@@ -73,14 +72,13 @@ fn session_config() -> ServerSessionConfig {
         stream_read_timeout: Duration::ZERO,
         connection_idle_timeout: Duration::ZERO,
         write_timeout: Duration::ZERO,
-        owned_http2: true,
         verbatim_http2_header_values: true,
         add_date_header_to_response: false,
         ..ServerSessionConfig::default()
     }
 }
 
-fn tls_config() -> io::Result<RustlsConfig> {
+fn tls_config() -> io::Result<(RustlsConfig, QuicListenerConfig)> {
     let invalid = |context: &str, error: &dyn std::fmt::Display| {
         io::Error::new(io::ErrorKind::InvalidData, format!("{context}: {error}"))
     };
@@ -90,7 +88,7 @@ fn tls_config() -> io::Result<RustlsConfig> {
     let key = PrivateKeyDer::from_pem_file(KEY).map_err(|error| invalid("key", &error))?;
 
     // The default suites, with AES-128-GCM first so the server's preference picks it.
-    let mut provider = ring::default_provider();
+    let mut provider = builtin_crypto_provider();
     provider
         .cipher_suites
         .sort_by_key(|suite| suite.suite() != CipherSuite::TLS13_AES_128_GCM_SHA256);
@@ -98,12 +96,13 @@ fn tls_config() -> io::Result<RustlsConfig> {
         .with_protocol_versions(&[&rustls::version::TLS13])
         .map_err(|error| invalid("TLS versions", &error))?
         .with_no_client_auth()
-        .with_single_cert(certs, key)
+        .with_single_cert(certs.clone(), key.clone_key())
         .map_err(|error| invalid("TLS certificate", &error))?;
     config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
     config.ignore_client_order = true;
     config.ticketer = ring::Ticketer::new().map_err(|error| invalid("TLS ticketer", &error))?;
-    Ok(config)
+    let quic = QuicListenerConfig::new(QuicTls::Certificate { chain: certs, key });
+    Ok((config, quic))
 }
 
 /// The number of CPUs in this process's affinity mask.
@@ -121,6 +120,7 @@ fn available_cpus() -> usize {
 fn start(
     port: u16,
     tls: Option<Arc<dyn TlsCredentialProvider>>,
+    quic: Option<QuicListenerConfig>,
     arena: &'static Arena,
     workers: usize,
 ) -> io::Result<HttpServer> {
@@ -136,6 +136,7 @@ fn start(
         command_capacity: COMMAND_CAPACITY,
         shutdown_on_signals: Vec::new(),
         tls_credentials: tls,
+        quic,
         ..ServerConfig::default()
     };
     let handlers: HandlerFactory =
@@ -149,8 +150,9 @@ fn run() -> io::Result<()> {
         Path::new(STATIC_DIR),
     )?));
     let workers = available_cpus();
-    let tls: Arc<dyn TlsCredentialProvider> = Arc::new(StaticTlsCredentials::new(
-        TlsServerOptions::from_rustls_config(tls_config()?),
+    let (config, quic) = tls_config()?;
+    let tls = Arc::new(StaticTlsCredentials::new(
+        TlsServerOptions::from_rustls_config(config),
     ));
 
     // Worker threads inherit this mask, so only the main thread takes the signal.
@@ -164,9 +166,9 @@ fn run() -> io::Result<()> {
         set
     };
 
-    let _h2c = start(H2C_PORT, None, arena, workers)?;
-    let _tls = start(TLS_PORT, Some(tls), arena, workers)?;
-    eprintln!("roxygen-arena: h2c :{H2C_PORT} tls :{TLS_PORT} workers={workers}");
+    let _h2c = start(H2C_PORT, None, None, arena, workers)?;
+    let _tls = start(TLS_PORT, Some(tls), Some(quic), arena, workers)?;
+    eprintln!("roxygen-arena: h2c :{H2C_PORT} h2/h3 :{TLS_PORT} workers={workers}");
 
     let mut signal = 0;
     // SAFETY: `signals` is initialized above and blocked on this thread.
