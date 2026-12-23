@@ -22,6 +22,10 @@
 #include <thread>
 #include <vector>
 
+#ifdef __linux__
+#include <sched.h>
+#endif
+
 namespace
 {
     namespace server = httplib::server;
@@ -328,16 +332,34 @@ namespace
         http.set_header_limit(64 * 1024);
         http.set_compress_content_types(make_compress_predicate());
     }
+
+    // std::thread::hardware_concurrency() reports the host's online CPUs, not
+    // the container cpuset (e.g. 128 vs the 64 CPUs in 0-31,64-95), which
+    // oversubscribes the event loop under saturation.
+    unsigned
+    available_cpu_count()
+    {
+#ifdef __linux__
+        cpu_set_t set;
+        CPU_ZERO(&set);
+        if (sched_getaffinity(0, sizeof(set), &set) == 0)
+        {
+            auto const count = CPU_COUNT(&set);
+            if (count > 0)
+            {
+                return static_cast<unsigned>(count);
+            }
+        }
+#endif
+        auto const count = std::thread::hardware_concurrency();
+        return count == 0 ? 1 : count;
+    }
 } // namespace
 
 int
 main()
 {
-    auto target_cpus = std::thread::hardware_concurrency();
-    if (target_cpus == 0)
-    {
-        target_cpus = 1;
-    }
+    auto const target_cpus = available_cpu_count();
 
     auto dataset = load_dataset();
     if (!dataset)
