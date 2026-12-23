@@ -4,34 +4,68 @@
   "suites": {
     "h1": {
       "tool": "http11probe",
-      "version": "d50d818",
-      "passed": 156,
-      "total": 159,
-      "warnings": 17,
+      "version": "d91311d",
+      "passed": 163,
+      "total": 170,
+      "warnings": 15,
       "failed": [
         {
-          "id": "COMP-OPTIONS-STAR",
-          "test": "OPTIONS * is the only valid asterisk-form request",
-          "expected": "2xx or 405; close/timeout = warn",
-          "got": "400, connection left open",
-          "rfc": "RFC 9112 \u00a73.2.4",
-          "level": "Must"
+          "id": "COMP-LEADING-CRLF",
+          "test": "One empty line (CRLF) before the request-line \u2014 server SHOULD ignore it",
+          "expected": "2xx (pass); 400 or close (warn)",
+          "got": "no response, timed out",
+          "rfc": "RFC 9112 \u00a72.2",
+          "level": "Should"
         },
         {
-          "id": "COMP-HTTP10-DEFAULT-CLOSE",
-          "test": "HTTP/1.0 without keep-alive \u2014 server should close connection after response",
-          "expected": "2xx + close",
+          "id": "COMP-ABSOLUTE-FORM",
+          "test": "Absolute-form request-target must be accepted",
+          "expected": "2xx from /echo (pass); static 2xx or 3xx (warn); 404 or any refusal (fail)",
           "got": "400, connection closed",
-          "rfc": "RFC 9112 \u00a79.3",
-          "level": "Should"
+          "rfc": "RFC 9112 \u00a73.2.2",
+          "level": "Must"
         },
         {
           "id": "COMP-UNKNOWN-METHOD",
           "test": "Unrecognized method should be rejected with 501 or 405",
-          "expected": "501/405/400 or close",
+          "expected": "501 (pass); 405, 400, close or 2xx (warn)",
           "got": "404, connection left open",
           "rfc": "RFC 9110 \u00a79.1",
           "level": "Should"
+        },
+        {
+          "id": "COMP-BARE-CR-IN-VALUE-ECHO",
+          "test": "Bare CR in a field value must be treated as invalid or replaced with SP (checked via /echo)",
+          "expected": "400 or close (pass), replaced with SP (warn), CR passed through (fail)",
+          "got": "no response, timed out",
+          "rfc": "RFC 9112 \u00a72.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-CONNECTION-CLOSE-PIPELINED",
+          "test": "After a request with Connection: close, the server must not process a pipelined request on that connection",
+          "expected": "one 2xx response, then close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a79.6",
+          "level": "Must",
+          "note": "Processed the pipelined request after Connection: close (2 responses)"
+        },
+        {
+          "id": "COMP-HEAD-CL-MATCHES-GET",
+          "test": "Content-Length in a HEAD response, if sent, must equal the length of the GET response content",
+          "expected": "HEAD Content-Length absent or equal to GET content length",
+          "got": "200, connection left open",
+          "rfc": "RFC 9110 \u00a78.6",
+          "level": "Must",
+          "note": "HEAD Content-Length 0, but GET content is 7 octets"
+        },
+        {
+          "id": "SMUG-BARE-CR-HEADER-VALUE",
+          "test": "Bare CR in header value must be rejected or replaced with SP",
+          "expected": "400 or close",
+          "got": "no response, timed out",
+          "rfc": "RFC 9112 \u00a72.2",
+          "level": "Must"
         }
       ]
     },
