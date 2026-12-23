@@ -9,7 +9,7 @@ use askama::Template;
 use askama::filters::Escaper;
 use db::queries::{query_async_db, query_fortunes, query_production_stack};
 use deadpool_postgres::tokio_postgres::{Config, NoTls};
-use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
+use deadpool_postgres::{Manager, ManagerConfig, Pool, PoolError, RecyclingMethod};
 use honig::ApiError;
 
 use crate::{gateway_api, types};
@@ -49,10 +49,25 @@ fn open() -> Option<Pool> {
     Pool::builder(manager).max_size(*size).build().ok()
 }
 
-/// Items with a price in `min..=max`, at most `limit`. `None` without a database or on a database error.
-pub async fn items(min: i32, max: i32, limit: i64) -> Option<types::DatabaseResponse> {
-    let client = pool()?.get().await.ok()?;
-    let rows = query_async_db::items_by_price().bind(&client, &min, &max, &limit).all().await.ok()?;
+/// Whether `error` says that the database cannot be reached: it closed the connection or never answered on it.
+fn unreachable(error: &PoolError) -> bool {
+    matches!(error, PoolError::Backend(e) if e.as_db_error().is_none())
+}
+
+/// Items with a price in `min..=max`, at most `limit`. Empty when the database cannot be reached.
+pub async fn items(min: i32, max: i32, limit: i64) -> Result<types::DatabaseResponse, ApiError> {
+    let empty = || types::DatabaseResponse::new(Vec::new(), 0);
+    let Some(pool) = pool() else { return Ok(empty()) };
+    let client = match pool.get().await {
+        Ok(client) => client,
+        Err(e) if unreachable(&e) => return Ok(empty()),
+        Err(_) => return Err(database_failed()),
+    };
+    let rows = match query_async_db::items_by_price().bind(&client, &min, &max, &limit).all().await {
+        Ok(rows) => rows,
+        Err(e) if e.is_closed() => return Ok(empty()),
+        Err(_) => return Err(database_failed()),
+    };
     let items: Vec<_> = rows
         .into_iter()
         .map(|r| types::Item {
@@ -67,7 +82,7 @@ pub async fn items(min: i32, max: i32, limit: i64) -> Option<types::DatabaseResp
         })
         .collect();
     let count = i32::try_from(items.len()).unwrap_or(i32::MAX);
-    Some(types::DatabaseResponse::new(items, count))
+    Ok(types::DatabaseResponse::new(items, count))
 }
 
 /// A `500` for a request whose query failed or that came without a database.

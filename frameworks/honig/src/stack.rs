@@ -53,17 +53,18 @@ impl gateway_api::Api for Stack {
             .iter()
             .take(count.unsigned_abs() as usize)
             .map(|item| {
-                types::ProcessedItem::builder()
-                    .id(item.id)
-                    .name(item.name.clone())
-                    .category(item.category.clone())
-                    .price(item.price)
-                    .quantity(item.quantity)
-                    .active(item.active)
-                    .tags(item.tags.clone())
-                    .rating(item.rating.clone())
-                    .total(i64::from(item.price) * i64::from(item.quantity) * m)
-                    .build()
+                types::builders::ProcessedItem {
+                    id: item.id,
+                    name: item.name.clone(),
+                    category: item.category.clone(),
+                    price: item.price,
+                    quantity: item.quantity,
+                    active: item.active,
+                    tags: item.tags.clone(),
+                    rating: item.rating.clone(),
+                    total: i64::from(item.price) * i64::from(item.quantity) * m,
+                }
+                .build()
             })
             .collect();
         Ok(ops::public_json_get::Response::Ok(types::JsonResponse::new(items, count)))

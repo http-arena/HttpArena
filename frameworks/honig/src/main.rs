@@ -36,7 +36,7 @@ fn load_dataset<T: serde::de::DeserializeOwned>() -> Vec<T> {
 impl api::Api for Arc<Arena> {
     async fn async_db_get(&self, req: ops::async_db_get::Request) -> Result<ops::async_db_get::Response, ApiError> {
         let limit = i64::from(req.params.limit.get());
-        let items = store::items(req.params.min, req.params.max, limit).await.ok_or_else(store::database_failed)?;
+        let items = store::items(req.params.min, req.params.max, limit).await?;
         Ok(ops::async_db_get::Response::Ok(items))
     }
 
@@ -104,17 +104,18 @@ impl api::Api for Arc<Arena> {
             .iter()
             .take(count.unsigned_abs() as usize)
             .map(|item| {
-                types::ProcessedItem::builder()
-                    .id(item.id)
-                    .name(item.name.clone())
-                    .category(item.category.clone())
-                    .price(item.price)
-                    .quantity(item.quantity)
-                    .active(item.active)
-                    .tags(item.tags.clone())
-                    .rating(item.rating.clone())
-                    .total(i64::from(item.price) * i64::from(item.quantity) * m)
-                    .build()
+                types::builders::ProcessedItem {
+                    id: item.id,
+                    name: item.name.clone(),
+                    category: item.category.clone(),
+                    price: item.price,
+                    quantity: item.quantity,
+                    active: item.active,
+                    tags: item.tags.clone(),
+                    rating: item.rating.clone(),
+                    total: i64::from(item.price) * i64::from(item.quantity) * m,
+                }
+                .build()
             })
             .collect();
         // CompressionLayer sets `Content-Encoding` when it compresses.

@@ -25,7 +25,7 @@ db = { path = "db", default-features = false, features = ["deadpool"] }
 deadpool-postgres.workspace = true
 askama = "0.16"
 futures.workspace = true
-honig = { version = "0.0.8", features = ["base64", "hyper", "idn", "pattern", "server", "simd", "websocket"] }
+honig = { version = "0.0.9", features = ["base64", "hyper", "idn", "pattern", "server", "simd", "websocket"] }
 bytes = "1"
 http = "1"
 http-body = "1"
