@@ -21,7 +21,7 @@ APIs.
 - `WS /ws` echoes text/binary frames with their original opcode.
 
 The framework is pinned in the `Dockerfile` to commit
-`a18131353cb9250be36f1d98d7dfc36e4e49a2c9`, which includes the upstream GCC/Clang build
+`2e16dced65b15850c1abe4982c9d74be6ca8a67a`, which includes the upstream GCC/Clang build
 fixes, response-compression / request-body read-path optimizations, request/response DTO
 reflection helpers, and the server high-concurrency request-path optimizations (immutable
 runtime-config snapshot, vector-backed query parameters, path-segment decoding, thread-local
