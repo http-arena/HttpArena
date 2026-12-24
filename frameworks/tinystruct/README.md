@@ -31,12 +31,15 @@ port `8082` (`--h2c-port 8082`: prior knowledge, `Upgrade: h2c`, or plain HTTP/1
 
 - `delay` schedules its reply on the channel's Netty event loop (`ResponseBuilder.executor()`) and returns
   a `CompletableFuture`, so no thread waits while the timer runs.
-- `json` (`GET /json/{count}?m=N`) returns the plain JSON string. The Netty module's response compression
+- `json` (`GET /json/{count}?m=N`) returns the `Builder` itself rather than a `String`. The Netty module
+  writes a `Struct` result with `toByteBuffer()`, which serializes straight to UTF-8 bytes with no
+  interim `String`; the CLI prints `toString()`. The module's response compression
   (`server.compression.enabled=true`, level 6) encodes it with br or gzip when the request's
   `Accept-Encoding` allows it.
 - `jsonPost` (`POST /json?k=N`) parses the body with `Builder`/`Builders.parseStrict(text, 64)`, which
-  rejects anything that is not RFC 8259 JSON, reorders every array in place (reverse, then rotate right
-  by `k mod n`), and serializes it back.
+  rejects anything that is not RFC 8259 JSON while building the document in the same pass, reorders
+  every array in place (reverse, then rotate right by `k mod n`), and returns the document, so it is
+  serialized back through `toByteBuffer()` as well.
 - `echo` reads the body through `Request.stream()` and returns it as a `ByteBuffer`, which the Netty
   module wraps into the response without copying.
 - `/static/*` is served by `HttpStaticFileHandler` (`server.static.dir=/data/static`,
@@ -45,9 +48,11 @@ port `8082` (`--h2c-port 8082`: prior knowledge, `Upgrade: h2c`, or plain HTTP/1
   preferred), with the original `Content-Type`, `Content-Encoding` and `Vary: Accept-Encoding`. A missing
   file falls through to the router, which answers 404.
 
-These need tinystruct 1.8.3 (`parseStrict`, `ByteBuffer` results; `setSharedInstance(true)` is from 1.8.2) and
-`tinystruct-netty-http-server` 1.1.19 (HTTP/2 listeners, `server.static.prefix` and pre-compressed
-static files) or later. `Benchmark` calls `setSharedInstance(true)`, so every request runs on the one
+These need tinystruct 1.8.5 (single-pass `parseStrict` and number parsing without exceptions;
+`Builder`/`Builders.toByteBuffer()` is from 1.8.4, `parseStrict` and `ByteBuffer` results from 1.8.3,
+`setSharedInstance(true)` from 1.8.2) and `tinystruct-netty-http-server` 1.1.21
+(writes `Struct` results with `toByteBuffer()`; HTTP/2 listeners, `server.static.prefix` and
+pre-compressed static files are from 1.1.19) or later. `Benchmark` calls `setSharedInstance(true)`, so every request runs on the one
 application instance instead of a per-session clone.
 
 Profiles not subscribed:
