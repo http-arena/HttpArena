@@ -180,11 +180,6 @@ fn two(app: App, r: http2.Raw, mut out: http2.Reply) {
     }
 }
 
-fn three(app: App, r: http2.Request) -> http2.Response {
-    let a = answer(app, r.path, || r.header("accept-encoding") ?? "")
-    http2.respond(a.status, a.headers, a.body.to_bytes())
-}
-
 fn main(root: Root) -> Result[(), dyn Error] {
     let data: List[Item] = arena.forever(json.decode(root.fs.read("dataset.json")?)?)
     let app = App { files: root.fs.under("static").cached(64000000), data }
@@ -198,7 +193,7 @@ fn main(root: Root) -> Result[(), dyn Error] {
     group g {
         g.go(|| server.serve_raw(tls, |r, mut out: http2.Reply| two(app, r, mut out)))
         g.go(|| server.serve_raw(plain, |r, mut out: http2.Reply| two(app, r, mut out)))
-        g.go(|| http3.server().serve_forever(quic, |r| three(app, r)))
+        g.go(|| http3.server().serve_raw(quic, |r, mut out: http2.Reply| two(app, r, mut out)))
     }
     Ok(())
 }

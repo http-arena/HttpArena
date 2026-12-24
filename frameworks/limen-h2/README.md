@@ -2,7 +2,7 @@
 
 [Limen](https://limen-lang.org) is a small compiled language in which a program reaches files, the network
 and the clock only through capabilities it was handed. This entry runs the HTTP/2 and HTTP/3
-servers of its standard library, `http2.serve_raw` and `http3.serve_forever`. HPACK, QPACK, flow control and
+servers of its standard library, `http2.serve_raw` and `http3.serve_raw`. HPACK, QPACK, flow control and
 QUIC are written in Limen, so it is typed `engine`. The TLS handshakes are OpenSSL's.
 
 | Port | Listener | Profiles |
