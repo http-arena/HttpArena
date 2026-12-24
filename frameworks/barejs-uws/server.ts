@@ -145,7 +145,7 @@ function buildApp(options: { compressJson?: boolean } = {}) {
       (dot > 0 && STATIC_MIME[name.slice(dot + 1)]) || "application/octet-stream";
 
     // Standard rule allows selecting pre-compressed .br/.gz variants on disk off Accept-Encoding
-    const encoding = pickPrecompressedEncoding(ctx.getHeader("accept-encoding"));
+    const encoding = pickPrecompressedEncoding(ctx.req.headers.get("accept-encoding"));
     if (encoding) {
       const encodedPath = `/data/static/${name}${encoding === "br" ? ".br" : ".gz"}`;
       try {
