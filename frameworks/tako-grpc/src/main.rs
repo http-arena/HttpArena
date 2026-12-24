@@ -1,9 +1,7 @@
 use prost::Message;
+use tako::TlsCert;
 use tako::grpc::{GrpcRequest, GrpcResponse};
 use tako::router::Router;
-use tako::types::BoxError;
-use tako::{Server, TlsCert};
-use tokio::net::TcpListener;
 
 const CERT: &str = "/certs/server.crt";
 const KEY: &str = "/certs/server.key";
@@ -34,17 +32,24 @@ fn router() -> Router {
     router
 }
 
-#[tokio::main]
-async fn main() -> Result<(), BoxError> {
-    let server = Server::builder().tls(TlsCert::pem_paths(CERT, KEY)).build();
-    let h2c = TcpListener::bind("0.0.0.0:8080").await?;
-    let mut handles = vec![server.try_spawn_h2c(h2c, router())?];
+fn main() -> std::io::Result<()> {
+    let mut handles = Vec::new();
     if std::path::Path::new(CERT).exists() && std::path::Path::new(KEY).exists() {
-        let h2 = TcpListener::bind("0.0.0.0:8443").await?;
-        handles.push(server.try_spawn_tls(h2, router())?);
+        let tls =
+            tako::build_rustls_server_config(&TlsCert::pem_paths(CERT, KEY), vec![b"h2".to_vec()])
+                .map_err(std::io::Error::other)?;
+        handles.push(tako::spawn_per_thread_tls_supervised(
+            "0.0.0.0:8443",
+            router(),
+            tls,
+            tako::PerThreadConfig::default(),
+        )?);
     }
-    for handle in handles {
-        handle.result().await?;
-    }
-    Ok(())
+    let result =
+        tako::serve_per_thread_h2c("0.0.0.0:8080", router(), tako::PerThreadConfig::default());
+    drop(handles);
+    result
 }
+
+#[global_allocator]
+static GLOBAL: tako::Jemalloc = tako::Jemalloc;

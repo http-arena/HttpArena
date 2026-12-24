@@ -2974,7 +2974,7 @@
   },
   "tako": {
     "dir": "tako",
-    "description": "Tako 2.7.1 on hyper and Tokio, default configuration. Plain HTTP/1.1 and WebSocket on :8080 run tako's per-thread server (one current-thread runtime per CPU, SO_REUSEPORT listeners, PerThreadConfig::default()); h2c (:8082), HTTP/1.1 and h2 over rustls (:8081, :8443) and HTTP/3 over quinn (:8443/udp) run tako's multi-thread Server. Routing, Path/Query/State/body extractors and the Json responder through the tako API, the compression plugin with default settings on the JSON routes, ServeDir with precompressed .br/.gz sidecars read from disk per request, WebSocketUpgrade for /ws, and deadpool-postgres for async-db.",
+    "description": "Tako 2.8.1 on hyper and Tokio, default configuration, jemalloc through tako's jemalloc feature as the allocator. Every listener runs on tako's per-thread workers (one current-thread runtime per CPU, SO_REUSEPORT): plain HTTP/1.1 and WebSocket on :8080 (serve_per_thread), h2c on :8082 (serve_per_thread_h2c), HTTP/1.1 and h2 over rustls on :8081 and :8443 (serve_per_thread_tls) and HTTP/3 over quinn on :8443/udp (try_spawn_h3_per_thread, one QUIC endpoint per worker). Routing, Path/Query/State/body extractors and the Json responder through the tako API, the compression plugin with default settings on the JSON routes, ServeDir with precompressed .br/.gz sidecars and its default memory cache that re-checks each file with a stat per request, Json<serde_json::Value> for the JSON round-trip, WebSocketUpgrade for /ws, and deadpool-postgres for async-db.",
     "repo": "https://github.com/rust-dd/tako",
     "type": "emerging",
     "engine": "hyper",
@@ -3004,7 +3004,7 @@
       },
       {
         "dir": "tako-grpc",
-        "description": "Tako 2.7.1 gRPC: benchmark.BenchmarkService/GetSum as a plain tako route with the GrpcRequest extractor and GrpcResponse responder, prost messages. h2c on :8080 and h2 over rustls on :8443, both on tako's multi-thread Server with default configuration.",
+        "description": "Tako 2.8.1 gRPC: benchmark.BenchmarkService/GetSum as a plain tako route with the GrpcRequest extractor and GrpcResponse responder, prost messages, jemalloc through tako's jemalloc feature as the allocator. h2c on :8080 (serve_per_thread_h2c) and h2 over rustls on :8443 (serve_per_thread_tls), both on tako's per-thread workers (one current-thread runtime per CPU, SO_REUSEPORT) with default configuration.",
         "repo": "https://github.com/rust-dd/tako",
         "type": "emerging",
         "engine": "hyper",
