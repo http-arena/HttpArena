@@ -5,26 +5,10 @@
     "h1": {
       "tool": "http11probe",
       "version": "d91311d",
-      "passed": 161,
+      "passed": 166,
       "total": 170,
-      "warnings": 28,
+      "warnings": 25,
       "failed": [
-        {
-          "id": "RFC9110-5.4-DUPLICATE-HOST",
-          "test": "Duplicate Host headers with different values must be rejected",
-          "expected": "400",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a73.2",
-          "level": "Must"
-        },
-        {
-          "id": "COMP-DUPLICATE-HOST-SAME",
-          "test": "Duplicate Host headers with identical values must be rejected",
-          "expected": "400",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a73.2",
-          "level": "Must"
-        },
         {
           "id": "COMP-HOST-WITH-USERINFO",
           "test": "Host header with userinfo (user@host) must be rejected",
@@ -40,32 +24,6 @@
           "got": "200, connection left open",
           "rfc": "RFC 9112 \u00a73.2",
           "level": "Must"
-        },
-        {
-          "id": "COMP-CHUNKED-TRAILER-VALID",
-          "test": "Valid chunked body with trailer field should be accepted",
-          "expected": "2xx + echo",
-          "got": "200, connection closed",
-          "rfc": "RFC 9112 \u00a77.1.2",
-          "level": "Must",
-          "note": "Echo mismatch: expected \"hello\", got \"helloHTTP/1.1 400 Bad Request Connectio...\""
-        },
-        {
-          "id": "COMP-NO-1XX-HTTP10",
-          "test": "Server must not send 1xx responses to an HTTP/1.0 client",
-          "expected": "non-1xx response",
-          "got": "100, connection closed",
-          "rfc": "RFC 9110 \u00a715.2",
-          "level": "Must"
-        },
-        {
-          "id": "COMP-HEAD-CL-MATCHES-GET",
-          "test": "Content-Length in a HEAD response, if sent, must equal the length of the GET response content",
-          "expected": "HEAD Content-Length absent or equal to GET content length",
-          "got": "200, connection left open",
-          "rfc": "RFC 9110 \u00a78.6",
-          "level": "Must",
-          "note": "HEAD Content-Length 0, but GET content is 7 octets"
         },
         {
           "id": "SMUG-MULTIPLE-HOST-COMMA",
@@ -87,7 +45,7 @@
     "h2": {
       "tool": "h2spec",
       "version": "2.6.0",
-      "passed": 143,
+      "passed": 144,
       "total": 146,
       "failed": [
         {
@@ -101,12 +59,6 @@
           "test": "Sends multiple WINDOW_UPDATE frames increasing the flow control window to above 2^31-1 on a stream",
           "expected": "RST_STREAM Frame (Error Code: FLOW_CONTROL_ERROR)",
           "got": "RST_STREAM Frame (length:4, flags:0x00, stream_id:1)"
-        },
-        {
-          "id": "http2/7/1",
-          "test": "Sends a GOAWAY frame with unknown error code",
-          "expected": "Connection closed or PING Frame (length:8, flags:0x01, stream_id:0, opaque_data:h2spec\\x00\\x00)",
-          "got": "Error: read tcp 127.0.0.1:52304->127.0.0.1:8082: read: connection reset by peer"
         }
       ],
       "listeners": {
@@ -123,7 +75,7 @@
           ]
         },
         "h2c": {
-          "passed": 143,
+          "passed": 144,
           "total": 146,
           "failed": [
             {
@@ -137,12 +89,6 @@
               "test": "Sends multiple WINDOW_UPDATE frames increasing the flow control window to above 2^31-1 on a stream",
               "expected": "RST_STREAM Frame (Error Code: FLOW_CONTROL_ERROR)",
               "got": "RST_STREAM Frame (length:4, flags:0x00, stream_id:1)"
-            },
-            {
-              "id": "http2/7/1",
-              "test": "Sends a GOAWAY frame with unknown error code",
-              "expected": "Connection closed or PING Frame (length:8, flags:0x01, stream_id:0, opaque_data:h2spec\\x00\\x00)",
-              "got": "Error: read tcp 127.0.0.1:52304->127.0.0.1:8082: read: connection reset by peer"
             }
           ]
         }
