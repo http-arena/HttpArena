@@ -1,63 +1,53 @@
-use std::{collections::TryReserveError, fs, io, path::Path};
+use sark::json;
+use std::path;
 
-use o3::buffer::storage::Shared;
-use sark::http::payload::response::exact::Overflow;
-use sark_json::parsing::Decode;
-
-use crate::model::Item;
-
-pub(crate) const LIMIT: usize = 50;
-
-#[derive(Debug)]
-pub enum Error {
-    Read(io::Error),
-    Reserve(TryReserveError),
-    Storage(o3::alloc::Exhausted),
-    Json(sark_json::parsing::Error<'static>),
-    Size(Overflow),
-    Empty,
+#[derive(sark::Decode, sark::Encode)]
+struct Rating {
+    score: u64,
+    count: u64,
 }
 
-#[derive(Debug)]
-#[sark_json::json(ordered)]
-struct Source {
-    #[field(seq, nested)]
-    items: Vec<Item>,
+#[derive(sark::Decode, sark::Encode)]
+struct Item {
+    id: u64,
+    name: String,
+    category: String,
+    price: u64,
+    quantity: u64,
+    active: bool,
+    tags: Vec<String>,
+    rating: Rating,
 }
 
-#[derive(Debug)]
-pub struct Dataset {
-    pub(crate) items: Vec<Item>,
-    pub(crate) bounds: [Bounds; LIMIT + 1],
+#[derive(sark::Encode)]
+struct Total<'a> {
+    #[json(flatten)]
+    item: &'a Item,
+    total: u64,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Bounds {
-    pub(crate) bytes: usize,
-    pub(crate) multiplier: u64,
+#[derive(sark::Encode)]
+pub(crate) struct Page<I> {
+    items: I,
+    count: usize,
 }
+
+pub(crate) struct Dataset(Vec<Item>);
 
 impl Dataset {
-    pub fn load(path: &Path) -> Result<Self, Error> {
-        Self::from_json(fs::read(path).map_err(Error::Read)?)
+    pub(crate) fn open(path: &path::Path) -> sark::Result<Self> {
+        let text = std::fs::read(path)?;
+        Ok(Self(json::Reader::parse(&text)?))
     }
 
-    pub fn from_json(mut input: Vec<u8>) -> Result<Self, Error> {
-        let len = input.len();
-        input.try_reserve(10).map_err(Error::Reserve)?;
-        input.resize(len + 10, 0);
-        input.copy_within(..len, 9);
-        input[..9].copy_from_slice(b"{\"items\":");
-        input[len + 9] = b'}';
-        let input = Shared::try_from(&mut input).map_err(Error::Storage)?;
-        let source = Source::decode(input).map_err(Error::Json)?;
-        if source.items.is_empty() {
-            return Err(Error::Empty);
+    pub(crate) fn page(&self, count: usize, m: u32) -> Page<impl sark::Encode> {
+        let items = self.0.iter().take(count);
+        Page {
+            count: items.len(),
+            items: json::Each(items.map(move |item| Total {
+                item,
+                total: item.price * item.quantity * u64::from(m),
+            })),
         }
-        let bounds = crate::json::bounds(&source.items).map_err(Error::Size)?;
-        Ok(Self {
-            items: source.items,
-            bounds,
-        })
     }
 }

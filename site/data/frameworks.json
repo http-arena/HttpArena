@@ -2666,19 +2666,17 @@
   },
   "sark": {
     "dir": "sark",
-    "description": "sark \u2014 Rust HTTP on the dope io_uring runtime: thread-per-core, zero-copy parsing, type-safe routing, cartel-pg for Postgres. No serde, no tokio, no Arc/atomic.",
+    "description": "Sark is a Rust web framework with typed routes for HTTP/1.1, HTTP/2 and HTTP/3. It runs on Dope, a thread-per-core io_uring runtime.",
     "repo": "https://github.com/dope-rs/sark",
-    "type": "engine",
+    "type": "experimental",
     "engine": "io_uring",
-    "variants": [
-      {
-        "dir": "sark-gateway",
-        "description": "sark behind a stock Caddy edge (TLS + h2/h3) \u2014 gateway profiles. Caddy terminates TLS and serves static from disk; sark serves dynamic endpoints over TCP. No tokio, no Arc/atomic.",
-        "repo": "https://github.com/dope-rs/sark",
-        "type": "engine",
-        "engine": "io_uring"
-      }
-    ]
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
   },
   "servicestack": {
     "dir": "servicestack",

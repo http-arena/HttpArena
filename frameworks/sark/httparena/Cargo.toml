@@ -1,39 +1,21 @@
 [package]
+workspace = ".."
 name = "httparena-sark"
 version = "0.1.0"
+autolib = false
 edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-dope.workspace = true
-dope-fiber.workspace = true
-dope-tls.workspace = true
-dope-quic.workspace = true
+clap.workspace = true
+fiber.workspace = true
 o3.workspace = true
-sark.workspace = true
-sark-fiber.workspace = true
-sark-h1.workspace = true
-sark-ws.workspace = true
-sark-h2.workspace = true
-sark-h3.workspace = true
-sark-grpc.workspace = true
-sark-json.workspace = true
+pg = { package = "cartel-pg", version = "=0.51.0" }
 prost.workspace = true
-cartel-pg.workspace = true
-cartel-redis.workspace = true
+redis = { package = "cartel-redis", version = "=0.51.0" }
+sark.workspace = true
+sark-grpc.workspace = true
 tent.workspace = true
-pin-project.workspace = true
-url.workspace = true
-percent-encoding.workspace = true
-getrandom.workspace = true
 
-[dev-dependencies]
-dope-test.workspace = true
-
-[lib]
-name = "httparena_sark"
-path = "src/lib.rs"
-
-[[bin]]
-name = "httparena-sark"
-path = "src/main.rs"
+[build-dependencies]
+sark-grpc-build.workspace = true

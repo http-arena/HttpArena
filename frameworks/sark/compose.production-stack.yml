@@ -1,0 +1,61 @@
+x-sidecar: &sidecar
+  network_mode: host
+  security_opt: [seccomp:unconfined]
+  ulimits:
+    memlock: -1
+    nofile: 1048576
+
+x-readiness: &readiness
+  interval: 30s
+  timeout: 2s
+  retries: 3
+  start_period: 30s
+  start_interval: 1s
+
+x-origins: &origins
+  command: ["http://127.0.0.1:8080"]
+
+services:
+  edge:
+    extends: { file: compose.gateway.yml, service: proxy }
+    volumes_from: ["server:ro"]
+    cpuset: ${GATEWAY_EDGE_CPUS:-0-21,64-85}
+    command: ["nginx", "-g", "daemon off; worker_processes ${GATEWAY_EDGE_WORKERS:-44};"]
+    volumes:
+      - ./production.conf:/etc/nginx/sark-routes.conf:ro
+      - ./production-upstream.conf:/etc/nginx/production-upstream.conf:ro
+    depends_on:
+      authsvc: { condition: service_healthy }
+      server: { condition: service_healthy }
+
+  server:
+    extends: { file: compose.gateway.yml, service: server }
+    <<: *origins
+    cpuset: ${GATEWAY_SERVER_CPUS:-29-31,93-95}
+    environment:
+      REDIS_URL: redis://127.0.0.1:6379
+    depends_on:
+      cache: { condition: service_healthy }
+
+  cache:
+    <<: *sidecar
+    image: redis:7-alpine
+    cpuset: ${GATEWAY_CACHE_CPUS:-22,86}
+    volumes:
+      - ${DATA_DIR:?}/redis-seed.txt:/seed.txt:ro
+      - ${DATA_DIR:?}/redis-entrypoint.sh:/entrypoint.sh:ro
+    entrypoint: [sh, /entrypoint.sh]
+    healthcheck:
+      <<: *readiness
+      test: [CMD, redis-cli, ping]
+
+  authsvc:
+    <<: *sidecar
+    build: ../_shared/authsvc
+    cpuset: ${GATEWAY_AUTH_CPUS:-23-28,87-92}
+    environment:
+      JWT_SECRET: httparena-bench-secret-do-not-use-in-production
+      AUTHSVC_LISTEN: 0.0.0.0:9090
+    healthcheck:
+      <<: *readiness
+      test: [CMD, wget, -qO-, "http://127.0.0.1:9090/_health"]

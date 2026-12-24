@@ -1,14 +1,19 @@
 {
   "display_name": "sark",
   "language": "Rust",
-  "type": "engine",
+  "type": "experimental",
+  "mode": "standard",
   "engine": "io_uring",
-  "description": "sark — Rust HTTP on the dope io_uring runtime: thread-per-core, zero-copy parsing, type-safe routing, cartel-pg for Postgres. No serde, no tokio, no Arc/atomic.",
+  "description": "Sark is a Rust web framework with typed routes for HTTP/1.1, HTTP/2 and HTTP/3. It runs on Dope, a thread-per-core io_uring runtime.",
   "repo": "https://github.com/dope-rs/sark",
-  "enabled": false,
+  "enabled": true,
+  "maintainers": [
+    "inq"
+  ],
   "tests": [
     "baseline",
     "limited-conn",
+    "json",
     "json-comp",
     "json-tls",
     "8gbit",
@@ -21,6 +26,9 @@
     "json-h2c",
     "baseline-h3",
     "static-h3",
+    "gateway-64",
+    "gateway-h3",
+    "production-stack",
     "unary-grpc",
     "unary-grpc-tls",
     "echo-ws",
@@ -28,9 +36,21 @@
     "echo-ws-limited",
     "latency-1m",
     "latency-10k",
-    "async"
+    "uneven-con",
+    "async",
+    "connections-1m"
   ],
-  "maintainers": [
-    "inq"
-  ]
+  "spec": [
+    "h1",
+    "h2",
+    "h3",
+    "ws"
+  ],
+  "resilience": true,
+  "completeness": {
+    "routing": true,
+    "middleware": true,
+    "request": true,
+    "response": true
+  }
 }
