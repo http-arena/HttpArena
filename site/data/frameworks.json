@@ -2037,6 +2037,20 @@
       "response": false
     }
   },
+  "nhttp": {
+    "dir": "nhttp",
+    "description": "nhttp: pure-Erlang HTTP/1.1, HTTP/2 and HTTP/3 server. One TLS listener serves h1 and h2 by ALPN and h3 over QUIC on the same port number. A cleartext listener serves h2c with prior knowledge.",
+    "repo": "https://github.com/nomasystems/nhttp",
+    "type": "emerging",
+    "engine": "nhttp",
+    "mode": "standard",
+    "completeness": {
+      "routing": false,
+      "middleware": false,
+      "request": false,
+      "response": true
+    }
+  },
   "nifra-bun": {
     "dir": "nifra-bun",
     "description": "Nifra's typed router and middleware on Bun's native HTTP server through app.listen(), with one reusePort process per available core.",
@@ -2614,6 +2628,20 @@
     "repo": "https://github.com/facebookincubator/roxygen",
     "type": "engine",
     "engine": "roxygen"
+  },
+  "runik": {
+    "dir": "runik",
+    "description": "A web framework for Odin. A contract in TypeSpec says what an API promises and which tables each operation may touch. Handlers run in a WebAssembly sandbox (wasmtime) on the event loops of core:http/server, one for each CPU. SQL stands in files and goes to Postgres through the asynchronous calls of libpq, prepared once for each connection. fortunes goes into a page written in Mustache, where every value is escaped. Tuned because core:http/server is in Odin since December 2026 and in no release yet, so the compiler is pinned to a commit of its main branch.",
+    "repo": "https://github.com/noppakorn-11417/runik",
+    "type": "experimental",
+    "engine": "core:http/server",
+    "mode": "tuned",
+    "completeness": {
+      "routing": true,
+      "middleware": false,
+      "request": false,
+      "response": false
+    }
   },
   "rust-epoll": {
     "dir": "rust-epoll",

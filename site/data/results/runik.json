@@ -1,0 +1,46 @@
+{
+  "framework": "runik",
+  "results": {
+    "async-db-1024": {
+      "framework": "runik",
+      "language": "Odin",
+      "rps": 291352,
+      "avg_latency": "3.52ms",
+      "p99_latency": "5.52ms",
+      "max_latency": "",
+      "cpu": "3232.9%",
+      "memory": "388MiB",
+      "connections": 1024,
+      "threads": 32,
+      "duration": "5s",
+      "pipeline": 1,
+      "bandwidth": "1.09GB/s",
+      "input_bw": "19.45MB/s",
+      "reconnects": 116049,
+      "status_2xx": 2913522,
+      "status_3xx": 0,
+      "status_4xx": 0,
+      "status_5xx": 0
+    },
+    "fortunes-1024": {
+      "framework": "runik",
+      "language": "Odin",
+      "rps": 162897,
+      "avg_latency": "6.29ms",
+      "p99_latency": "10.40ms",
+      "max_latency": "",
+      "cpu": "3178.9%",
+      "memory": "372MiB",
+      "connections": 1024,
+      "threads": 32,
+      "duration": "5s",
+      "pipeline": 1,
+      "bandwidth": "3.79GB/s",
+      "reconnects": 0,
+      "status_2xx": 814486,
+      "status_3xx": 0,
+      "status_4xx": 0,
+      "status_5xx": 0
+    }
+  }
+}
