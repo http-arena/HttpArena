@@ -1925,7 +1925,7 @@
   },
   "muro-http-cobol": {
     "dir": "muro-http-cobol",
-    "description": "HTCPCP coffee pot whose RFC 2324 decisions are a Muro book emitted to COBOL. GnuCOBOL 3.2 listens on 0.0.0.0:8080 with one process per CPU, SO_REUSEPORT, and a poll loop. Each response is computed from that request.",
+    "description": "HTCPCP coffee pot whose RFC 2324 decisions are a Muro book emitted to COBOL. GnuCOBOL 3.2 listens on 0.0.0.0:8080 with one process per CPU, SO_REUSEPORT, and an epoll loop. Each response is computed from that request.",
     "repo": "",
     "type": "emerging",
     "engine": ""
@@ -2035,6 +2035,20 @@
       "middleware": false,
       "request": true,
       "response": false
+    }
+  },
+  "nhttp": {
+    "dir": "nhttp",
+    "description": "nhttp: pure-Erlang HTTP/1.1, HTTP/2 and HTTP/3 server. One TLS listener serves h1 and h2 by ALPN and h3 over QUIC on the same port number. A cleartext listener serves h2c with prior knowledge.",
+    "repo": "https://github.com/nomasystems/nhttp",
+    "type": "emerging",
+    "engine": "nhttp",
+    "mode": "standard",
+    "completeness": {
+      "routing": false,
+      "middleware": false,
+      "request": false,
+      "response": true
     }
   },
   "nifra-bun": {
