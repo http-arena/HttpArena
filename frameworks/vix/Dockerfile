@@ -5,9 +5,8 @@ RUN apt-get -qq update && \
         ca-certificates curl git make gcc libc6-dev libpq-dev pkg-config && \
     rm -rf /var/lib/apt/lists/*
 
-# V 0.5.3 at commit 9118ffb, the compiler version this entry is built with.
-ARG V_COMMIT=9118ffbc1c261f04b065e324ad2abaa2f5e9ae72
-ARG VC_COMMIT=9002ea40aa64d6f2f1b110f4a37c61d433e571b7
+ARG V_COMMIT=7cc19909c5160e07fbf051df81a58bea12cb2ba5
+ARG VC_COMMIT=855973094fc33a1e916f154f2b42275f4396827e
 RUN git init -q /opt/v && cd /opt/v && \
     git remote add origin https://github.com/vlang/v && \
     git fetch --depth 1 origin ${V_COMMIT} && \
@@ -20,8 +19,7 @@ RUN git init -q /opt/v && cd /opt/v && \
     make local=1
 ENV PATH=/opt/v:$PATH
 
-# vix is pinned to the v0.3.1 release.
-ARG VIX_REF=95b756a8b84b4b96243aadf3330cbcf9ee110679
+ARG VIX_REF=5ee935c43b98f5f09d747d8b34113e33877d8110
 RUN mkdir -p /var/lib/v/vmodules && \
     git init -q /var/lib/v/vmodules/vix && cd /var/lib/v/vmodules/vix && \
     git remote add origin https://github.com/nunsez/vix && \
