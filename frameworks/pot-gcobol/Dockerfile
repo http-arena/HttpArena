@@ -1,0 +1,1 @@
+FROM ghcr.io/iladin/pot-gcobol@sha256:fca5b9f0972cc7c8a8a89766b1731e8d6a43b6e2a4ac5f633a031c888944c446
