@@ -1,0 +1,29 @@
+[package]
+name = "httparena-akio"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+akio = { version = "1.0.0", package = "akio-rs" }
+akio-http = "1.0.0"
+akio-deflate = "1.0.0"
+akio-h3 = "1.0.0"
+akio-grpc = "1.0.0"
+akio-protobuf = "1.0.0"
+askama = "0.12"
+itoa = "1"
+mimalloc = { version = "0.1", default-features = false }
+postgres = { version = "0.19", features = ["with-serde_json-1"] }
+redis = { version = "0.27", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["arbitrary_precision"] }
+
+[build-dependencies]
+akio-protobuf-build = "1.0.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
