@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import os from "node:os";
 import Handlebars from "handlebars";
 import { Pool } from "pg";
-import { BareJS, compress, type Context } from "barejs";
+import { BareJS, compress, staticFile, type Context } from "barejs";
 
 type Item = {
   id: number;
@@ -118,6 +118,9 @@ function buildApp(options: { compressJson?: boolean } = {}) {
   const renderFortunes = Handlebars.compile(fortunesSource);
   const RUNTIME_FORTUNE = "Additional fortune added at request time.";
 
+  // Built-in BareJS static file handler (disk validation per request, no URL rewrite allocation)
+  const bareStatic = staticFile("/data", { etag: false, cacheMetadata: false });
+
   const serveStatic = async (ctx: Context) => {
     const rawName = ctx.params.name || "";
     let name: string;
@@ -151,12 +154,15 @@ function buildApp(options: { compressJson?: boolean } = {}) {
       } catch {}
     }
 
-    try {
-      const bytes = await readFile(`/data/static/${name}`);
-      return ctx.bytes(bytes, type);
-    } catch {
-      return ctx.text("Not Found", 404);
+    const res = await bareStatic(ctx, () =>
+      new Response("Not Found", { status: 404, headers: { "content-type": "text/plain" } }),
+    );
+    if (res instanceof Response && res.headers.has("content-length")) {
+      const headers = new Headers(res.headers);
+      headers.delete("content-length");
+      return new Response(res.body, { status: res.status, headers });
     }
+    return res;
   };
 
   const jsonHandler = (ctx: Context) => {
