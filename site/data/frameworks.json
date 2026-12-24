@@ -2037,6 +2037,20 @@
       "response": false
     }
   },
+  "nhttp": {
+    "dir": "nhttp",
+    "description": "nhttp: pure-Erlang HTTP/1.1, HTTP/2 and HTTP/3 server. One TLS listener serves h1 and h2 by ALPN and h3 over QUIC on the same port number. A cleartext listener serves h2c with prior knowledge.",
+    "repo": "https://github.com/nomasystems/nhttp",
+    "type": "emerging",
+    "engine": "nhttp",
+    "mode": "standard",
+    "completeness": {
+      "routing": false,
+      "middleware": false,
+      "request": false,
+      "response": true
+    }
+  },
   "nifra-bun": {
     "dir": "nifra-bun",
     "description": "Nifra's typed router and middleware on Bun's native HTTP server through app.listen(), with one reusePort process per available core.",
@@ -2290,6 +2304,20 @@
     "repo": "https://github.com/elixir-plug/plug_cowboy",
     "type": "flagship",
     "engine": "Cowboy",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
+  "plug-muro": {
+    "dir": "plug-muro",
+    "description": "Plug on the MuroPlug adapter without Phoenix. Routing through Plug.Router, Jason JSON encoding, response compression through MuroPlug, static files through Plug.Static, WebSocket echo through WebSock.",
+    "repo": "https://github.com/murolang/muro_plug",
+    "type": "experimental",
+    "engine": "MuroPlug",
     "mode": "standard",
     "completeness": {
       "routing": true,
