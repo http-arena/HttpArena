@@ -262,7 +262,7 @@ function buildApp() {
 
   // Compliance route (/spec)
   app.get("/spec", () => "spec ok");
-  app.head("/spec", () => new Response(null, { status: 200, headers: { "content-type": "text/plain" } }));
+  app.head("/spec", () => new Response("spec ok", { status: 200, headers: { "content-type": "text/plain" } }));
   app.options("/spec", async (ctx: Context) => {
     await ctx.req.arrayBuffer();
     return new Response(null, {
