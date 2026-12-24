@@ -46,8 +46,9 @@ struct DatasetItem {
 @[heap]
 struct State {
 mut:
-	loop    &hub.Hub = unsafe { nil }
-	db      &pg.DB   = unsafe { nil }
+	loop    &hub.Pool = unsafe { nil }
+	shards  map[voidptr]&DelayShard
+	db      &pg.DB = unsafe { nil }
 	dataset []DatasetItem
 }
 
@@ -192,7 +193,7 @@ fn json_route(state &State) vix.Handler {
 // ws_route is the `echo-ws` family: every text frame goes back unchanged, which
 // is what gcannon's `--ws` counts. The socket runs on the hub, not on a worker.
 fn ws_route(state &State) vix.Handler {
-	return ws.new(state.loop, ws.WsHandler{
+	return ws.new(
 		on_message: fn (mut w ws.Ws, msg ws.WsMessage) {
 			if msg.text {
 				w.write_text_bytes(msg.data) or {}
@@ -200,7 +201,7 @@ fn ws_route(state &State) vix.Handler {
 				w.write_binary(msg.data) or {}
 			}
 		}
-	})
+	)
 }
 
 fn load_dataset(path string) ![]DatasetItem {
@@ -208,7 +209,7 @@ fn load_dataset(path string) ![]DatasetItem {
 	return json2.decode[[]DatasetItem](raw)!
 }
 
-fn build() !&vix.App {
+fn build(workers int) !&vix.App {
 	dataset_path := os.getenv_opt('DATASET') or { default_dataset }
 	dataset := load_dataset(dataset_path) or {
 		return error('http_arena: cannot read the dataset at ${dataset_path}: ${err}')
@@ -217,9 +218,16 @@ fn build() !&vix.App {
 		dataset: dataset
 	}
 	mut app := vix.new(state)
-	state.loop = app.hub()!
+	state.loop = app.hub(hub.HubOpts{
+		workers:   workers
+		user_data: voidptr(state)
+	})!
+	state.shards = map[voidptr]&DelayShard{}
+	new_delay_shards(mut state)
 	state.connect_db()
-	app.routes(fn [state] (mut r vix.Router) ! {
+	doc_key := json_doc_key(mut app)
+	app.routes(fn [state, doc_key] (mut r vix.Router) ! {
+		r.get('/delay/{ms}', delay_route(state))!
 		r.get('/baseline11', baseline)!
 		r.post('/baseline11', baseline_post)!
 		r.get('/spec', spec_get)!
@@ -234,7 +242,7 @@ fn build() !&vix.App {
 			g.use(gz)
 			g.get('/{count}', json_route(state))!
 		})!
-		r.post('/json', json_route_post)!
+		r.post('/json', json_route_post(doc_key))!
 		r.get('/fortunes', fortunes_route(state))!
 		r.get('/ws', ws_route(state))!
 	})!
@@ -242,12 +250,12 @@ fn build() !&vix.App {
 }
 
 fn main() {
-	mut app := build() or {
+	workers := env_workers()
+	mut app := build(workers) or {
 		eprintln(err.msg())
 		exit(1)
 	}
 	addr := os.getenv_opt('ADDR') or { default_addr }
-	workers := env_int('WORKERS', 0)
 	max_conns := env_int('MAX_CONNS', 0)
 	read_buffer := env_int('READ_BUFFER', 0)
 	body_buffer_max := env_int('BODY_BUFFER_MAX', default_body_buffer_max)
