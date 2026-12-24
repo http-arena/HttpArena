@@ -1,12 +1,11 @@
 # 26.13 by minor, not the floating 26 tag: the bench host builds against whatever node:26 it has
-# cached, and the compression middleware's reused brotli encoder needs Node 26.11 or later, where an
-# encoder reset keeps its parameters (before that it reverts to the default quality and the
-# framework falls back to building an encoder per reply).
+# cached.
 FROM node:26.13-trixie-slim AS build
 WORKDIR /app
-COPY package.json .
+# Exact versions, and the lockfile for what they bring along.
+COPY package.json package-lock.json ./
 # @morojs/engine ships prebuilt binaries, so no toolchain is needed here
-RUN npm install --omit=dev --no-audit --no-fund
+RUN npm ci --omit=dev --no-audit --no-fund
 
 FROM node:26.13-trixie-slim
 WORKDIR /app

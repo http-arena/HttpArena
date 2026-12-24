@@ -36,6 +36,8 @@
     "fortunes",
     "baseline-h2",
     "static-h2",
+    "baseline-h3",
+    "static-h3",
     "baseline-h2c",
     "json-h2c",
     "connections-1m"
@@ -43,6 +45,7 @@
   "spec": [
     "h1",
     "h2",
+    "h3",
     "ws"
   ],
   "resilience": true,
