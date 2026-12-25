@@ -373,8 +373,8 @@
     (ret xsrv::ConnPool)
     (body
       (if (get sh use_uring)
-        (then (ret (call xsrv::pool_new_uring lfd (get sh sig_fd) 1024))))
-      (ret (call xsrv::pool_new_sized lfd (get sh sig_fd) 1024 16384 32768))))
+        (then (ret (call xsrv::pool_new_uring lfd (get sh sig_fd) 2048))))
+      (ret (call xsrv::pool_new_sized lfd (get sh sig_fd) 2048 2048 4096))))
 
   (fn make_worker_scratch
     (params)
