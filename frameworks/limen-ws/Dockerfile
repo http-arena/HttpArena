@@ -1,7 +1,7 @@
 FROM debian:trixie-slim AS build
 
-ARG LIMEN_VERSION=0.9.19
-ARG LIMEN_SHA256=7413d4e63d191fb7f55ed86d8b960aa3e1a0b751f59782e0f26e1d61f5b030fe
+ARG LIMEN_VERSION=0.9.20
+ARG LIMEN_SHA256=d7032a9bb2cef413e29478b23ee4a5ffe9184cde156f4fb2d420662fb74fe9dd
 
 RUN apt-get -qq update && \
     apt-get -qy install --no-install-recommends ca-certificates curl gcc libc6-dev && \
