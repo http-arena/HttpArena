@@ -204,9 +204,13 @@ fn answer(app: App, r: http.Raw, mut out: http.Reply) {
             _ => plain(mut out, 400, "a count is a whole number"),
         }
     } else if before_query(path) == "/json" && post {
-        match (json.parse(r.body), number(path, 107)) {
-            (Ok(v), Some(k)) => out.send(200, "application/json", json.stringify(reorder(v, k))),
-            _ => plain(mut out, 400, "not JSON, or no k"),
+        let made = arena.run(|| match (json.parse(r.body), number(path, 107)) {
+            (Ok(v), Some(k)) => Some(json.stringify(reorder(v, k))),
+            _ => None,
+        })
+        match made {
+            Some(text) => out.send(200, "application/json", text),
+            None => plain(mut out, 400, "not JSON, or no k"),
         }
     } else if path == "/echo" && post {
         out.send(200, "application/octet-stream", r.body)
