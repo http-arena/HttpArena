@@ -6,9 +6,9 @@
 //!
 //! Listeners in standalone mode:
 //! * 8080/tcp: HTTP/1.1 + HTTP/2 prior knowledge, WebSocket echo (`/ws`), gRPC h2c.
-//! * 8082/tcp: HTTP/2 cleartext prior knowledge (h2c).
+//! * 8082/tcp: HTTP/2 cleartext prior knowledge (h2c, dedicated engine with connection cap).
 //! * 8081/tcp: HTTP/1.1 over TLS (ALPN `http/1.1`).
-//! * 8443/tcp: HTTP/2 over TLS (ALPN `h2`, `http/1.1`), gRPC over TLS.
+//! * 8443/tcp: HTTP/2 over TLS (ALPN `h2`), gRPC over TLS.
 //! * 8443/udp: HTTP/3 over akio's own QUIC.
 //! * 9000/tcp: opt-in TLS hardening listener (`/certs-tls`, live certificate reload via `CertStore`).
 //!
@@ -16,17 +16,21 @@
 //! and `production-stack`.
 
 use std::{
+    collections::HashMap,
     net::SocketAddr,
-    sync::{Arc, OnceLock},
+    os::fd::AsRawFd,
+    path::Path,
+    sync::{Arc, Mutex, OnceLock},
     time::Duration,
 };
 
 use akio::{
-    Backend, Engine, Listener, Scheduling, UringConfig, WorkStealingConfig,
+    Backend, Config, Engine, Listener, Scheduling, UringConfig, WorkStealingConfig,
     tls::{CertStore, Certificate, CertifiedKey, PrivateKey, ServerConfig, Tls},
 };
 use akio_http::{
-    Context, HttpConfig, Router, Streaming, WsOptions,
+    BodyEvent, BodyStream, Context, H2Config, HttpConfig, Method, Router, Service, Streaming,
+    Version, WsOptions,
     client::{Client, ClientOptions},
     files::Files,
     json, json_key, json_object,
@@ -67,6 +71,60 @@ struct Item {
 
 static DATASET: OnceLock<Vec<Item>> = OnceLock::new();
 
+struct LargeStatic {
+    bytes: Arc<Vec<u8>>,
+    mime: &'static str,
+    len_str: String,
+}
+
+static LARGE_STATIC: OnceLock<HashMap<String, LargeStatic>> = OnceLock::new();
+
+fn mime_for_ext(name: &str) -> &'static str {
+    match Path::new(name).extension().and_then(|e| e.to_str()) {
+        Some("js") => "application/javascript; charset=utf-8",
+        Some("css") => "text/css; charset=utf-8",
+        Some("html") | Some("htm") => "text/html; charset=utf-8",
+        Some("json") => "application/json",
+        Some("svg") => "image/svg+xml",
+        Some("webp") => "image/webp",
+        Some("woff2") => "font/woff2",
+        _ => "application/octet-stream",
+    }
+}
+
+fn load_large_static() -> HashMap<String, LargeStatic> {
+    let mut map = HashMap::new();
+    let Ok(entries) = std::fs::read_dir("/data/static") else {
+        return map;
+    };
+    for ent in entries.flatten() {
+        let path = ent.path();
+        let Ok(meta) = ent.metadata() else { continue };
+        if !meta.is_file() || meta.len() <= 64 << 10 {
+            continue;
+        }
+        let Some(name) = ent.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        if name.ends_with(".br") || name.ends_with(".gz") || name.ends_with(".zst") {
+            continue;
+        }
+        if let Ok(bytes) = std::fs::read(&path) {
+            let len_str = bytes.len().to_string();
+            let mime = mime_for_ext(&name);
+            map.insert(
+                name,
+                LargeStatic {
+                    bytes: Arc::new(bytes),
+                    mime,
+                    len_str,
+                },
+            );
+        }
+    }
+    map
+}
+
 fn load_dataset() -> Vec<Item> {
     let path = std::env::var("DATASET_PATH").unwrap_or_else(|_| "/data/dataset.json".into());
     std::fs::read(path)
@@ -75,8 +133,66 @@ fn load_dataset() -> Vec<Item> {
         .unwrap_or_default()
 }
 
+/// Binds a TCP listener with bounded `SO_SNDBUF`, `TCP_USER_TIMEOUT`, and a large
+/// listen backlog (inherited by accepted sockets). Bounding `SO_SNDBUF` and setting
+/// `TCP_USER_TIMEOUT` ensures slow/stalled peers cannot pin kernel socket buffers
+/// indefinitely and are reaped promptly.
+#[cfg(target_os = "linux")]
+fn bind_bounded_tcp(
+    addr: SocketAddr,
+    sndbuf: i32,
+    user_timeout_ms: u32,
+    backlog: i32,
+) -> std::io::Result<std::net::TcpListener> {
+    const SOL_SOCKET: i32 = 1;
+    const SO_SNDBUF: i32 = 7;
+    const IPPROTO_TCP: i32 = 6;
+    const TCP_USER_TIMEOUT: i32 = 18;
+    unsafe extern "C" {
+        fn setsockopt(
+            socket: i32,
+            level: i32,
+            name: i32,
+            value: *const std::ffi::c_void,
+            option_len: u32,
+        ) -> i32;
+        fn listen(socket: i32, backlog: i32) -> i32;
+    }
+    let l = std::net::TcpListener::bind(addr)?;
+    let fd = l.as_raw_fd();
+    unsafe {
+        let _ = setsockopt(
+            fd,
+            SOL_SOCKET,
+            SO_SNDBUF,
+            (&raw const sndbuf).cast(),
+            std::mem::size_of::<i32>() as u32,
+        );
+        let _ = setsockopt(
+            fd,
+            IPPROTO_TCP,
+            TCP_USER_TIMEOUT,
+            (&raw const user_timeout_ms).cast(),
+            std::mem::size_of::<u32>() as u32,
+        );
+        let _ = listen(fd, backlog);
+    }
+    Ok(l)
+}
+
 fn query_i64(ctx: &Context, name: &str) -> Option<i64> {
     ctx.req().query_param(name)?.trim().parse().ok()
+}
+
+/// Rejects malformed `Host` headers (userinfo, path, or comma-separated multiple hosts) per RFC 9110 §7.2.
+fn validate_host(ctx: &mut Context, next: &dyn Service) {
+    if let Some(host) = ctx.req().headers.get("host") {
+        if host.as_bytes().iter().any(|&b| matches!(b, b'@' | b'/' | b',')) {
+            ctx.respond(Response::text(400, "Bad Request").header("Connection", "close"));
+            return;
+        }
+    }
+    next.call(ctx);
 }
 
 fn baseline(ctx: &mut Context) {
@@ -176,9 +292,131 @@ fn json_round_trip(ctx: &mut Context) {
     }
 }
 
-fn echo(ctx: &mut Context) {
+fn echo_buffered(ctx: &mut Context) {
     let body = ctx.body().to_vec();
     ctx.bytes(200, "application/octet-stream", body);
+}
+
+/// Streams the request body straight back with backpressure and a 128 KiB cap so
+/// chunked/large uploads never buffer whole bodies in memory.
+fn echo_stream(ctx: &mut Context) {
+    if !ctx.body_streams() {
+        let body = ctx.body().to_vec();
+        ctx.bytes(200, "application/octet-stream", body);
+        return;
+    }
+    if !ctx.limit_body(128 << 10) {
+        return;
+    }
+    let mut head = Response::new(200).header("Content-Type", "application/octet-stream");
+    if let Some(cl) = ctx.req().headers.get("content-length") {
+        let cl = cl.trim();
+        if !cl.is_empty() && cl.bytes().all(|b| b.is_ascii_digit()) {
+            head = head.header("Content-Length", cl);
+        }
+    }
+    let reads = ctx.body_reads();
+    let Some(stream) = ctx.stream_head(head) else {
+        return;
+    };
+    let mut stream = Some(stream);
+    ctx.on_body(move |_ctx, ev| match ev {
+        BodyEvent::Chunk(data) => {
+            if let Some(s) = stream.as_ref() {
+                if s.write(data).is_err() {
+                    stream = None;
+                    return;
+                }
+                if s.queued_bytes() >= 4 << 10 {
+                    if let Some(r) = reads.as_ref() {
+                        r.hold(true);
+                        let r = r.clone();
+                        s.on_drain(move || r.hold(false));
+                    }
+                }
+            }
+        }
+        BodyEvent::End(_) => {
+            if let Some(s) = stream.take() {
+                s.finish();
+            }
+        }
+        BodyEvent::TooLarge => {
+            stream = None;
+        }
+    });
+}
+
+/// Streams a large plaintext static file in 4 KiB chunks paced by `on_drain`.
+/// Writing 4 KiB per syscall with bounded `SO_SNDBUF` keeps per-socket kernel
+/// `Send-Q` around 8 KiB instead of a 64 KiB loopback `sendfile` segment, and
+/// leaves unsent chunks in akio's queue so `write_timeout` reaps slow readers.
+fn pump_static(slot: Arc<Mutex<Option<BodyStream>>>, data: Arc<Vec<u8>>, mut off: usize) {
+    const CHUNK: usize = 4096;
+    let Some(stream) = slot.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        return;
+    };
+    while off < data.len() {
+        let end = (off + CHUNK).min(data.len());
+        if stream.write(&data[off..end]).is_err() {
+            return;
+        }
+        off = end;
+        if stream.queued_bytes() > 0 && off < data.len() {
+            let next_slot = slot.clone();
+            let d = data;
+            stream.on_drain(move || pump_static(next_slot, d, off));
+            *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(stream);
+            return;
+        }
+    }
+    stream.finish();
+}
+
+struct PlainStatic {
+    files: Files,
+}
+
+impl Service for PlainStatic {
+    fn call(&self, ctx: &mut Context) {
+        let req = ctx.req();
+        if req.method == Method::Get
+            && matches!(req.version, Version::Http11 | Version::Http10)
+            && req.headers.get("accept-encoding").is_none()
+            && req.headers.get("range").is_none()
+            && req.headers.get("if-none-match").is_none()
+            && req.headers.get("if-modified-since").is_none()
+            && req.headers.get("if-match").is_none()
+            && req.headers.get("if-unmodified-since").is_none()
+            && req.headers.get("if-range").is_none()
+        {
+            if let Some(path) = ctx.param("path") {
+                let name = path.trim_start_matches('/');
+                if let Some(entry) = LARGE_STATIC.get().and_then(|m| m.get(name)) {
+                    let head = Response::new(200)
+                        .header("Content-Type", entry.mime)
+                        .header("Content-Length", entry.len_str.as_str())
+                        .header("Accept-Ranges", "bytes");
+                    if let Some(stream) = ctx.stream_head(head) {
+                        let data = entry.bytes.clone();
+                        let first = data.len().min(4096);
+                        if stream.write(&data[..first]).is_ok() {
+                            if first < data.len() {
+                                let slot = Arc::new(Mutex::new(None));
+                                let next_slot = slot.clone();
+                                stream.on_drain(move || pump_static(next_slot, data, first));
+                                *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(stream);
+                            } else {
+                                stream.finish();
+                            }
+                        }
+                    }
+                    return;
+                }
+            }
+        }
+        self.files.call(ctx);
+    }
 }
 
 fn delay(ctx: &mut Context) {
@@ -219,6 +457,10 @@ fn spec_headers(ctx: &mut Context) {
 struct EchoWs;
 
 impl WsHandler for EchoWs {
+    fn on_open(&mut self, ws: &WsSender) {
+        let _ = ws.set_max_queued_bytes(Some(256 << 10));
+    }
+
     fn on_message_ref(&mut self, ws: &WsSender, msg: MessageRef<'_>) {
         let _ = match msg {
             MessageRef::Text(t) => ws.send_text(t),
@@ -227,7 +469,7 @@ impl WsHandler for EchoWs {
     }
 }
 
-fn build_app_router(db: Option<Arc<db::Db>>, tuned: bool) -> Router {
+fn build_app_router(db: Option<Arc<db::Db>>, tuned: bool, cache_large_files: bool) -> Router {
     let ws = WsOptions::default();
     let mut comp = Compress::default();
     comp.min_bytes = 200;
@@ -252,7 +494,7 @@ fn build_app_router(db: Option<Arc<db::Db>>, tuned: bool) -> Router {
         .get("/public/baseline", baseline)
         .get("/pipeline", pipeline)
         .post("/json", json_round_trip)
-        .post("/echo", echo)
+        .post("/echo", Streaming(echo_stream))
         .post("/parse", Streaming(parse::parse))
         .get("/delay/:ms", delay)
         .get("/fortunes", move |ctx: &mut Context| {
@@ -261,16 +503,26 @@ fn build_app_router(db: Option<Arc<db::Db>>, tuned: bool) -> Router {
         .get("/ws", move |ctx: &mut Context| {
             ctx.upgrade_websocket(EchoWs, &ws);
         })
-        .get(
-            "/static/*path",
-            Files::new("/data/static").max_cached_bytes(1 << 20).watch(true),
-        )
         .get("/spec", spec_get)
-        .post("/spec", echo)
+        .post("/spec", echo_buffered)
         .options("/spec", spec_options)
         .get("/spec/headers", spec_headers)
         .post("/spec/headers", spec_headers)
         .post("/benchmark.BenchmarkService/GetSum", grpc::server());
+
+    r = if cache_large_files {
+        r.get(
+            "/static/*path",
+            Files::new("/data/static").max_cached_bytes(1 << 20).watch(true),
+        )
+    } else {
+        r.get(
+            "/static/*path",
+            PlainStatic {
+                files: Files::new("/data/static").watch(true),
+            },
+        )
+    };
 
     if has_redis {
         let db_item = db.clone();
@@ -287,7 +539,7 @@ fn build_app_router(db: Option<Arc<db::Db>>, tuned: bool) -> Router {
                 db::me(ctx, &db_me);
             });
     }
-    r
+    r.layer(validate_host)
 }
 
 fn build_edge_router(client_cell: Arc<OnceLock<Client>>) -> Router {
@@ -347,6 +599,7 @@ fn start_tls_check_reloader(cert_path: &str, key_path: &str) -> Option<CertStore
 
 fn main() -> std::io::Result<()> {
     let _ = DATASET.set(load_dataset());
+    let _ = LARGE_STATIC.set(load_large_static());
 
     let mode = std::env::var("AKIO_MODE").unwrap_or_else(|_| "epoll-workstealing".into());
     let tuned = mode == "uring-eventloops";
@@ -368,20 +621,41 @@ fn main() -> std::io::Result<()> {
         }
     };
 
+    let mut engine_cfg = Config::default();
+    engine_cfg.backlog = 65535;
+    engine_cfg.read_buffer = 16 << 10;
+    engine_cfg.write_high_watermark = 64 << 10;
+    engine_cfg.max_queued_bytes = 4 << 20;
+    engine_cfg.write_timeout = Some(Duration::from_secs(2));
+
+    let mut h2_cfg = H2Config::default();
+    h2_cfg.max_body_bytes = 2 << 20;
+    h2_cfg.max_pending_bytes = 1 << 20;
+    h2_cfg.max_conn_pending_bytes = 4 << 20;
+
     let mut cfg = HttpConfig::default();
-    cfg.max_body_bytes = 32 << 20;
+    cfg.max_body_bytes = 2 << 20;
+    cfg.head_timeout = Some(Duration::from_secs(5));
+    cfg.body_timeout = Some(Duration::from_secs(5));
     cfg.encode_into_send_queue = true;
+    cfg.h2 = Some(h2_cfg);
 
     let mut cfg_h1 = cfg.clone();
     cfg_h1.h2 = None;
 
-    let any = |port: u16| SocketAddr::from(([0, 0, 0, 0], port));
+    let mut cfg_h2_only = cfg.clone();
+    cfg_h2_only.http1 = false;
 
-    let mut b = Engine::builder().io_threads(threads);
+    let any = |port: u16| SocketAddr::from(([0, 0, 0, 0], port));
 
     if is_edge {
         let client_cell: Arc<OnceLock<Client>> = Arc::new(OnceLock::new());
-        b = b.client_threads(threads);
+        let mut edge_cfg = Config::default();
+        edge_cfg.backlog = 65535;
+        let mut b = Engine::builder()
+            .config(edge_cfg)
+            .io_threads(threads)
+            .client_threads(threads);
         if let Some((certs, key)) = load_tls_pair("/certs/server.crt", "/certs/server.key") {
             let h2 = ServerConfig::builder(certs.clone(), key.clone())
                 .alpn(["h2", "http/1.1"])
@@ -410,21 +684,49 @@ fn main() -> std::io::Result<()> {
     let db = db::Db::from_env();
 
     if is_backend {
-        b = b.listen(
-            configure_tcp(Listener::tcp(any(8080)))
-                .serve(serve_with(cfg, build_app_router(db, tuned))),
-        );
-        let engine = b.build()?;
+        let engine = Engine::builder()
+            .config(engine_cfg)
+            .io_threads(threads)
+            .listen(
+                configure_tcp(Listener::tcp(any(8080)))
+                    .serve(serve_with(cfg, build_app_router(db, tuned, false))),
+            )
+            .build()?;
         return engine.run();
     }
 
-    // Standalone mode: all ports in one process.
-    for port in [8080, 8082] {
-        b = b.listen(
-            configure_tcp(Listener::tcp(any(port)))
-                .serve(serve_with(cfg.clone(), build_app_router(db.clone(), tuned))),
-        );
-    }
+    let mut b = Engine::builder().config(engine_cfg.clone()).io_threads(threads);
+
+    // Standalone mode: plaintext HTTP/1 + WS + gRPC h2c on :8080.
+    // Cap SO_SNDBUF (4 KiB -> kernel 8 KiB) and TCP_USER_TIMEOUT (2s) so slow-read
+    // and ws-pong-flood peers cannot pin kernel socket buffers or FIN-WAIT-1 orphans.
+    #[cfg(target_os = "linux")]
+    let plain_listener =
+        Listener::tcp_from_std(bind_bounded_tcp(any(8080), 4096, 2000, 65535)?);
+    #[cfg(not(target_os = "linux"))]
+    let plain_listener = Listener::tcp(any(8080));
+    b = b.listen(
+        configure_tcp(plain_listener)
+            .serve(serve_with(cfg.clone(), build_app_router(db.clone(), tuned, false))),
+    );
+
+    // Dedicated h2c prior-knowledge engine on :8082 with connection and pending-byte bounds
+    // so HTTP/2 floods stay isolated from :8080 and within memory limits.
+    let mut h2c_engine_cfg = engine_cfg;
+    h2c_engine_cfg.max_accepted_connections = 4096;
+    h2c_engine_cfg.max_pending_bytes = Some(128 << 20);
+    h2c_engine_cfg.write_high_watermark = 32 << 10;
+    let h2c_engine = Engine::builder()
+        .config(h2c_engine_cfg)
+        .io_threads(threads)
+        .listen(
+            configure_tcp(Listener::tcp(any(8082)))
+                .serve(serve_with(cfg_h2_only.clone(), build_app_router(db.clone(), tuned, true))),
+        )
+        .build()?;
+    std::thread::spawn(move || {
+        let _ = h2c_engine.run();
+    });
 
     if let Some((certs, key)) = load_tls_pair("/certs/server.crt", "/certs/server.key") {
         let h1 = ServerConfig::builder(certs.clone(), key.clone())
@@ -433,27 +735,34 @@ fn main() -> std::io::Result<()> {
         b = b.listen(
             configure_tcp(Listener::tcp(any(8081))).serve(Tls::server(
                 h1,
-                serve_with(cfg_h1.clone(), build_app_router(db.clone(), tuned)),
+                serve_with(cfg_h1.clone(), build_app_router(db.clone(), tuned, true)),
             )),
         );
 
         let h2 = ServerConfig::builder(certs.clone(), key.clone())
-            .alpn(["h2", "http/1.1"])
+            .alpn(["h2"])
             .build()?;
         b = b.listen(
             configure_tcp(Listener::tcp(any(8443))).serve(Tls::server(
                 h2,
-                serve_with(cfg.clone(), build_app_router(db.clone(), tuned)),
+                serve_with(cfg_h2_only, build_app_router(db.clone(), tuned, true)),
             )),
         );
 
+        // Dedicated UDP engine for HTTP/3 so read_buffer stays 64 KiB (required for UDP GRO).
         let quic = akio_h3::server_config(certs, key)
             .map_err(|e| std::io::Error::other(e.to_string()))?;
-        b = b.listen(
-            Listener::udp(any(8443))
-                .threads(threads)
-                .serve(akio_h3::serve(quic, build_app_router(db.clone(), tuned))),
-        );
+        let h3_engine = Engine::builder()
+            .io_threads(threads)
+            .listen(
+                Listener::udp(any(8443))
+                    .threads(threads)
+                    .serve(akio_h3::serve(quic, build_app_router(db.clone(), tuned, true))),
+            )
+            .build()?;
+        std::thread::spawn(move || {
+            let _ = h3_engine.run();
+        });
     }
 
     // Opt-in TLS hardening listener on port 9000 (/certs-tls with live rotation).
@@ -465,7 +774,7 @@ fn main() -> std::io::Result<()> {
         b = b.listen(
             configure_tcp(Listener::tcp(any(9000))).serve(Tls::server(
                 tls_check_cfg,
-                serve_with(cfg_h1, build_app_router(db, tuned)),
+                serve_with(cfg_h1, build_app_router(db, tuned, true)),
             )),
         );
     }
