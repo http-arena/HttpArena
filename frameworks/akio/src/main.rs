@@ -218,16 +218,6 @@ fn query_i64(ctx: &Context, name: &str) -> Option<i64> {
 }
 
 /// Rejects malformed `Host` headers (userinfo, path, or comma-separated multiple hosts) per RFC 9110 §7.2.
-fn validate_host(ctx: &mut Context, next: &dyn Service) {
-    if let Some(host) = ctx.req().headers.get("host") {
-        if host.as_bytes().iter().any(|&b| matches!(b, b'@' | b'/' | b',')) {
-            ctx.respond(Response::text(400, "Bad Request").header("Connection", "close"));
-            return;
-        }
-    }
-    next.call(ctx);
-}
-
 fn baseline(ctx: &mut Context) {
     let mut sum = query_i64(ctx, "a").unwrap_or(0) + query_i64(ctx, "b").unwrap_or(0);
     if !ctx.body().is_empty() {
@@ -506,10 +496,13 @@ impl WsHandler for EchoWs {
     }
 
     fn on_message_ref(&mut self, ws: &WsSender, msg: MessageRef<'_>) {
-        let _ = match msg {
+        let res = match msg {
             MessageRef::Text(t) => ws.send_text(t),
             MessageRef::Binary(b) => ws.send_binary(b),
         };
+        if res.is_err() {
+            ws.abort();
+        }
     }
 }
 
@@ -589,7 +582,7 @@ fn build_app_router(db: Option<Arc<db::Db>>, tuned: bool, cache_large_files: boo
                 db::me(ctx, &db_me);
             });
     }
-    r.layer(validate_host)
+    r
 }
 
 fn build_edge_router(client_cell: Arc<OnceLock<Client>>) -> Router {
@@ -647,6 +640,36 @@ fn start_tls_check_reloader(cert_path: &str, key_path: &str) -> Option<CertStore
     Some(store)
 }
 
+fn effective_cpus() -> usize {
+    let host = std::thread::available_parallelism().map_or(1, |n| n.get());
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(s) = std::fs::read_to_string("/sys/fs/cgroup/cpu.max") {
+            let mut parts = s.split_whitespace();
+            if let (Some(q), Some(p)) = (parts.next(), parts.next()) {
+                if let (Ok(quota), Ok(period)) = (q.parse::<u64>(), p.parse::<u64>()) {
+                    if period > 0 {
+                        let cpus = quota.div_ceil(period).max(1) as usize;
+                        return cpus.min(host);
+                    }
+                }
+            }
+        }
+        if let (Ok(qs), Ok(ps)) = (
+            std::fs::read_to_string("/sys/fs/cgroup/cpu/cpu.cfs_quota_us"),
+            std::fs::read_to_string("/sys/fs/cgroup/cpu/cpu.cfs_period_us"),
+        ) {
+            if let (Ok(quota), Ok(period)) = (qs.trim().parse::<i64>(), ps.trim().parse::<i64>()) {
+                if quota > 0 && period > 0 {
+                    let cpus = ((quota + period - 1) / period).max(1) as usize;
+                    return cpus.min(host);
+                }
+            }
+        }
+    }
+    host
+}
+
 fn main() -> std::io::Result<()> {
     let _ = DATASET.set(load_dataset());
     let _ = LARGE_STATIC.set(load_large_static());
@@ -659,7 +682,7 @@ fn main() -> std::io::Result<()> {
     let threads = std::env::var("AKIO_THREADS")
         .ok()
         .and_then(|t| t.parse().ok())
-        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
+        .unwrap_or_else(effective_cpus);
 
     let configure_tcp = |l: Listener| -> Listener {
         if tuned {

@@ -5,12 +5,12 @@ edition = "2024"
 publish = false
 
 [dependencies]
-akio = { version = "1.0.0", package = "akio-rs" }
-akio-http = "1.0.0"
-akio-deflate = "1.0.0"
-akio-h3 = "1.0.0"
-akio-grpc = "1.0.0"
-akio-protobuf = "1.0.0"
+akio = { package = "akio-rs", git = "https://github.com/lesismal/akio", rev = "8c77c09fb38372bbe24a4a4c998ea109b68a532e" }
+akio-http = { git = "https://github.com/lesismal/akio", rev = "8c77c09fb38372bbe24a4a4c998ea109b68a532e" }
+akio-deflate = { git = "https://github.com/lesismal/akio", rev = "8c77c09fb38372bbe24a4a4c998ea109b68a532e" }
+akio-h3 = { git = "https://github.com/lesismal/akio", rev = "8c77c09fb38372bbe24a4a4c998ea109b68a532e" }
+akio-grpc = { git = "https://github.com/lesismal/akio", rev = "8c77c09fb38372bbe24a4a4c998ea109b68a532e" }
+akio-protobuf = { git = "https://github.com/lesismal/akio", rev = "8c77c09fb38372bbe24a4a4c998ea109b68a532e" }
 askama = "0.12"
 itoa = "1"
 mimalloc = { version = "0.1", default-features = false }
@@ -20,7 +20,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
 
 [build-dependencies]
-akio-protobuf-build = "1.0.0"
+akio-protobuf-build = { git = "https://github.com/lesismal/akio", rev = "8c77c09fb38372bbe24a4a4c998ea109b68a532e" }
 
 [profile.release]
 opt-level = 3
