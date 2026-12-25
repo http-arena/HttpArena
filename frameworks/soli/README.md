@@ -24,6 +24,7 @@ Soli keeps the HTML of a view rendered again with identical plain data. The rows
 | `SOLI_COMPRESS` | `gzip` | compression is off by default |
 | `SOLI_COMPRESS_CACHE_MB` | `0` | no compressed body is kept |
 | `SOLI_MAX_CONNECTIONS` | `0` | the default cap, 20,000, is below what the profiles hold |
+| `SOLI_BODY_BUDGET_PER_IP_BYTES` | `0` | by default one address may hold 32 MiB of request bodies at once, below what 4,096 connections from one address send; the cap on the total stays at its default, 128 MiB |
 | `SOLI_WS_MAX_CONNECTIONS`, `SOLI_WS_MAX_CONNECTIONS_PER_IP` | `0` | the default caps are 10,000, and 64 for one address |
 | `SOLI_WS_MAX_MESSAGES_PER_SEC` | `0` | by default a socket that sustains over 100 messages a second is closed |
 | `SOLI_TLS_CERT`, `SOLI_TLS_KEY`, `SOLI_TLS_PORT` | the mounted pair, `8081` | the HTTPS listener |
