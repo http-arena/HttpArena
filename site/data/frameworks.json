@@ -1706,7 +1706,7 @@
       },
       {
         "dir": "limen-h2",
-        "description": "HTTP/2 over TLS and in clear text (`http2.serve_raw`) and HTTP/3 (`http3.listen`) of Limen's standard library: HPACK, QPACK, flow control and QUIC are written in Limen, TLS is OpenSSL's.",
+        "description": "HTTP/2 over TLS and in clear text (`http2.serve_raw`) and HTTP/3 (`http3.serve_raw`) of Limen's standard library: HPACK, QPACK, flow control and QUIC are written in Limen, TLS is OpenSSL's.",
         "repo": "https://github.com/alfonsocampodonico/limen-lang",
         "type": "engine",
         "engine": "limen",

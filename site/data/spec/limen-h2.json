@@ -5,94 +5,19 @@
     "h2": {
       "tool": "h2spec",
       "version": "2.6.0",
-      "passed": 142,
+      "passed": 146,
       "total": 146,
-      "failed": [
-        {
-          "id": "http2/5.1/12",
-          "test": "closed: Sends a HEADERS frame",
-          "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or Connection closed",
-          "got": "RST_STREAM Frame (length:4, flags:0x00, stream_id:1)"
-        },
-        {
-          "id": "http2/5.1.1/2",
-          "test": "Sends stream identifier that is numerically smaller than previous",
-          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-          "got": "RST_STREAM Frame (length:4, flags:0x00, stream_id:3)"
-        },
-        {
-          "id": "http2/5.3.1/1",
-          "test": "Sends HEADERS frame that depends on itself",
-          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-          "got": "DATA Frame (length:12, flags:0x01, stream_id:1)"
-        },
-        {
-          "id": "http2/5.3.1/2",
-          "test": "Sends PRIORITY frame that depend on itself",
-          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-          "got": "Timeout"
-        }
-      ],
+      "failed": [],
       "listeners": {
         "tls": {
-          "passed": 142,
+          "passed": 146,
           "total": 146,
-          "failed": [
-            {
-              "id": "http2/5.1/12",
-              "test": "closed: Sends a HEADERS frame",
-              "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or Connection closed",
-              "got": "RST_STREAM Frame (length:4, flags:0x00, stream_id:1)"
-            },
-            {
-              "id": "http2/5.1.1/2",
-              "test": "Sends stream identifier that is numerically smaller than previous",
-              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-              "got": "RST_STREAM Frame (length:4, flags:0x00, stream_id:3)"
-            },
-            {
-              "id": "http2/5.3.1/1",
-              "test": "Sends HEADERS frame that depends on itself",
-              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-              "got": "DATA Frame (length:12, flags:0x01, stream_id:1)"
-            },
-            {
-              "id": "http2/5.3.1/2",
-              "test": "Sends PRIORITY frame that depend on itself",
-              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-              "got": "Timeout"
-            }
-          ]
+          "failed": []
         },
         "h2c": {
-          "passed": 142,
+          "passed": 146,
           "total": 146,
-          "failed": [
-            {
-              "id": "http2/5.1/12",
-              "test": "closed: Sends a HEADERS frame",
-              "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or Connection closed",
-              "got": "RST_STREAM Frame (length:4, flags:0x00, stream_id:1)"
-            },
-            {
-              "id": "http2/5.1.1/2",
-              "test": "Sends stream identifier that is numerically smaller than previous",
-              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-              "got": "RST_STREAM Frame (length:4, flags:0x00, stream_id:3)"
-            },
-            {
-              "id": "http2/5.3.1/1",
-              "test": "Sends HEADERS frame that depends on itself",
-              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-              "got": "DATA Frame (length:12, flags:0x01, stream_id:1)"
-            },
-            {
-              "id": "http2/5.3.1/2",
-              "test": "Sends PRIORITY frame that depend on itself",
-              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-              "got": "Timeout"
-            }
-          ]
+          "failed": []
         }
       }
     }
