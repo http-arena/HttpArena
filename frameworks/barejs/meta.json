@@ -10,7 +10,7 @@
     "response": true
   },
   "engine": "bun",
-  "description": "JIT-specialized web framework for Bun with zero-allocation context pooling, built-in compression middleware, static file handler, and native WebSocket routing.",
+  "description": "JIT-specialized web framework for Bun with built-in compression middleware, static file handler, and native WebSocket routing.",
   "repo": "https://github.com/xarhang/bareJS",
   "website": "https://xarhang.github.io/bareJS/",
   "enabled": true,

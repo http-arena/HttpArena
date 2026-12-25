@@ -1,12 +1,12 @@
 # barejs
 
-High-performance JIT-specialized web framework for Bun with zero-allocation context pooling, built-in compression middleware, static file handler, and native WebSocket support.
+High-performance JIT-specialized web framework for Bun with built-in compression middleware, static file handler, and native WebSocket support.
 
 ## Stack
 
 - **Language:** TypeScript
 - **Runtime:** Bun 1.5.0
-- **Framework:** [BareJS](https://github.com/xarhang/bareJS) 0.3.11
+- **Framework:** [BareJS](https://github.com/xarhang/bareJS) 0.3.12
 - **Server:** `app.listen()` from `barejs`, running on Bun's native HTTP server with one `reusePort` worker process per available CPU core
 - **Templates:** Handlebars (`views/fortunes.hbs`)
 
