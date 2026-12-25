@@ -8,11 +8,12 @@ rust-version.workspace = true
 
 [dependencies]
 clap.workspace = true
+dope-tls.workspace = true
 fiber.workspace = true
 o3.workspace = true
-pg = { package = "cartel-pg", version = "=0.51.0" }
+pg = { package = "cartel-pg", version = "=0.52.0" }
 prost.workspace = true
-redis = { package = "cartel-redis", version = "=0.51.0" }
+redis = { package = "cartel-redis", version = "=0.52.0" }
 sark.workspace = true
 sark-grpc.workspace = true
 tent.workspace = true

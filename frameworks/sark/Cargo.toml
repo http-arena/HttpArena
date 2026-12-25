@@ -7,14 +7,15 @@ edition = "2024"
 rust-version = "1.100"
 
 [workspace.dependencies]
-clap = { version = "4.6.10", default-features = false, features = ["derive", "std", "env", "help", "usage", "error-context"] }
+clap = { version = "=4.6.10", default-features = false, features = ["derive", "std", "env", "help", "usage", "error-context"] }
+dope-tls = "=0.83.0"
 o3 = "=0.70.0"
 tent = "=0.5.1"
-fiber = { package = "sark-fiber", version = "=0.46.0" }
+fiber = { package = "sark-fiber", version = "=0.47.0" }
 prost = "=0.14.6"
-sark = "=0.46.0"
-sark-grpc = "=0.46.0"
-sark-grpc-build = "=0.46.0"
+sark = "=0.47.0"
+sark-grpc = "=0.47.0"
+sark-grpc-build = "=0.47.0"
 
 [profile.release]
 lto = "fat"

@@ -18,7 +18,7 @@ x-origins: &origins
 services:
   edge:
     extends: { file: compose.gateway.yml, service: proxy }
-    volumes_from: ["server:ro"]
+    volumes_from: !override ["server:ro"]
     cpuset: ${GATEWAY_EDGE_CPUS:-0-21,64-85}
     command: ["nginx", "-g", "daemon off; worker_processes ${GATEWAY_EDGE_WORKERS:-44};"]
     volumes:

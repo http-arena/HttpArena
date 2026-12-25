@@ -51,6 +51,7 @@ struct Inputs {
     inputs = Inputs,
     policy = run::Public,
     listen = inputs.listen,
+    tls = dope_tls::Rustls,
     cert = inputs.cert,
     key = inputs.key,
     ready = inputs.ready_file,
