@@ -2,7 +2,7 @@
 FROM debian:trixie-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates clang curl git lld llvm-dev make openssl xz-utils
 ARG SOURCE=https://github.com/noppakorn-11417/runik.git
-ARG COMMIT=82e2e444a73ace87d6fb4393caf119c26b76cc42
+ARG COMMIT=1d13c9ebd6752d9397c394c870e58f98a9137bc3
 WORKDIR /runik
 RUN git init -q . && git fetch -q --depth 1 "$SOURCE" "$COMMIT" && git -c advice.detachedHead=false checkout -q FETCH_HEAD
 RUN ./setup
