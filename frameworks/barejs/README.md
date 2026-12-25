@@ -6,7 +6,7 @@ High-performance JIT-specialized web framework for Bun with built-in compression
 
 - **Language:** TypeScript
 - **Runtime:** Bun 1.5.0
-- **Framework:** [BareJS](https://github.com/xarhang/bareJS) 0.3.13
+- **Framework:** [BareJS](https://github.com/xarhang/bareJS) 0.3.14
 - **Server:** `app.listen()` from `barejs`, running on Bun's native HTTP server with one `reusePort` worker process per available CPU core
 - **Templates:** Handlebars (`views/fortunes.hbs`)
 
