@@ -19,7 +19,7 @@ RUN git init -q /opt/v && cd /opt/v && \
     make local=1
 ENV PATH=/opt/v:$PATH
 
-ARG VIX_REF=ca5c73c4b430d369c4d05317ec0d6debf2da2d1d
+ARG VIX_REF=abd07dd4e21b24d2bb7c759a1abd4681d31f8b1c
 RUN mkdir -p /var/lib/v/vmodules && \
     git init -q /var/lib/v/vmodules/vix && cd /var/lib/v/vmodules/vix && \
     git remote add origin https://github.com/nunsez/vix && \
