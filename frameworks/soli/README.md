@@ -20,6 +20,8 @@ Soli keeps the HTML of a view rendered again with identical plain data. The rows
 | Setting | Value | Why |
 |---|---|---|
 | `--workers` | `nproc` | one worker per CPU the container gets |
+| `SOLI_WS_WORKERS` | `0` | by default a quarter of the workers is set aside for WebSockets; here every worker serves both HTTP and WebSockets |
+| `SOLI_WORKER_CONCURRENCY` | `256` | requests one worker holds at once, waiting ones included; the default, 32, caps the server far below the 32,000 connections of the delay profile |
 | `SOLI_DB_POOL_SIZE` | `DATABASE_MAX_CONN` | one pool, shared by all the workers |
 | `SOLI_COMPRESS` | `gzip` | compression is off by default |
 | `SOLI_COMPRESS_CACHE_MB` | `0` | no compressed body is kept |
