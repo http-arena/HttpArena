@@ -1,1 +1,1 @@
-2026-12-24T16:24:23.388Z  WARN [main] 50964 connections for each worker, not 131072: there is no memory for more
+2026-12-25T06:48:27.510Z  WARN [main] 95562 connections for each worker, not 131072: there is no memory for more

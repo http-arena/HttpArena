@@ -11,4 +11,3 @@
 /docker-entrypoint.sh: Configuration complete; ready for start up
 
 ─── httparena-sark-gateway-64-server-1 — status=running exit=0 oom=false error=
-2026-12-24T16:40:22.233Z  WARN [main] 115766 connections for each worker, not 131072: there is no memory for more
