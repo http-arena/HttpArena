@@ -95,6 +95,6 @@ public final class Main {
     }
 
     private static NioConfig config() {
-        return new NioConfig().testMode(); // testMode includes HTTP/1.1 pipelining
+        return new NioConfig().testMode().soReusePort(true); // testMode includes HTTP/1.1 pipelining
     }
 }
