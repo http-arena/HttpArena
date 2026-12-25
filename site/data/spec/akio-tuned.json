@@ -5,115 +5,36 @@
     "h1": {
       "tool": "http11probe",
       "version": "d91311d",
-      "passed": 167,
+      "passed": 170,
       "total": 170,
       "warnings": 22,
-      "failed": [
-        {
-          "id": "COMP-HOST-WITH-USERINFO",
-          "test": "Host header with userinfo (user@host) must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a73.2",
-          "level": "Must"
-        },
-        {
-          "id": "COMP-HOST-WITH-PATH",
-          "test": "Host header with path component must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a73.2",
-          "level": "Must"
-        },
-        {
-          "id": "SMUG-MULTIPLE-HOST-COMMA",
-          "test": "Host header with comma-separated values must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "rfc": "RFC 9110 \u00a77.2",
-          "level": "Must"
-        }
-      ]
+      "failed": []
     },
     "h2": {
       "tool": "h2spec",
       "version": "2.6.0",
-      "passed": 145,
+      "passed": 146,
       "total": 146,
-      "failed": [
-        {
-          "id": "http2/3.5/2",
-          "test": "Sends invalid connection preface",
-          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-          "got": "Error: unexpected EOF"
-        }
-      ],
+      "failed": [],
       "listeners": {
         "tls": {
-          "passed": 145,
+          "passed": 146,
           "total": 146,
-          "failed": [
-            {
-              "id": "http2/3.5/2",
-              "test": "Sends invalid connection preface",
-              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-              "got": "Error: unexpected EOF"
-            }
-          ]
+          "failed": []
         },
         "h2c": {
-          "passed": 145,
+          "passed": 146,
           "total": 146,
-          "failed": [
-            {
-              "id": "http2/3.5/2",
-              "test": "Sends invalid connection preface",
-              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-              "got": "Error: unexpected EOF"
-            }
-          ]
+          "failed": []
         }
       }
     },
     "h3": {
       "tool": "h3spec",
       "version": "v0.1.15",
-      "passed": 77,
+      "passed": 85,
       "total": 85,
-      "failed": [
-        {
-          "id": "QUIC servers MUST send CRYPTO_BUFFER_EXCEEDED if CRYPTO data is buffered beyond the limit [Transport 7.5]",
-          "got": "did not get expected exception: QUICException"
-        },
-        {
-          "id": "QUIC servers MUST send STREAM_LIMIT_ERROR or FRAME_ENCODING_ERROR if invalid STREAMS_BLOCKED is received [Transport 19.14]",
-          "got": "did not get expected exception: QUICException"
-        },
-        {
-          "id": "HTTP/3 servers MUST send H3_FRAME_UNEXPECTED if DATA is received before HEADERS [HTTP/3 4.1]",
-          "got": "did not get expected exception: QUICException"
-        },
-        {
-          "id": "HTTP/3 servers MUST send H3_MESSAGE_ERROR if mandatory pseudo-header fields are absent [HTTP/3 4.3.1]",
-          "got": "did not get expected exception: QUICException"
-        },
-        {
-          "id": "HTTP/3 servers MUST send H3_ID_ERROR if CANCEL_PUSH names a push ID not allowed [HTTP/3 7.2.3]",
-          "got": "did not get expected exception: QUICException"
-        },
-        {
-          "id": "HTTP/3 servers MUST send H3_ID_ERROR if MAX_PUSH_ID goes down [HTTP/3 7.2.7]",
-          "got": "did not get expected exception: QUICException"
-        },
-        {
-          "id": "HTTP/3 servers MUST send H3_ID_ERROR if GOAWAY goes up [HTTP/3 5.2]",
-          "got": "did not get expected exception: QUICException"
-        },
-        {
-          "id": "HTTP/3 servers MUST send H3_FRAME_ERROR if MAX_PUSH_ID has octets after its push ID [HTTP/3 7.1]",
-          "got": "did not get expected exception: QUICException"
-        }
-      ]
+      "failed": []
     },
     "ws": {
       "tool": "autobahn-testsuite",
