@@ -2666,33 +2666,17 @@
   },
   "sark": {
     "dir": "sark",
-    "description": "sark \u2014 Rust HTTP on the dope io_uring runtime: thread-per-core, zero-copy parsing, type-safe routing, cartel-pg for Postgres. No serde, no tokio, no Arc/atomic.",
-    "repo": "https://github.com/dope-rs/dope",
-    "type": "engine",
+    "description": "Sark is a Rust web framework with typed routes for HTTP/1.1, HTTP/2 and HTTP/3. It runs on Dope, a thread-per-core io_uring runtime.",
+    "repo": "https://github.com/dope-rs/sark",
+    "type": "experimental",
     "engine": "io_uring",
-    "variants": [
-      {
-        "dir": "sark-gateway",
-        "description": "sark behind a stock Caddy edge (TLS + h2/h3) \u2014 gateway profiles. Caddy terminates TLS and serves static from disk; sark serves dynamic endpoints over TCP. No tokio, no Arc/atomic.",
-        "repo": "https://github.com/dope-rs/dope",
-        "type": "engine",
-        "engine": "io_uring"
-      },
-      {
-        "dir": "sark-h3",
-        "description": "sark HTTP/3 over QUIC on the dope io_uring runtime: native QUIC endpoint as a dope Manifold, shin TLS 1.3 with self-signed Ed25519 X.509 cert, QPACK. Thread-per-core, no tokio, no Arc/atomic.",
-        "repo": "https://github.com/dope-rs/dope",
-        "type": "engine",
-        "engine": "io_uring"
-      },
-      {
-        "dir": "sark-production",
-        "description": "sark production stack \u2014 nginx edge (TLS + JWT auth_request) + redis cache + shared authsvc in front of the sark io_uring server. Cache-aside, stateless JWT. No tokio, no Arc/atomic.",
-        "repo": "https://github.com/dope-rs/dope",
-        "type": "engine",
-        "engine": "io_uring"
-      }
-    ]
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
   },
   "servicestack": {
     "dir": "servicestack",
