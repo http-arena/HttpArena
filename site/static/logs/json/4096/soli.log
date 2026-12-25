@@ -1,0 +1,93 @@
+Starting MVC server from /app
+Template engine initialized from /app/app/views
+
+Server listening on http://0.0.0.0:8080
+  HTTPS:            https://0.0.0.0:8081
+  Local network:    http://192.168.1.105:8080
+Production mode - caching enabled, no hot reload
+Using hyper async HTTP server with 64 worker threads
+
+Worker pool: 48 HTTP + 16 realtime (WS/LiveView)
+Warning: JWT login failed (http://localhost:6745/auth/login: Connection Failed: Connect error: Connection refused (os error 111)), falling back (repeats of this error are not shown)
+Worker 2: warmed 0 handlers
+Worker 0: warmed 0 handlers
+Worker 11: warmed 0 handlers
+Worker 3: warmed 0 handlers
+Worker 6: warmed 0 handlers
+Worker 5: warmed 0 handlers
+Worker 1: warmed 0 handlers
+Worker 8: warmed 0 handlers
+Started 64 worker threads
+Worker 14: warmed 0 handlers
+Worker 13: warmed 0 handlers
+Worker 24: warmed 0 handlers
+Worker 4: warmed 0 handlers
+Worker 7: warmed 0 handlers
+Worker 9: warmed 0 handlers
+Worker 15: warmed 0 handlers
+Worker 12: warmed 0 handlers
+Worker 20: warmed 0 handlers
+Worker 23: warmed 0 handlers
+Worker 18: warmed 0 handlers
+Worker 10: warmed 0 handlers
+Worker 26: warmed 0 handlers
+Worker 28: warmed 0 handlers
+Worker 22: warmed 0 handlers
+Worker 16: warmed 0 handlers
+Worker 17: warmed 0 handlers
+Worker 30: warmed 0 handlers
+Worker 21: warmed 0 handlers
+Worker 19: warmed 0 handlers
+Worker 31: warmed 0 handlers
+Worker 27: warmed 0 handlers
+Worker 34: warmed 0 handlers
+Worker 32: warmed 0 handlers
+Worker 36: warmed 0 handlers
+Worker 40: warmed 0 handlers
+Worker 39: warmed 0 handlers
+Worker 29: warmed 0 handlers
+Worker 38: warmed 0 handlers
+Worker 25: warmed 0 handlers
+Worker 33: warmed 0 handlers
+Worker 42: warmed 0 handlers
+Worker 41: warmed 0 handlers
+Worker 44: warmed 0 handlers
+Worker 43: warmed 0 handlers
+Worker 35: warmed 0 handlers
+Worker 45: warmed 0 handlers
+Worker 37: warmed 0 handlers
+Worker 50: warmed 0 handlers
+Worker 51: warmed 0 handlers
+Worker 52: warmed 0 handlers
+Worker 48: warmed 0 handlers
+Worker 46: warmed 0 handlers
+Worker 47: warmed 0 handlers
+Worker 49: warmed 0 handlers
+Worker 55: warmed 0 handlers
+Worker 53: warmed 0 handlers
+Worker 56: warmed 0 handlers
+Worker 54: warmed 0 handlers
+Worker 57: warmed 0 handlers
+Worker 61: warmed 0 handlers
+Worker 62: warmed 0 handlers
+Worker 58: warmed 0 handlers
+Worker 59: warmed 0 handlers
+Worker 60: warmed 0 handlers
+Worker 63: warmed 0 handlers
+[ERROR] request_id=82b46ee8-a070-42ee-8d74-565a95e5e580 POST /json - Cannot access property 'get' on null at 34:37
+  stack:
+    BenchmarkController#json_reorder at /app/app/controllers/benchmark_controller.sl:34
+  request:
+    {
+      "body": "[REDACTED]",
+      "headers": {},
+      "method": "POST",
+      "params": {},
+      "path": "/json",
+      "query": {},
+      "session": "N/A"
+    }
+  env: {"DATASET":[{"active":true,"category":"electronics","id":1,"name":"Alpha Widget","price":328,"quantity":15,"rating":{"count":53,"score":48},"tags":["sale","heavy-duty","popular"]},{"active":true,"category":"tools","id":2,"name":"Pro Valve","price":347,"quantity":95,"rating":{"count":259,"score":15},"tags":["fast","heavy-duty","new","wireless"]},{"active":true,"category":"books","id":3,"name":"Core Relay","price":309,"quantity":4,"rating":{"count":389,"score":1},"tags":["sale","wireless","eco","limited"]},{"active":false,"category":"clothing","id":4,"name":"Edge Link","price":413,"quantity":21,"rating":{"count":173,"score":49},"tags":["eco","popular","sale"]},{"active":false,"category":"sports","id":5,"name":"Nano Gadget","price":53,"quantity":12,"rating":{"count":310,"score":23},"tags":["premium"]},{"active":false,"category":"toys","id":6,"name":"Ultra Driver","price":136,"quantity":6,"rating":{"count":283,"score":6},"tags":["limited"]},{"active":false,"category":"home","id":7,"name":"Swift Switch","price":151,"quantity":81,"rating":{"count":117,"score":43},"tags":["new","fast"]},{"active":true,"category":"garden","id":8,"name":"Prime Gear","price":396,"quantity":38,"rating":{"count":233,"score":18},"tags":["new","limited"]},{"active":true,"category":"office","id":9,"name":"Flex Module","price":326,"quantity":47,"rating":{"count":480,"score":45},"tags":["premium","sale","eco"]},{"active":true,"category":"auto","id":10,"name":"Hyper Node","price":350,"quantity":83,"rating":{"count":237,"score":11},"tags":["compact","sale"]},{"active":true,"category":"electronics","id":11,"name":"Alpha Widget","price":195,"quantity":35,"rating":{"count":206,"score":21},"tags":["fast","sale","heavy-duty"]},{"active":true,"category":"tools","id":12,"name":"Pro Valve","price":138,"quantity":9,"rating":{"count":235,"score":42},"tags":["sale","wireless","limited"]},{"active":true,"category":"books","id":13,"name":"Core Relay","price":74,"quantity":34,"rating":{"count":383,"score":17},"tags":["compact","heavy-duty"]},{"active":false,"category":"clothing","id":14,"name":"Edge Link","price":300,"quantity":55,"rating":{"count":387,"score":6},"tags":["sale","popular","wireless"]},{"active":true,"category":"sports","id":15,"name":"Nano Gadget","price":25,"quantity":15,"rating":{"count":196,"score":25},"tags":["limited","new"]},{"active":false,"category":"toys","id":16,"name":"Ultra Driver","price":306,"quantity":60,"rating":{"count":454,"score":44},"tags":["new"]},{"active":false,"category":"home","id":17,"name":"Swift Switch","price":275,"quantity":97,"rating":{"count":233,"score":11},"tags":["new","eco","limited"]},{"active":false,"category":"garden","id":18,"name":"Prime Gear","price":2,"quantity":93,"rating":{"count":153,"score":41},"tags":["compact","new"]},{"active":true,"category":"office","id":19,"name":"Flex Module","price":431,"quantity":82,"rating":{"count":489,"score":35},"tags":["premium","popular"]},{"active":true,"category":"auto","id":20,"name":"Hyper Node","price":399,"quantity":68,"rating":{"count":450,"score":24},"tags":["wireless","fast","new"]},{"active":true,"category":"electronics","id":21,"name":"Alpha Widget","price":426,"quantity":40,"rating":{"count":485,"score":37},"tags":["sale"]},{"active":false,"category":"tools","id":22,"name":"Pro Valve","price":41,"quantity":11,"rating":{"count":65,"score":50},"tags":["compact"]},{"active":false,"category":"books","id":23,"name":"Core Relay","price":66,"quantity":85,"rating":{"count":217,"score":39},"tags":["eco","compact"]},{"active":true,"category":"clothing","id":24,"name":"Edge Link","price":494,"quantity":28,"rating":{"count":232,"score":34},"tags":["limited","premium","wireless"]},{"active":true,"category":"sports","id":25,"name":"Nano Gadget","price":62,"quantity":32,"rating":{"count":302,"score":2},"tags":["premium"]},{"active":true,"category":"toys","id":26,"name":"Ultra Driver","price":284,"quantity":30,"rating":{"count":324,"score":46},"tags":["new"]},{"active":true,"category":"home","id":27,"name":"Swift Switch","price":31,"quantity":30,"rating":{"count":264,"score":5},"tags":["premium"]},{"active":false,"category":"garden","id":28,"name":"Prime Gear","price":122,"quantity":36,"rating":{"count":479,"score":47},"tags":["compact","popular"]},{"active":false,"category":"office","id":29,"name":"Flex Module","price":452,"quantity":74,"rating":{"count":49,"score":13},"tags":["wireless","limited"]},{"active":false,"category":"auto","id":30,"name":"Hyper Node","price":50,"quantity":85,"rating":{"count":28,"score":47},"tags":["limited","heavy-duty","wireless"]},{"active":true,"category":"electronics","id":31,"name":"Alpha Widget","price":345,"quantity":84,"rating":{"count":174,"score":47},"tags":["limited"]},{"active":true,"category":"tools","id":32,"name":"Pro Valve","price":410,"quantity":14,"rating":{"count":72,"score":29},"tags":["sale","compact"]},{"active":false,"category":"books","id":33,"name":"Core Relay","price":217,"quantity":24,"rating":{"count":51,"score":36},"tags":["sale","new","wireless","limited"]},{"active":true,"category":"clothing","id":34,"name":"Edge Link","price":26,"quantity":84,"rating":{"count":209,"score":11},"tags":["sale"]},{"active":true,"category":"sports","id":35,"name":"Nano Gadget","price":249,"quantity":62,"rating":{"count":136,"score":25},"tags":["fast","popular","limited","heavy-duty"]},{"active":false,"category":"toys","id":36,"name":"Ultra Driver","price":475,"quantity":59,"rating":{"count":112,"score":19},"tags":["compact","wireless","popular","new"]},{"active":true,"category":"home","id":37,"name":"Swift Switch","price":496,"quantity":8,"rating":{"count":471,"score":33},"tags":["fast","heavy-duty","wireless"]},{"active":true,"category":"garden","id":38,"name":"Prime Gear","price":437,"quantity":68,"rating":{"count":436,"score":6},"tags":["compact"]},{"active":true,"category":"office","id":39,"name":"Flex Module","price":96,"quantity":9,"rating":{"count":127,"score":37},"tags":["limited","new"]},{"active":true,"category":"auto","id":40,"name":"Hyper Node","price":297,"quantity":77,"rating":{"count":299,"score":43},"tags":["limited"]},{"active":false,"category":"electronics","id":41,"name":"Alpha Widget","price":290,"quantity":67,"rating":{"count":203,"score":17},"tags":["sale","premium","heavy-duty"]},{"active":false,"category":"tools","id":42,"name":"Pro Valve","price":68,"quantity":86,"rating":{"count":289,"score":40},"tags":["premium","new","fast","sale"]},{"active":true,"category":"books","id":43,"name":"Core Relay","price":52,"quantity":10,"rating":{"count":190,"score":16},"tags":["popular","premium","new"]},{"active":false,"category":"clothing","id":44,"name":"Edge Link","price":146,"quantity":21,"rating":{"count":419,"score":43},"tags":["heavy-duty","compact","fast"]},{"active":true,"category":"sports","id":45,"name":"Nano Gadget","price":284,"quantity":39,"rating":{"count":381,"score":7},"tags":["eco","new"]},{"active":false,"category":"toys","id":46,"name":"Ultra Driver","price":284,"quantity":20,"rating":{"count":352,"score":14},"tags":["heavy-duty","sale","premium"]},{"active":false,"category":"home","id":47,"name":"Swift Switch","price":325,"quantity":34,"rating":{"count":23,"score":18},"tags":["fast","new","limited"]},{"active":true,"category":"garden","id":48,"name":"Prime Gear","price":2,"quantity":43,"rating":{"count":5,"score":36},"tags":["popular","wireless","limited"]},{"active":true,"category":"office","id":49,"name":"Flex Module","price":58,"quantity":10,"rating":{"count":283,"score":38},"tags":["premium"]},{"active":true,"category":"auto","id":50,"name":"Hyper Node","price":76,"quantity":56,"rating":{"count":461,"score":24},"tags":["eco"]}],"ITEMS_SQL":"SELECT id, name, category, price, quantity, active, tags, rating_score, rating_count FROM items WHERE price BETWEEN $1 AND $2 LIMIT $3","cookies":"[REDACTED]","params":{},"req":{"all":{},"body":"[REDACTED]","cookies":"[REDACTED]","headers":{"accept":"*/*","content-length":"2","content-type":"application/json","host":"localhost:8080","user-agent":"curl/8.5.0"},"json":{},"method":"POST","path":"/json","remote_addr":"127.0.0.1"}}
+[errors] could not prepare _soli_errors: HTTP error: error sending request for url (http://localhost:6745/_api/database/default/collection)
+[solidb_driver] driver connect failed: Connection error: Failed to connect to localhost:6745: Connection refused (os error 111); falling back to HTTP
+[errors] could not record error group 9deea30bbc97a7e4: HTTP error: error sending request for url (http://localhost:6745/_api/database/default/document/_soli_errors/9deea30bbc97a7e4)
