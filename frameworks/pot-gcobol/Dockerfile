@@ -1,0 +1,1 @@
+FROM ghcr.io/cobolverse/pot-gcobol@sha256:262d1e586c925b4b01f83a36182877094503bed6c4c98ff6adba27475fd92042
