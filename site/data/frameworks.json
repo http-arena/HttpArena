@@ -2037,6 +2037,20 @@
       "response": false
     }
   },
+  "nhttp": {
+    "dir": "nhttp",
+    "description": "nhttp: pure-Erlang HTTP/1.1, HTTP/2 and HTTP/3 server. One TLS listener serves h1 and h2 by ALPN and h3 over QUIC on the same port number. A cleartext listener serves h2c with prior knowledge.",
+    "repo": "https://github.com/nomasystems/nhttp",
+    "type": "emerging",
+    "engine": "nhttp",
+    "mode": "standard",
+    "completeness": {
+      "routing": false,
+      "middleware": false,
+      "request": false,
+      "response": true
+    }
+  },
   "nifra-bun": {
     "dir": "nifra-bun",
     "description": "Nifra's typed router and middleware on Bun's native HTTP server through app.listen(), with one reusePort process per available core.",
@@ -2715,6 +2729,21 @@
     "type": "experimental",
     "engine": "Potateh",
     "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
+  "shoostr": {
+    "dir": "shoostr",
+    "description": "Shoostr on Jetty 12.1 and Java 25, with fluent routes and no annotations. Default options and platform threads, virtual threads for the delay endpoint only, JSON through a Jackson codec, built-in gzip, pre-compressed static files, HTTP/2 and managed WebSockets.",
+    "repo": "https://github.com/SuppieRK/Shoostr",
+    "type": "experimental",
+    "engine": "jetty",
+    "mode": "standard",
+    "website": "https://suppierk.github.io/Shoostr/",
     "completeness": {
       "routing": true,
       "middleware": true,
