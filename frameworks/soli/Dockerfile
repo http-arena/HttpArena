@@ -1,6 +1,6 @@
 FROM debian:trixie-slim AS soli
-ARG SOLI_VERSION=3.9.0
-ARG SOLI_SHA256=9a7ca874a6946a5e425646edf635e65f067ff59f6fd3fd9e8108a27e089a6653
+ARG SOLI_VERSION=3.10.0
+ARG SOLI_SHA256=370e482698887a75a79be166f32b9a4a4105fc575e1453ebc756635a0b89d3fd
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSLo /tmp/soli.tar.gz "https://github.com/solisoft/soli_lang/releases/download/v${SOLI_VERSION}/soli-linux-amd64.tar.gz" \
     && echo "${SOLI_SHA256}  /tmp/soli.tar.gz" | sha256sum -c - \
