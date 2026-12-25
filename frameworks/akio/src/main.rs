@@ -20,7 +20,10 @@ use std::{
     net::SocketAddr,
     os::fd::AsRawFd,
     path::Path,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicUsize, Ordering},
+    },
     time::Duration,
 };
 
@@ -49,6 +52,35 @@ mod parse;
 
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
+const MAX_ECHO_INFLIGHT: usize = 1024;
+const MAX_WS_CONNS: usize = 17_408;
+
+static ECHO_INFLIGHT: AtomicUsize = AtomicUsize::new(0);
+static WS_CONNS: AtomicUsize = AtomicUsize::new(0);
+
+struct InflightGuard(&'static AtomicUsize);
+
+impl InflightGuard {
+    fn try_acquire(counter: &'static AtomicUsize, limit: usize) -> Option<Self> {
+        let mut cur = counter.load(Ordering::Relaxed);
+        loop {
+            if cur >= limit {
+                return None;
+            }
+            match counter.compare_exchange_weak(cur, cur + 1, Ordering::AcqRel, Ordering::Relaxed) {
+                Ok(_) => return Some(InflightGuard(counter)),
+                Err(actual) => cur = actual,
+            }
+        }
+    }
+}
+
+impl Drop for InflightGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
 
 #[derive(Deserialize, Clone)]
 struct Rating {
@@ -133,10 +165,11 @@ fn load_dataset() -> Vec<Item> {
         .unwrap_or_default()
 }
 
-/// Binds a TCP listener with bounded `SO_SNDBUF`, `TCP_USER_TIMEOUT`, and a large
+/// Binds a TCP listener with bounded `SO_SNDBUF`, `TCP_USER_TIMEOUT`, and a bounded
 /// listen backlog (inherited by accepted sockets). Bounding `SO_SNDBUF` and setting
-/// `TCP_USER_TIMEOUT` ensures slow/stalled peers cannot pin kernel socket buffers
-/// indefinitely and are reaped promptly.
+/// `TCP_USER_TIMEOUT` prevents stalled peers from pinning kernel socket buffers or
+/// `FIN-WAIT-1` orphans, while keeping `backlog` at 1024 prevents floods from filling
+/// tens of thousands of pre-accepted sockets' kernel receive buffers ahead of liveness.
 #[cfg(target_os = "linux")]
 fn bind_bounded_tcp(
     addr: SocketAddr,
@@ -297,8 +330,9 @@ fn echo_buffered(ctx: &mut Context) {
     ctx.bytes(200, "application/octet-stream", body);
 }
 
-/// Streams the request body straight back with backpressure and a 128 KiB cap so
-/// chunked/large uploads never buffer whole bodies in memory.
+/// Streams the request body straight back with backpressure, a 128 KiB cap, and
+/// a concurrency bulkhead so chunk/upload floods shed excess connections cleanly
+/// without starving liveness probes.
 fn echo_stream(ctx: &mut Context) {
     if !ctx.body_streams() {
         let body = ctx.body().to_vec();
@@ -308,6 +342,10 @@ fn echo_stream(ctx: &mut Context) {
     if !ctx.limit_body(128 << 10) {
         return;
     }
+    let Some(guard) = InflightGuard::try_acquire(&ECHO_INFLIGHT, MAX_ECHO_INFLIGHT) else {
+        ctx.respond(Response::text(503, "Service Unavailable").header("Connection", "close"));
+        return;
+    };
     let mut head = Response::new(200).header("Content-Type", "application/octet-stream");
     if let Some(cl) = ctx.req().headers.get("content-length") {
         let cl = cl.trim();
@@ -320,11 +358,13 @@ fn echo_stream(ctx: &mut Context) {
         return;
     };
     let mut stream = Some(stream);
+    let mut guard = Some(guard);
     ctx.on_body(move |_ctx, ev| match ev {
         BodyEvent::Chunk(data) => {
             if let Some(s) = stream.as_ref() {
                 if s.write(data).is_err() {
                     stream = None;
+                    guard = None;
                     return;
                 }
                 if s.queued_bytes() >= 4 << 10 {
@@ -340,17 +380,19 @@ fn echo_stream(ctx: &mut Context) {
             if let Some(s) = stream.take() {
                 s.finish();
             }
+            guard = None;
         }
         BodyEvent::TooLarge => {
             stream = None;
+            guard = None;
         }
     });
 }
 
 /// Streams a large plaintext static file in 4 KiB chunks paced by `on_drain`.
 /// Writing 4 KiB per syscall with bounded `SO_SNDBUF` keeps per-socket kernel
-/// `Send-Q` around 8 KiB instead of a 64 KiB loopback `sendfile` segment, and
-/// leaves unsent chunks in akio's queue so `write_timeout` reaps slow readers.
+/// `Send-Q` small instead of a 64 KiB loopback `sendfile` segment, and leaves
+/// unsent chunks in akio's queue so `write_timeout` reaps slow readers.
 fn pump_static(slot: Arc<Mutex<Option<BodyStream>>>, data: Arc<Vec<u8>>, mut off: usize) {
     const CHUNK: usize = 4096;
     let Some(stream) = slot.lock().unwrap_or_else(|e| e.into_inner()).take() else {
@@ -454,7 +496,9 @@ fn spec_headers(ctx: &mut Context) {
     ctx.text(200, out);
 }
 
-struct EchoWs;
+struct EchoWs {
+    _guard: InflightGuard,
+}
 
 impl WsHandler for EchoWs {
     fn on_open(&mut self, ws: &WsSender) {
@@ -501,7 +545,13 @@ fn build_app_router(db: Option<Arc<db::Db>>, tuned: bool, cache_large_files: boo
             db::fortunes(ctx, &db_fortunes);
         })
         .get("/ws", move |ctx: &mut Context| {
-            ctx.upgrade_websocket(EchoWs, &ws);
+            let Some(guard) = InflightGuard::try_acquire(&WS_CONNS, MAX_WS_CONNS) else {
+                ctx.respond(
+                    Response::text(503, "Service Unavailable").header("Connection", "close"),
+                );
+                return;
+            };
+            ctx.upgrade_websocket(EchoWs { _guard: guard }, &ws);
         })
         .get("/spec", spec_get)
         .post("/spec", echo_buffered)
@@ -621,12 +671,13 @@ fn main() -> std::io::Result<()> {
         }
     };
 
+    // Keep default backlog (1024) so floods cannot pre-accept 32k sockets' kernel
+    // receive buffers ahead of liveness probes.
     let mut engine_cfg = Config::default();
-    engine_cfg.backlog = 65535;
     engine_cfg.read_buffer = 16 << 10;
-    engine_cfg.write_high_watermark = 64 << 10;
+    engine_cfg.write_high_watermark = 32 << 10;
     engine_cfg.max_queued_bytes = 4 << 20;
-    engine_cfg.write_timeout = Some(Duration::from_secs(2));
+    engine_cfg.write_timeout = Some(Duration::from_secs(1));
 
     let mut h2_cfg = H2Config::default();
     h2_cfg.max_body_bytes = 2 << 20;
@@ -650,10 +701,7 @@ fn main() -> std::io::Result<()> {
 
     if is_edge {
         let client_cell: Arc<OnceLock<Client>> = Arc::new(OnceLock::new());
-        let mut edge_cfg = Config::default();
-        edge_cfg.backlog = 65535;
         let mut b = Engine::builder()
-            .config(edge_cfg)
             .io_threads(threads)
             .client_threads(threads);
         if let Some((certs, key)) = load_tls_pair("/certs/server.crt", "/certs/server.key") {
@@ -698,11 +746,11 @@ fn main() -> std::io::Result<()> {
     let mut b = Engine::builder().config(engine_cfg.clone()).io_threads(threads);
 
     // Standalone mode: plaintext HTTP/1 + WS + gRPC h2c on :8080.
-    // Cap SO_SNDBUF (4 KiB -> kernel 8 KiB) and TCP_USER_TIMEOUT (2s) so slow-read
-    // and ws-pong-flood peers cannot pin kernel socket buffers or FIN-WAIT-1 orphans.
+    // Cap SO_SNDBUF (4 KiB -> kernel 8 KiB) and TCP_USER_TIMEOUT (2s) with backlog=1024
+    // so slow-read and ws-pong-flood peers cannot pin kernel buffers or FIN-WAIT-1 orphans.
     #[cfg(target_os = "linux")]
     let plain_listener =
-        Listener::tcp_from_std(bind_bounded_tcp(any(8080), 4096, 2000, 65535)?);
+        Listener::tcp_from_std(bind_bounded_tcp(any(8080), 4096, 2000, 1024)?);
     #[cfg(not(target_os = "linux"))]
     let plain_listener = Listener::tcp(any(8080));
     b = b.listen(
@@ -710,17 +758,25 @@ fn main() -> std::io::Result<()> {
             .serve(serve_with(cfg.clone(), build_app_router(db.clone(), tuned, false))),
     );
 
-    // Dedicated h2c prior-knowledge engine on :8082 with connection and pending-byte bounds
-    // so HTTP/2 floods stay isolated from :8080 and within memory limits.
+    // Dedicated h2c prior-knowledge engine on :8082 with bounded SO_SNDBUF,
+    // TCP_USER_TIMEOUT, connection cap, and tight per-connection / global send budgets
+    // so H2 PING floods cannot exhaust kernel or userspace memory on high-core hosts.
     let mut h2c_engine_cfg = engine_cfg;
     h2c_engine_cfg.max_accepted_connections = 4096;
-    h2c_engine_cfg.max_pending_bytes = Some(128 << 20);
-    h2c_engine_cfg.write_high_watermark = 32 << 10;
+    h2c_engine_cfg.max_pending_bytes = Some(64 << 20);
+    h2c_engine_cfg.write_high_watermark = 16 << 10;
+    h2c_engine_cfg.max_queued_bytes = 256 << 10;
+    h2c_engine_cfg.write_timeout = Some(Duration::from_secs(1));
+    #[cfg(target_os = "linux")]
+    let h2c_listener =
+        Listener::tcp_from_std(bind_bounded_tcp(any(8082), 16 << 10, 2000, 1024)?);
+    #[cfg(not(target_os = "linux"))]
+    let h2c_listener = Listener::tcp(any(8082));
     let h2c_engine = Engine::builder()
         .config(h2c_engine_cfg)
         .io_threads(threads)
         .listen(
-            configure_tcp(Listener::tcp(any(8082)))
+            configure_tcp(h2c_listener)
                 .serve(serve_with(cfg_h2_only.clone(), build_app_router(db.clone(), tuned, true))),
         )
         .build()?;
