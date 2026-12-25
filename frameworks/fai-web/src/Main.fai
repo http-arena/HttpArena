@@ -1,0 +1,146 @@
+module Main
+
+import web.Router
+import web.Web
+import json.Json
+import json.JsonDecode
+import json.JsonNumber
+
+let queryInt name ctx = Web.query name ctx |> Option.andThen Int.fromString
+
+baseline : Web.HttpHandler 'e
+let baseline ctx =
+  match (queryInt "a" ctx, queryInt "b" ctx) with
+  | (Some a, Some b) ->
+    if Web.method ctx = Http.POST then
+      match Http.bodyText ctx.request.body with
+      | Err error -> Web.badRequest error ctx
+      | Ok text ->
+        match Int.fromString (String.trim text) with
+        | Some n -> Web.text (Int.toString (a + b + n)) ctx
+        | None -> Web.badRequest "expected an integer body" ctx
+    else
+      Web.text (Int.toString (a + b)) ctx
+  | _ -> Web.badRequest "expected integers a and b" ctx
+
+delay : Clock -> Web.HttpHandler { Clock }
+let delay clock ctx =
+  match Web.intParam "ms" ctx with
+  | Some ms ->
+    if ms < 0 then
+      Web.badRequest "negative delay" ctx
+    else
+      let waited = clock.sleep ms
+      Web.text (Int.toString ms) ctx
+  | None -> Web.badRequest "expected milliseconds" ctx
+
+echo : Web.HttpHandler 'e
+let echo ctx = Web.byteStream ctx.request.body ctx
+
+// Reversing and then rotating right by k puts input (n - 1 - i + k) mod n
+// at position i. Visit the nested value at that index exactly once.
+reorder : Int -> Json.Value -> Json.Value
+let reorder k value =
+  match value with
+  | Json.Object fields -> Json.Object (Array.map (reorderField k) fields)
+  | Json.Array values ->
+    let n = Array.length values
+    if n = 0 then
+      value
+    else
+      let shift = k % n
+      let element i = reorder k (Array.unsafeGet ((n - 1 - i + shift) % n) values)
+      Json.Array (Array.init n element)
+  | _ -> value
+
+let reorderField k field =
+  let (key, value) = field
+  (key, reorder k value)
+example: Result.map (reorder 2) (Json.parse "[1,2,3,4]") = Json.parse "[2,1,4,3]"
+example: Result.map (reorder 0) (Json.parse "{\"x\":[[],[1,true,null]]}") = Json.parse "{\"x\":[[null,true,1],[]]}"
+
+roundTrip : Web.HttpHandler 'e
+let roundTrip ctx =
+  match queryInt "k" ctx with
+  | Some k ->
+    if k < 0 || k > 999999999 then
+      Web.badRequest "k out of range" ctx
+    else
+      Web.bindJson JsonDecode.value (fun value -> Web.json (reorder k value)) ctx
+  | None -> Web.badRequest "expected an integer k" ctx
+
+// Keep the dataset as decoded values. Each request adds its own totals and
+// Web.json serializes the complete document, including the original fields.
+type Item = { fields : Array (String * Json.Value), price : Int, quantity : Int }
+
+let item price quantity fields = {
+  fields = Array.fromList fields,
+  price = price,
+  quantity = quantity
+}
+
+dataset : JsonDecode.Decoder (Array Item)
+let dataset =
+  let price = JsonDecode.field "price" JsonDecode.int
+  let quantity = JsonDecode.field "quantity" JsonDecode.int
+  let fields = JsonDecode.keyValuePairs JsonDecode.value
+  JsonDecode.array (JsonDecode.andMap fields (JsonDecode.map2 item price quantity))
+
+let number n = Json.Number (JsonNumber.fromInt n)
+
+let withTotal multiplier row =
+  let total = row.price * row.quantity * multiplier
+  Json.Object (Array.push ("total", number total) row.fields)
+
+let page rows count multiplier =
+  let items = Array.map (withTotal multiplier) (Array.take count rows)
+  Json.Object [| ("items", Json.Array items), ("count", number count) |]
+
+products : Array Item -> Web.HttpHandler 'e
+let products rows ctx =
+  match (Web.intParam "count" ctx, queryInt "m" ctx) with
+  | (Some count, Some multiplier) ->
+    if count < 1 || count > Array.length rows then
+      Web.badRequest "count out of range" ctx
+    else
+      Web.json (page rows count multiplier) ctx
+  | _ -> Web.badRequest "expected integers count and m" ctx
+
+routes : Clock -> Array Item -> Web.HttpHandler { Clock }
+let routes clock rows = Router.router (Web.notFound "Not found") [
+  Router.get [
+    Router.route "/baseline11" baseline,
+    Router.route "/delay/{ms}" (delay clock),
+    Router.route "/json/{count}" (Web.gzip (products rows))
+  ],
+  Router.post [
+    Router.route "/baseline11" baseline,
+    Router.route "/json" roundTrip,
+    Router.route "/echo" echo
+  ]
+]
+
+read : FileSystem -> String -> Result Bytes String / { FileSystem }
+let read fs name =
+  match Path.fromString name with
+  | Err _ -> Err ("invalid path: " ++ name)
+  | Ok path -> Result.mapError FileSystem.errorToString (File.readBytes fs 1048576 path)
+
+serve : Runtime -> Result Unit String / { Clock, Concurrency, FileSystem, Net, Tls }
+let serve runtime =
+  match (read runtime.fs "/data/dataset.json", read runtime.fs "/certs/server.crt", read runtime.fs "/certs/server.key") with
+  | (Err error, _, _) | (_, Err error, _) | (_, _, Err error) -> Err error
+  | (Ok data, Ok cert, Ok key) ->
+    match JsonDecode.fromBytes dataset data with
+    | Err error -> Err (JsonDecode.readErrorToString error)
+    | Ok rows ->
+      let app = routes runtime.clock rows
+      let http _ = Web.serve runtime 8080 app
+      let https _ = Web.serveTls runtime 8081 cert key app
+      Option.withDefault (Err "server cancelled") (Async.race runtime.concurrency http https)
+
+public main : Runtime -> Unit / { Clock, Concurrency, Console, FileSystem, Net, Tls }
+let main runtime =
+  match serve runtime with
+  | Ok _ -> ()
+  | Err error -> runtime.console.writeError (error ++ "\n")
