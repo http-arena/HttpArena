@@ -1,0 +1,33 @@
+{
+    accessLog off
+    httpPort 8080
+    httpsPort 8443
+    maxConnectionsPerClient off
+    http2 {
+        altSvc off
+        contentLength minimal
+    }
+}
+
+http://localhost:8080, http://127.0.0.1:8080, :8080 {
+    module /baseline11 /baseline2 /pipeline /spec httparena
+    module /spec/headers httparena_headers
+    module /json/* httparena_json
+    serveFiles /static/* /data
+}
+
+https://localhost:8081, https://127.0.0.1:8081 {
+    tls /certs/server.crt /certs/server.key fallback
+    module /baseline11 /baseline2 /pipeline /spec httparena
+    module /spec/headers httparena_headers
+    module /json/* httparena_json
+    serveFiles /static/* /data
+}
+
+https://localhost:8443, https://127.0.0.1:8443 {
+    tls /certs/server.crt /certs/server.key fallback
+    module /baseline11 /baseline2 /pipeline /spec httparena
+    module /spec/headers httparena_headers
+    module /json/* httparena_json
+    serveFiles /static/* /data
+}

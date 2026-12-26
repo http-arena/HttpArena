@@ -1,0 +1,28 @@
+{
+  "display_name": "caph",
+  "language": "Rust",
+  "type": "infrastructure",
+  "engine": "caph",
+  "description": "Caph reverse proxy, load balancer, and static file server written in Rust on three runtime crates (tokio, rustls, aws-lc-rs). Thread per core SO_REUSEPORT TCP and UDP workers serve /static/* natively through serveFiles with ready packed .br and .gz sidecars and a bounded per worker file cache, while zero external dependency in process Rust modules (httparena, httparena_json) registered via ModuleRegistry answer /baseline11, /baseline2, /pipeline, /spec, and per request /json/{count} behind the same parsers across HTTP/1.1, HTTP/2, and HTTP/3 (QUIC with UDP_SEGMENT GSO and RFC 8899 DPLPMTUD). Built with two stage Rust PGO covering all eight scored infrastructure profiles. Listeners: HTTP/1.1 on :8080, HTTP/1.1 TLS on :8081, HTTP/2 and HTTP/3 on :8443, and live reloading TLS on :9000.",
+  "repo": "https://github.com/Nexaaly/Caph",
+  "website": "https://caphserver.com",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "json-tls",
+    "static-tls",
+    "baseline-h2",
+    "static-h2",
+    "baseline-h3",
+    "static-h3"
+  ],
+  "spec": [
+    "h1",
+    "h2",
+    "h3"
+  ],
+  "resilience": true,
+  "tls_check": true,
+  "maintainers": ["MrNexaaly"]
+}
