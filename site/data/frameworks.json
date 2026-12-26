@@ -1179,6 +1179,20 @@
     "engine": "net/http",
     "mode": "tuned"
   },
+  "gossamer-wings": {
+    "dir": "gossamer-wings",
+    "description": "Gossamer Wings 0.2.1 on the Gossamer std::http server, compiled to a native binary. Routes and typed input through the Wings urls and views API, JSON through std serde, gzip through the std compress_gzip middleware, HTTPS on 8081 from the [tls] settings.",
+    "repo": "https://github.com/gossamer-lang/gossamer-wings",
+    "type": "experimental",
+    "engine": "std::http",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
   "grpc-go": {
     "dir": "grpc-go",
     "description": "Go gRPC server using google.golang.org/grpc.",
