@@ -1,0 +1,72 @@
+{
+  "framework": "terrane",
+  "dir": "terrane",
+  "suites": {
+    "h1": {
+      "tool": "http11probe",
+      "version": "d91311d",
+      "passed": 163,
+      "total": 170,
+      "warnings": 25,
+      "failed": [
+        {
+          "id": "COMP-ABSOLUTE-FORM",
+          "test": "Absolute-form request-target must be accepted",
+          "expected": "2xx from /echo (pass); static 2xx or 3xx (warn); 404 or any refusal (fail)",
+          "got": "404, connection left open",
+          "rfc": "RFC 9112 \u00a73.2.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-METHOD-CASE",
+          "test": "Lowercase method 'get' \u2014 methods are case-sensitive per RFC",
+          "expected": "400/405/501 or 2xx; close/timeout = warn",
+          "got": "404, connection left open",
+          "rfc": "RFC 9110 \u00a79.1",
+          "level": "Should"
+        },
+        {
+          "id": "COMP-HOST-EMPTY-ABSOLUTE-FORM",
+          "test": "Empty Host with an absolute-form target \u2014 the authority comes from the target, and Host must be ignored",
+          "expected": "2xx (pass), 400 or close (warn)",
+          "got": "404, connection left open",
+          "rfc": "RFC 9112 \u00a73.2.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-UNKNOWN-METHOD",
+          "test": "Unrecognized method should be rejected with 501 or 405",
+          "expected": "501 (pass); 405, 400, close or 2xx (warn)",
+          "got": "404, connection left open",
+          "rfc": "RFC 9110 \u00a79.1",
+          "level": "Should"
+        },
+        {
+          "id": "COMP-DATE-HEADER",
+          "test": "Origin server must include Date header in responses",
+          "expected": "2xx with Date header",
+          "got": "200, connection left open",
+          "rfc": "RFC 9110 \u00a76.6.1",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-LONG-URL-OK",
+          "test": "Server should accept request-lines of at least 8000 octets",
+          "expected": "not 414; close/timeout = warn",
+          "got": "414, connection closed",
+          "rfc": "RFC 9112 \u00a73",
+          "level": "Should"
+        },
+        {
+          "id": "COMP-EXPECT-100-NO-WAIT",
+          "test": "With Expect: 100-continue, the server must answer (100 or a final status) without waiting for the body",
+          "expected": "100 Continue or a final status before the body is sent",
+          "got": "no response, timed out",
+          "rfc": "RFC 9110 \u00a710.1.1",
+          "level": "Must",
+          "note": "No response while the body was withheld \u2014 server waited for the content"
+        }
+      ]
+    }
+  }
+}

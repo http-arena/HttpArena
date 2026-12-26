@@ -1,0 +1,11 @@
+fatal: arena out of memory in ext/postgres/client::locate_row_body (+0x1bc)
+stack backtrace:
+  #0 ext/postgres/client::locate_row_body (+0x1bc)
+  #1 ext/postgres/client::pg_result_cell (+0x33)
+  #2 ext/postgres/client::pg_result_cell_int (+0x34)
+  #3 handle_async_db_into (+0x756)
+  #4 dispatch_fast_into (+0x11da)
+  #5 dispatch_with_retry (+0x1c5)
+  #6 process_slot (+0xafa)
+  #7 dispatch_ready_event (+0x14f)
+  #8 server_worker (+0x33e)
