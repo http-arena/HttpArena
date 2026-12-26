@@ -1,6 +1,5 @@
 import cluster from "node:cluster";
 import { existsSync, readFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import os from "node:os";
 import Handlebars from "handlebars";
 import { Pool } from "pg";
@@ -76,29 +75,6 @@ function itemFromDatabase(row: DatabaseItem): Item {
   };
 }
 
-const STATIC_MIME: Record<string, string> = {
-  css: "text/css",
-  js: "application/javascript",
-  html: "text/html",
-  woff2: "font/woff2",
-  svg: "image/svg+xml",
-  webp: "image/webp",
-  json: "application/json",
-};
-
-function pickPrecompressedEncoding(accept: string | null | undefined): "br" | "gzip" | null {
-  if (!accept) return null;
-  for (const part of accept.split(",")) {
-    const [name, ...params] = part.trim().split(";");
-    const enc = name!.trim().toLowerCase();
-    if (enc !== "br" && enc !== "gzip") continue;
-    const q = params.find((p) => p.trim().startsWith("q="));
-    if (q && Number.parseFloat(q.trim().slice(2)) <= 0) continue;
-    return enc;
-  }
-  return null;
-}
-
 let cachedPool: Pool | undefined;
 function getPool(): Pool | undefined {
   if (cachedPool) return cachedPool;
@@ -117,53 +93,6 @@ function buildApp(options: { compressJson?: boolean } = {}) {
   const fortunesSource = readFileSync("/app/views/fortunes.hbs", "utf8");
   const renderFortunes = Handlebars.compile(fortunesSource);
   const RUNTIME_FORTUNE = "Additional fortune added at request time.";
-
-  // Built-in BareJS static file handler (disk validation per request, no URL rewrite allocation)
-  const bareStatic = staticFile("/data", { etag: false, cacheMetadata: false });
-
-  const serveStatic = async (ctx: Context) => {
-    const rawName = ctx.params.name || "";
-    let name: string;
-    try {
-      name = decodeURIComponent(rawName);
-    } catch {
-      return ctx.text("Bad Request", 400);
-    }
-    if (
-      rawName.length === 0 ||
-      name.length === 0 ||
-      name.includes("/") ||
-      name.includes("\\") ||
-      name.includes("..") ||
-      name.includes("\0")
-    ) {
-      return ctx.text("Not Found", 404);
-    }
-
-    const dot = name.lastIndexOf(".");
-    const type =
-      (dot > 0 && STATIC_MIME[name.slice(dot + 1)]) || "application/octet-stream";
-
-    // Standard rule allows selecting pre-compressed .br/.gz variants on disk off Accept-Encoding
-    const encoding = pickPrecompressedEncoding(ctx.req.headers.get("accept-encoding"));
-    if (encoding) {
-      const encodedPath = `/data/static/${name}${encoding === "br" ? ".br" : ".gz"}`;
-      try {
-        const bytes = await readFile(encodedPath);
-        return ctx.setHeader("content-encoding", encoding).bytes(bytes, type);
-      } catch {}
-    }
-
-    const res = await bareStatic(ctx, () =>
-      new Response("Not Found", { status: 404, headers: { "content-type": "text/plain" } }),
-    );
-    if (res instanceof Response && res.headers.has("content-length")) {
-      const headers = new Headers(res.headers);
-      headers.delete("content-length");
-      return new Response(res.body, { status: res.status, headers });
-    }
-    return res;
-  };
 
   const jsonHandler = (ctx: Context) => {
     const count = Math.min(Math.max(0, integer(ctx.params.count, 0)), dataset.length);
@@ -244,7 +173,7 @@ function buildApp(options: { compressJson?: boolean } = {}) {
 
   app.post("/echo", echoHandler);
 
-  app.get("/static/:name", serveStatic);
+  app.get("/static/:name", staticFile("/data", { etag: false, cacheMetadata: false, precompressed: true }));
 
   app.get("/async-db", async (ctx: Context) => {
     const pool = getPool();

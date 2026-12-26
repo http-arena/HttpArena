@@ -74,29 +74,6 @@ function itemFromDatabase(row: DatabaseItem): Item {
   };
 }
 
-const STATIC_MIME: Record<string, string> = {
-  css: "text/css",
-  js: "application/javascript",
-  html: "text/html",
-  woff2: "font/woff2",
-  svg: "image/svg+xml",
-  webp: "image/webp",
-  json: "application/json",
-};
-
-function pickPrecompressedEncoding(accept: string | null): "br" | "gzip" | null {
-  if (!accept) return null;
-  for (const part of accept.split(",")) {
-    const [name, ...params] = part.trim().split(";");
-    const enc = name!.trim().toLowerCase();
-    if (enc !== "br" && enc !== "gzip") continue;
-    const q = params.find((p) => p.trim().startsWith("q="));
-    if (q && Number.parseFloat(q.trim().slice(2)) <= 0) continue;
-    return enc;
-  }
-  return null;
-}
-
 function buildApp() {
   const dataset = loadDataset();
   const workerCount = Math.max(1, integer(process.env.BARE_WORKERS, cpuCount()));
@@ -109,47 +86,6 @@ function buildApp() {
   const fortunesSource = readFileSync("/app/views/fortunes.hbs", "utf8");
   const renderFortunes = Handlebars.compile(fortunesSource);
   const RUNTIME_FORTUNE = "Additional fortune added at request time.";
-
-  // Built-in BareJS static file handler (disk validation per request, no URL rewrite allocation)
-  const bareStatic = staticFile("/data", { etag: false, cacheMetadata: false });
-
-  const serveStatic = async (ctx: Context) => {
-    const rawName = ctx.params.name || "";
-    let name: string;
-    try {
-      name = decodeURIComponent(rawName);
-    } catch {
-      return new Response("Bad Request", { status: 400, headers: { "content-type": "text/plain" } });
-    }
-    if (
-      rawName.length === 0 ||
-      name.length === 0 ||
-      name.includes("/") ||
-      name.includes("\\") ||
-      name.includes("..") ||
-      name.includes("\0")
-    ) {
-      return new Response("Not Found", { status: 404, headers: { "content-type": "text/plain" } });
-    }
-
-    // Standard rule allows selecting pre-compressed .br/.gz variants on disk off Accept-Encoding
-    const encoding = pickPrecompressedEncoding(ctx.req.headers.get("accept-encoding"));
-    if (encoding) {
-      const encoded = Bun.file(`/data/static/${name}${encoding === "br" ? ".br" : ".gz"}`);
-      if (await encoded.exists()) {
-        const dot = name.lastIndexOf(".");
-        const type =
-          (dot > 0 && STATIC_MIME[name.slice(dot + 1)]) || "application/octet-stream";
-        return new Response(encoded, {
-          headers: { "content-type": type, "content-encoding": encoding },
-        });
-      }
-    }
-
-    return bareStatic(ctx, () =>
-      new Response("Not Found", { status: 404, headers: { "content-type": "text/plain" } }),
-    );
-  };
 
   const jsonHandler = (ctx: Context) => {
     const count = Math.min(Math.max(0, integer(ctx.params.count, 0)), dataset.length);
@@ -220,7 +156,7 @@ function buildApp() {
 
   app.post("/echo", echoHandler);
 
-  app.get("/static/:name", serveStatic);
+  app.get("/static/:name", staticFile("/data", { etag: false, cacheMetadata: false, precompressed: true }));
 
   app.get("/async-db", async (ctx: Context) => {
     if (!sql) return { items: [], count: 0 };
