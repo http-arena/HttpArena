@@ -271,7 +271,7 @@
   },
   "barejs-uws": {
     "dir": "barejs-uws",
-    "description": "BareJS web framework running on Node.js with its built-in uWebSockets.js driver, zero-allocation context pooling, built-in compression middleware, static file handler, and native WebSocket routing.",
+    "description": "BareJS web framework running on Node.js with its built-in uWebSockets.js driver, built-in compression middleware, static file handler, and native WebSocket routing.",
     "repo": "https://github.com/xarhang/bareJS",
     "type": "experimental",
     "engine": "uWebSockets.js",
@@ -286,7 +286,7 @@
   },
   "barejs": {
     "dir": "barejs",
-    "description": "JIT-specialized web framework for Bun with zero-allocation context pooling, built-in compression middleware, static file handler, and native WebSocket routing.",
+    "description": "JIT-specialized web framework for Bun with built-in compression middleware, static file handler, and native WebSocket routing.",
     "repo": "https://github.com/xarhang/bareJS",
     "type": "experimental",
     "engine": "bun",
@@ -2035,6 +2035,20 @@
       "middleware": false,
       "request": true,
       "response": false
+    }
+  },
+  "nhttp": {
+    "dir": "nhttp",
+    "description": "nhttp: pure-Erlang HTTP/1.1, HTTP/2 and HTTP/3 server. One TLS listener serves h1 and h2 by ALPN and h3 over QUIC on the same port number. A cleartext listener serves h2c with prior knowledge.",
+    "repo": "https://github.com/nomasystems/nhttp",
+    "type": "emerging",
+    "engine": "nhttp",
+    "mode": "standard",
+    "completeness": {
+      "routing": false,
+      "middleware": false,
+      "request": false,
+      "response": true
     }
   },
   "nifra-bun": {

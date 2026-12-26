@@ -1,12 +1,12 @@
 # barejs
 
-High-performance JIT-specialized web framework for Bun with zero-allocation context pooling, built-in compression middleware, static file handler, and native WebSocket support.
+High-performance JIT-specialized web framework for Bun with built-in compression middleware, static file handler, and native WebSocket support.
 
 ## Stack
 
 - **Language:** TypeScript
-- **Runtime:** Bun 1.4.4
-- **Framework:** [BareJS](https://github.com/xarhang/bareJS) 0.1.62
+- **Runtime:** Bun 1.5.0
+- **Framework:** [BareJS](https://github.com/xarhang/bareJS) 0.3.16
 - **Server:** `app.listen()` from `barejs`, running on Bun's native HTTP server with one `reusePort` worker process per available CPU core
 - **Templates:** Handlebars (`views/fortunes.hbs`)
 
@@ -20,7 +20,7 @@ High-performance JIT-specialized web framework for Bun with zero-allocation cont
 | `/baseline2` | GET | Sums query parameters for the HTTP/2 and HTTP/3 baseline routes |
 | `/json/:count` | GET | Serializes a slice of the mounted dataset with `total` computed from `m`, compressed per request via BareJS `compress()` middleware |
 | `/echo` | POST | Echoes the request body byte-for-byte |
-| `/static/:name` | GET | Serves files from `/data/static` via BareJS `staticFile()` and pre-compressed `.br`/`.gz` variants |
+| `/static/:name` | GET | Serves files from `/data/static` via BareJS `staticFile("/data", { etag: false, cacheMetadata: false, precompressed: true })` |
 | `/async-db` | GET | Parameterized Postgres range query over `items` via `Bun.SQL` |
 | `/fortunes` | GET | Queries Postgres and renders the sorted fortunes table with Handlebars (including HTML escaping) |
 | `/ws` | GET (WS) | WebSocket echo server using BareJS `app.ws("/ws", ...)` |
