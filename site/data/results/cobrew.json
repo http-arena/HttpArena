@@ -1,0 +1,24 @@
+{
+  "framework": "cobrew",
+  "results": {
+    "htcpcp-4096": {
+      "framework": "cobrew",
+      "language": "COBOL",
+      "rps": 95133,
+      "avg_latency": "41.04ms",
+      "p99_latency": "1.03s",
+      "cpu": "100.7%",
+      "memory": "47MiB",
+      "connections": 4096,
+      "threads": 96,
+      "duration": "10s",
+      "pipeline": 1,
+      "bandwidth": "9.94MB/s",
+      "reconnects": 38087,
+      "status_2xx": 713575,
+      "status_3xx": 0,
+      "status_4xx": 237757,
+      "status_5xx": 0
+    }
+  }
+}
