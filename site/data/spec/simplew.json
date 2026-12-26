@@ -4,25 +4,25 @@
   "suites": {
     "h1": {
       "tool": "http11probe",
-      "version": "d50d818",
-      "passed": 140,
-      "total": 159,
-      "warnings": 16,
+      "version": "d91311d",
+      "passed": 157,
+      "total": 170,
+      "warnings": 20,
       "failed": [
-        {
-          "id": "COMP-OPTIONS-STAR",
-          "test": "OPTIONS * is the only valid asterisk-form request",
-          "expected": "2xx or 405; close/timeout = warn",
-          "got": "400, connection closed",
-          "rfc": "RFC 9112 \u00a73.2.4",
-          "level": "Must"
-        },
         {
           "id": "COMP-UNKNOWN-TE-501",
           "test": "Unknown Transfer-Encoding without CL should be rejected with 501",
-          "expected": "400/501 or close",
+          "expected": "400 or close (pass), 501 (warn)",
           "got": "200, connection left open",
           "rfc": "RFC 9112 \u00a76.1",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-ABSOLUTE-FORM",
+          "test": "Absolute-form request-target must be accepted",
+          "expected": "2xx from /echo (pass); static 2xx or 3xx (warn); 404 or any refusal (fail)",
+          "got": "400, connection closed",
+          "rfc": "RFC 9112 \u00a73.2.2",
           "level": "Must"
         },
         {
@@ -36,51 +36,45 @@
         {
           "id": "COMP-UNKNOWN-METHOD",
           "test": "Unrecognized method should be rejected with 501 or 405",
-          "expected": "501/405/400 or close",
+          "expected": "501 (pass); 405, 400, close or 2xx (warn)",
           "got": "404, connection left open",
           "rfc": "RFC 9110 \u00a79.1",
           "level": "Should"
         },
         {
+          "id": "COMP-NUL-IN-VALUE-ECHO",
+          "test": "NUL in a field value must be rejected or replaced with SP before further processing (checked via /echo)",
+          "expected": "400 or close (pass), replaced with SP (warn), NUL passed through (fail)",
+          "got": "200, connection left open",
+          "rfc": "RFC 9110 \u00a75.5",
+          "level": "Must",
+          "note": "Accepted; the application saw X-Nul = \"a\\0b\""
+        },
+        {
+          "id": "COMP-EXPECT-100-NO-WAIT",
+          "test": "With Expect: 100-continue, the server must answer (100 or a final status) without waiting for the body",
+          "expected": "100 Continue or a final status before the body is sent",
+          "got": "no response, timed out",
+          "rfc": "RFC 9110 \u00a710.1.1",
+          "level": "Must",
+          "note": "No response while the body was withheld \u2014 server waited for the content"
+        },
+        {
           "id": "SMUG-TE-NOT-FINAL-CHUNKED",
           "test": "Transfer-Encoding where chunked is not final \u2014 server MUST respond with 400 (RFC 9112 \u00a76.3)",
-          "expected": "400 or close",
+          "expected": "400 or close (pass), 501 (warn)",
           "got": "200, connection left open",
           "rfc": "RFC 9112 \u00a76.3",
           "level": "Must"
         },
         {
-          "id": "SMUG-CHUNK-BARE-SEMICOLON",
-          "test": "Chunk size with bare semicolon and no extension name must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a77.1.1",
-          "level": "Must"
-        },
-        {
-          "id": "SMUG-CHUNK-EXT-INVALID-TOKEN",
-          "test": "Chunk extension with invalid token character must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a77.1.1",
-          "level": "Must"
-        },
-        {
           "id": "SMUG-TE-EMPTY-VALUE",
           "test": "Transfer-Encoding with empty value must be rejected",
-          "expected": "400 or close",
+          "expected": "400 or close (pass), 501 (warn)",
           "got": "200, connection left open",
           "rfc": "RFC 9112 \u00a76.1",
           "level": "Must",
           "note": "Used CL (ignored TE variant)"
-        },
-        {
-          "id": "SMUG-CHUNK-SIZE-TRAILING-OWS",
-          "test": "Chunk size with trailing whitespace before CRLF must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a77.1",
-          "level": "Must"
         },
         {
           "id": "SMUG-CHUNK-LEADING-SP",
@@ -88,38 +82,14 @@
           "expected": "400 or close",
           "got": "200, connection left open",
           "rfc": "RFC 9112 \u00a77.1",
-          "level": "Must"
+          "level": "NotApplicable"
         },
         {
           "id": "SMUG-CHUNK-EXT-LF",
           "test": "Bare LF in chunk extension \u2014 server MAY accept bare LF per RFC 9112 \u00a72.2",
-          "expected": "400 or 2xx",
-          "got": "no response, timed out",
-          "rfc": "RFC 9112 \u00a77.1.1",
-          "level": "May"
-        },
-        {
-          "id": "SMUG-CHUNK-EXT-CTRL",
-          "test": "NUL byte in chunk extension must be rejected",
-          "expected": "400 or close",
+          "expected": "400 or close (pass); LF read as the line end, \"ABCDE\" (warn); LF kept inside the extension, \"0\" (fail)",
           "got": "200, connection left open",
           "rfc": "RFC 9112 \u00a77.1.1",
-          "level": "Must"
-        },
-        {
-          "id": "SMUG-CHUNK-EXT-CR",
-          "test": "Bare CR (not CRLF) in chunk extension \u2014 some parsers treat CR alone as line ending",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a77.1.1",
-          "level": "Must"
-        },
-        {
-          "id": "SMUG-CHUNK-LF-TRAILER",
-          "test": "Bare LF in chunked trailer termination \u2014 server MAY accept bare LF per RFC 9112 \u00a72.2",
-          "expected": "400 or 2xx",
-          "got": "no response, timed out",
-          "rfc": "RFC 9112 \u00a77.1",
           "level": "May"
         },
         {
@@ -138,20 +108,6 @@
           "got": "200, connection left open",
           "rfc": "RFC 9110 \u00a77.2",
           "level": "Must"
-        },
-        {
-          "id": "MAL-CONTROL-CHARS-HEADER",
-          "test": "Control characters in header value should be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "level": "Must"
-        },
-        {
-          "id": "MAL-LONG-METHOD",
-          "test": "100KB method name should be rejected",
-          "expected": "400, 501 or close",
-          "got": "431, connection closed",
-          "level": "Should"
         },
         {
           "id": "MAL-NUL-IN-HEADER-VALUE",
