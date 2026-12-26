@@ -7,7 +7,7 @@
       "version": "d91311d",
       "passed": 165,
       "total": 170,
-      "warnings": 15,
+      "warnings": 14,
       "failed": [
         {
           "id": "COMP-LEADING-CRLF",

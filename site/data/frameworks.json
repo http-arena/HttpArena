@@ -271,7 +271,7 @@
   },
   "barejs-uws": {
     "dir": "barejs-uws",
-    "description": "BareJS web framework running on Node.js with its built-in uWebSockets.js driver, zero-allocation context pooling, built-in compression middleware, static file handler, and native WebSocket routing.",
+    "description": "BareJS web framework running on Node.js with its built-in uWebSockets.js driver, built-in compression middleware, static file handler, and native WebSocket routing.",
     "repo": "https://github.com/xarhang/bareJS",
     "type": "experimental",
     "engine": "uWebSockets.js",
@@ -286,7 +286,7 @@
   },
   "barejs": {
     "dir": "barejs",
-    "description": "JIT-specialized web framework for Bun with zero-allocation context pooling, built-in compression middleware, static file handler, and native WebSocket routing.",
+    "description": "JIT-specialized web framework for Bun with built-in compression middleware, static file handler, and native WebSocket routing.",
     "repo": "https://github.com/xarhang/bareJS",
     "type": "experimental",
     "engine": "bun",
