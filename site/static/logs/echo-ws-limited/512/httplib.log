@@ -1,2 +1,4 @@
-[2026-12-24 10:49:43.256] [httplib.server] [info] Http Server Listen on: [0.0.0.0:8080]
-[2026-12-24 10:49:43.258] [httplib.server] [info] Http Server Listen on: [0.0.0.0:8081]
+[2026-12-26 12:00:53.493] [httplib.server] [info] Http Server Listen on: [0.0.0.0:8080]
+[2026-12-26 12:00:53.495] [httplib.server] [info] Http Server Listen on: [0.0.0.0:8081]
+[2026-12-26 12:00:58.699] [httplib.server] [error] websocket handshake failed: Connection reset by peer
+[2026-12-26 12:00:58.699] [httplib.server] [error] websocket handshake failed: Connection reset by peer
