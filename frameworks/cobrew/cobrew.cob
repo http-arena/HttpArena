@@ -363,7 +363,8 @@
                BY REFERENCE CPU-MASK RETURNING CALL-RET
            MOVE CALL-INT TO RC
            MOVE K-0 TO CPU-COUNT
-           IF RC > 0
+      *>   the C library's version answers 0 when it worked
+           IF RC >= 0
                PERFORM VARYING BI FROM K-1 BY 1 UNTIL BI > 128
                    MOVE CPU-BYTE(BI) TO BYTE-X
                    MOVE K-1 TO BIT-VAL
