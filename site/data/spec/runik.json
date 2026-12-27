@@ -2,13 +2,28 @@
   "framework": "runik",
   "dir": "runik",
   "suites": {
+    "h1": {
+      "tool": "http11probe",
+      "version": "d91311d",
+      "passed": 170,
+      "total": 170,
+      "warnings": 12,
+      "failed": []
+    },
     "ws": {
       "tool": "autobahn-testsuite",
       "version": "25.10.1",
-      "passed": 244,
+      "passed": 243,
       "total": 244,
       "non_strict": 0,
-      "failed": []
+      "failed": [
+        {
+          "id": "2.10",
+          "test": "Send 10 Pings with payload.",
+          "expected": "Pongs for our Pings with all the payloads. Note: This is not required by the Spec .. but we check for this behaviour anyway. Clean close with normal code.",
+          "got": "Actual events differ from any expected."
+        }
+      ]
     }
   }
 }
