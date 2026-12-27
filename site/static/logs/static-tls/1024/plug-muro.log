@@ -1,0 +1,129 @@
+
+13:40:54.729 [error] GenServer #PID<0.2540.0> terminating
+** (KeyError) key :span not found in:
+
+    %{
+      scheme: "https",
+      compress: %MuroPlug.Compress{
+        encodings: ["zstd", "gzip", "x-gzip", "deflate"],
+        chunked_encodings: ["zstd", "gzip", "x-gzip", "deflate"],
+        threshold: 300,
+        incompressible_exact: MapSet.new(["application/gzip",
+         "application/octet-stream", "application/pdf",
+         "application/x-7z-compressed", "application/x-bzip2", "application/x-gzip",
+         "application/x-rar-compressed", "application/x-xz", "application/zip",
+         "application/zstd", "font/woff", "font/woff2", "image/apng", "image/avif",
+         "image/gif", "image/heic", "image/heif", "image/jpeg", "image/jxl",
+         "image/png", "image/webp", "text/event-stream"]),
+        incompressible_prefixes: ["audio/", "video/"],
+        deflate: %{
+          level: :default,
+          strategy: :default,
+          window_bits: 15,
+          mem_level: 8
+        },
+        default_deflate?: true,
+        zstd: %{level: 3},
+        default_zstd?: true
+      },
+      plug: {HttpArena.Router, []},
+      http2: %{max_body: 8000000},
+      header_limit: 16384,
+      body_limit: 16384,
+      idle_timeout: 60000,
+      max_body: 8000000
+    }
+
+    (muro_plug 0.3.1) lib/muro_plug/handler.ex:1571: MuroPlug.Handler.finish_request/3
+    (muro_plug 0.3.1) lib/muro_plug/handler.ex:72: MuroPlug.Handler.terminate/2
+    (stdlib 8.1.3) gen_server.erl:2482: :gen_server.try_terminate/3
+    (stdlib 8.1.3) gen_server.erl:2733: :gen_server.terminate/9
+    (stdlib 8.1.3) proc_lib.erl:333: :proc_lib.init_p_do_apply/3
+Process Label: {:thousand_island, :connection, {MuroPlug.Handler, {{127, 0, 0, 1}, 15802}}}
+Last message: {:thousand_island_ready, {:sslsocket, #Port<0.10>, #PID<0.2539.0>, #PID<0.2538.0>, :gen_tcp, :tls_gen_connection, #Reference<0.2224298366.3026321469.117984>, [option_tracker: #PID<0.1922.0>, session_tickets_tracker: :disabled, session_id_tracker: #PID<0.1921.0>]}, %ThousandIsland.HandlerConfig{handler_module: MuroPlug.Handler, transport_module: ThousandIsland.Transports.SSL, read_timeout: 60000, handshake_timeout: 5000, silent_terminate_on_error: false}, %ThousandIsland.Telemetry{span_name: :acceptor, telemetry_span_context: #Reference<0.2224298366.3026190398.118435>, start_time: -576460751250204037, start_metadata: %{handler: MuroPlug.Handler, telemetry_span_context: #Reference<0.2224298366.3026190398.118435>, parent_telemetry_span_context: #Reference<0.2224298366.3026190398.117678>}, handler: MuroPlug.Handler, span_metadata: %{handler: MuroPlug.Handler, telemetry_span_context: #Reference<0.2224298366.3026190398.118435>}}, -576460750984748739}
+
+13:41:14.988 [error] GenServer #PID<0.6640.0> terminating
+** (KeyError) key :span not found in:
+
+    %{
+      scheme: "https",
+      compress: %MuroPlug.Compress{
+        encodings: ["zstd", "gzip", "x-gzip", "deflate"],
+        chunked_encodings: ["zstd", "gzip", "x-gzip", "deflate"],
+        threshold: 300,
+        incompressible_exact: MapSet.new(["application/gzip",
+         "application/octet-stream", "application/pdf",
+         "application/x-7z-compressed", "application/x-bzip2", "application/x-gzip",
+         "application/x-rar-compressed", "application/x-xz", "application/zip",
+         "application/zstd", "font/woff", "font/woff2", "image/apng", "image/avif",
+         "image/gif", "image/heic", "image/heif", "image/jpeg", "image/jxl",
+         "image/png", "image/webp", "text/event-stream"]),
+        incompressible_prefixes: ["audio/", "video/"],
+        deflate: %{
+          level: :default,
+          strategy: :default,
+          window_bits: 15,
+          mem_level: 8
+        },
+        default_deflate?: true,
+        zstd: %{level: 3},
+        default_zstd?: true
+      },
+      plug: {HttpArena.Router, []},
+      http2: %{max_body: 8000000},
+      header_limit: 16384,
+      body_limit: 16384,
+      idle_timeout: 60000,
+      max_body: 8000000
+    }
+
+    (muro_plug 0.3.1) lib/muro_plug/handler.ex:1571: MuroPlug.Handler.finish_request/3
+    (muro_plug 0.3.1) lib/muro_plug/handler.ex:72: MuroPlug.Handler.terminate/2
+    (stdlib 8.1.3) gen_server.erl:2482: :gen_server.try_terminate/3
+    (stdlib 8.1.3) gen_server.erl:2733: :gen_server.terminate/9
+    (stdlib 8.1.3) proc_lib.erl:333: :proc_lib.init_p_do_apply/3
+Process Label: {:thousand_island, :connection, {MuroPlug.Handler, {{127, 0, 0, 1}, 48690}}}
+Last message: {:thousand_island_ready, {:sslsocket, #Port<0.1035>, #PID<0.6639.0>, #PID<0.6638.0>, :gen_tcp, :tls_gen_connection, #Reference<0.2224298366.3026321426.117425>, [option_tracker: #PID<0.1922.0>, session_tickets_tracker: :disabled, session_id_tracker: #PID<0.1921.0>]}, %ThousandIsland.HandlerConfig{handler_module: MuroPlug.Handler, transport_module: ThousandIsland.Transports.SSL, read_timeout: 60000, handshake_timeout: 5000, silent_terminate_on_error: false}, %ThousandIsland.Telemetry{span_name: :acceptor, telemetry_span_context: #Reference<0.2224298366.3026190393.117607>, start_time: -576460751250037766, start_metadata: %{handler: MuroPlug.Handler, telemetry_span_context: #Reference<0.2224298366.3026190393.117607>, parent_telemetry_span_context: #Reference<0.2224298366.3026190398.117678>}, handler: MuroPlug.Handler, span_metadata: %{handler: MuroPlug.Handler, telemetry_span_context: #Reference<0.2224298366.3026190393.117607>}}, -576460730726354485}
+
+13:41:35.246 [error] GenServer #PID<0.10740.0> terminating
+** (KeyError) key :span not found in:
+
+    %{
+      scheme: "https",
+      compress: %MuroPlug.Compress{
+        encodings: ["zstd", "gzip", "x-gzip", "deflate"],
+        chunked_encodings: ["zstd", "gzip", "x-gzip", "deflate"],
+        threshold: 300,
+        incompressible_exact: MapSet.new(["application/gzip",
+         "application/octet-stream", "application/pdf",
+         "application/x-7z-compressed", "application/x-bzip2", "application/x-gzip",
+         "application/x-rar-compressed", "application/x-xz", "application/zip",
+         "application/zstd", "font/woff", "font/woff2", "image/apng", "image/avif",
+         "image/gif", "image/heic", "image/heif", "image/jpeg", "image/jxl",
+         "image/png", "image/webp", "text/event-stream"]),
+        incompressible_prefixes: ["audio/", "video/"],
+        deflate: %{
+          level: :default,
+          strategy: :default,
+          window_bits: 15,
+          mem_level: 8
+        },
+        default_deflate?: true,
+        zstd: %{level: 3},
+        default_zstd?: true
+      },
+      plug: {HttpArena.Router, []},
+      http2: %{max_body: 8000000},
+      header_limit: 16384,
+      body_limit: 16384,
+      idle_timeout: 60000,
+      max_body: 8000000
+    }
+
+    (muro_plug 0.3.1) lib/muro_plug/handler.ex:1571: MuroPlug.Handler.finish_request/3
+    (muro_plug 0.3.1) lib/muro_plug/handler.ex:72: MuroPlug.Handler.terminate/2
+    (stdlib 8.1.3) gen_server.erl:2482: :gen_server.try_terminate/3
+    (stdlib 8.1.3) gen_server.erl:2733: :gen_server.terminate/9
+    (stdlib 8.1.3) proc_lib.erl:333: :proc_lib.init_p_do_apply/3
+Process Label: {:thousand_island, :connection, {MuroPlug.Handler, {{127, 0, 0, 1}, 8302}}}
+Last message: {:thousand_island_ready, {:sslsocket, #Port<0.2060>, #PID<0.10739.0>, #PID<0.10738.0>, :gen_tcp, :tls_gen_connection, #Reference<0.2224298366.3026583556.197625>, [option_tracker: #PID<0.1922.0>, session_tickets_tracker: :disabled, session_id_tracker: #PID<0.1921.0>]}, %ThousandIsland.HandlerConfig{handler_module: MuroPlug.Handler, transport_module: ThousandIsland.Transports.SSL, read_timeout: 60000, handshake_timeout: 5000, silent_terminate_on_error: false}, %ThousandIsland.Telemetry{span_name: :acceptor, telemetry_span_context: #Reference<0.2224298366.3026190392.117482>, start_time: -576460751249869731, start_metadata: %{handler: MuroPlug.Handler, telemetry_span_context: #Reference<0.2224298366.3026190392.117482>, parent_telemetry_span_context: #Reference<0.2224298366.3026190398.117678>}, handler: MuroPlug.Handler, span_metadata: %{handler: MuroPlug.Handler, telemetry_span_context: #Reference<0.2224298366.3026190392.117482>}}, -576460710468202387}

@@ -74,7 +74,7 @@ class BenchmarkController < ApplicationController
   def echo_body
     # read regardless of framing, so a chunked request works without a
     # Content-Length to size it from
-    body = request.body.read || ""
+    body = request.body&.read.to_s
     send_data body, type: "application/octet-stream", disposition: "inline"
   end
 

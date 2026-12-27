@@ -86,6 +86,22 @@
       "response": true
     }
   },
+  "akio-tuned": {
+    "dir": "akio-tuned",
+    "description": "akio 1.0.0 in thread-per-core event-loop + io_uring mode (Backend::IoUring + Scheduling::EventLoops) with level-1 gzip compression. Uses the same routes, in-house TLS 1.3/1.2 (akio-tls), HTTP/1.1, HTTP/2, HTTP/3 (akio-quic), WebSocket (akio-ws), gRPC (akio-grpc), reverse proxy (akio-http::client::Client), and database stack as akio.",
+    "repo": "https://github.com/lesismal/akio",
+    "type": "engine",
+    "engine": "akio",
+    "website": "https://lesismal.github.io/akio/"
+  },
+  "akio": {
+    "dir": "akio",
+    "description": "akio 1.0.0 in epoll work-stealing mode (Backend::Epoll + Scheduling::WorkStealing): one process serving HTTP/1.1, HTTP/2 (ALPN and prior-knowledge h2c), HTTP/3 over akio-quic, WebSocket echo (akio-ws), gRPC (akio-grpc + akio-protobuf), static files with inotify watch and precompressed twins (akio-http::files::Files), in-house TLS 1.3/1.2 (akio-tls) with live certificate reload via CertStore on :9000, reverse proxying via akio-http::client::Client, PostgreSQL and Redis on a bounded akio::Pool, Askama HTML templates, and mimalloc.",
+    "repo": "https://github.com/lesismal/akio",
+    "type": "engine",
+    "engine": "akio",
+    "website": "https://lesismal.github.io/akio/"
+  },
   "aleph": {
     "dir": "aleph",
     "description": "Minimal Aleph HTTP engine benchmark with HTTP/1.1, TLS, HTTP/2, H2C, and WebSocket support.",
@@ -271,7 +287,7 @@
   },
   "barejs-uws": {
     "dir": "barejs-uws",
-    "description": "BareJS web framework running on Node.js with its built-in uWebSockets.js driver, zero-allocation context pooling, built-in compression middleware, static file handler, and native WebSocket routing.",
+    "description": "BareJS web framework running on Node.js with its built-in uWebSockets.js driver, built-in compression middleware, static file handler, and native WebSocket routing.",
     "repo": "https://github.com/xarhang/bareJS",
     "type": "experimental",
     "engine": "uWebSockets.js",
@@ -286,7 +302,7 @@
   },
   "barejs": {
     "dir": "barejs",
-    "description": "JIT-specialized web framework for Bun with zero-allocation context pooling, built-in compression middleware, static file handler, and native WebSocket routing.",
+    "description": "JIT-specialized web framework for Bun with built-in compression middleware, static file handler, and native WebSocket routing.",
     "repo": "https://github.com/xarhang/bareJS",
     "type": "experimental",
     "engine": "bun",
@@ -327,6 +343,27 @@
       "request": true,
       "response": true
     }
+  },
+  "blood-http-tuned": {
+    "dir": "blood-http-tuned",
+    "description": "The blood-http library with the same settings as the blood-http entry, but handlers on the engine's own interface: they read the request's text where the parser left it and append to the connection's output, without the router and the request and response values between.",
+    "repo": "https://github.com/Vivalldi/blood-http",
+    "type": "engine",
+    "engine": "io_uring"
+  },
+  "blood-http": {
+    "dir": "blood-http",
+    "description": "blood-http is an HTTP/1.1 and TLS 1.3 server library written in Blood on raw io_uring system calls: one process per CPU, multishot accept and receive into provided buffers, and one system call per round, or a direct send when a round has a single event. This entry is an ordinary application on it: a router, request and response values.",
+    "repo": "https://github.com/Vivalldi/blood-http",
+    "type": "engine",
+    "engine": "io_uring"
+  },
+  "blood": {
+    "dir": "blood",
+    "description": "HTTP/1.1 and TLS 1.3 server written in Blood: one epoll loop per CPU with its own SO_REUSEPORT listeners, on Blood's http and tls packages and its standard library's gzip, with a JSON parser written for the entry. The tls package carries one declared patch, described in the README.",
+    "repo": "https://github.com/anomalyco/blood",
+    "type": "engine",
+    "engine": "epoll"
   },
   "bootgly": {
     "dir": "bootgly",
@@ -429,6 +466,14 @@
     "type": "engine",
     "engine": "managed sockets"
   },
+  "caph": {
+    "dir": "caph",
+    "description": "Caph reverse proxy, load balancer, and static file server written in Rust on three runtime crates (tokio, rustls, aws-lc-rs). Thread per core SO_REUSEPORT TCP and UDP workers serve /static/* natively through serveFiles with ready packed .br and .gz sidecars and a bounded per worker file cache, while zero external dependency in process Rust modules (httparena, httparena_json) registered via ModuleRegistry answer /baseline11, /baseline2, /pipeline, /spec, and per request /json/{count} behind the same parsers across HTTP/1.1, HTTP/2, and HTTP/3 (QUIC with UDP_SEGMENT GSO and RFC 8899 DPLPMTUD). Built with two stage Rust PGO covering all eight scored infrastructure profiles. Listeners: HTTP/1.1 on :8080, HTTP/1.1 TLS on :8081, HTTP/2 and HTTP/3 on :8443, and live reloading TLS on :9000.",
+    "repo": "https://github.com/Nexaaly/Caph",
+    "type": "infrastructure",
+    "engine": "caph",
+    "website": "https://caphserver.com"
+  },
   "capra": {
     "dir": "capra",
     "description": "Minimal Capra engine benchmark pinned to upstream master with HTTP/1.1, dynamic gzip JSON, and native WebSocket echo.",
@@ -445,7 +490,7 @@
   },
   "carter": {
     "dir": "carter",
-    "description": "Carter 10 on ASP.NET Core and Kestrel, default configuration. Routes declared in a Carter module and mapped onto the endpoint router, JSON through System.Text.Json, gzip and brotli through ResponseCompression at level 1, json-tls on 8081.",
+    "description": "Carter 11 on ASP.NET Core and Kestrel, default configuration. Routes declared in a Carter module and mapped onto the endpoint router, JSON through System.Text.Json, gzip and brotli through ResponseCompression at level 1, json-tls on 8081.",
     "repo": "https://github.com/CarterCommunity/Carter",
     "type": "flagship",
     "engine": "kestrel",
@@ -1179,6 +1224,20 @@
     "engine": "net/http",
     "mode": "tuned"
   },
+  "gossamer-wings": {
+    "dir": "gossamer-wings",
+    "description": "Gossamer Wings 0.2.1 on the Gossamer std::http server, compiled to a native binary. Routes and typed input through the Wings urls and views API, JSON through std serde, gzip through the std compress_gzip middleware, HTTPS on 8081 from the [tls] settings.",
+    "repo": "https://github.com/gossamer-lang/gossamer-wings",
+    "type": "experimental",
+    "engine": "std::http",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
   "grpc-go": {
     "dir": "grpc-go",
     "description": "Go gRPC server using google.golang.org/grpc.",
@@ -1315,6 +1374,7 @@
     "type": "experimental",
     "engine": "hyper",
     "mode": "standard",
+    "website": "https://alphajack.github.io/honig",
     "completeness": {
       "routing": true,
       "middleware": true,
@@ -1329,6 +1389,7 @@
         "type": "experimental",
         "engine": "hyper",
         "mode": "standard",
+        "website": "https://alphajack.github.io/honig",
         "completeness": {
           "routing": true,
           "middleware": true,
@@ -1427,6 +1488,20 @@
       "middleware": false,
       "request": false,
       "response": false
+    }
+  },
+  "httplib": {
+    "dir": "httplib",
+    "description": "C++23 coroutine HTTP/1.1 and WebSocket server on Boost.Asio/Beast, with Boost.JSON serialization, OpenSSL TLS, and built-in gzip/Brotli response compression.",
+    "repo": "https://github.com/yansong1221/httplib",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
     }
   },
   "humming-bird": {
@@ -1688,6 +1763,40 @@
     "type": "engine",
     "engine": "io_uring"
   },
+  "limen": {
+    "dir": "limen",
+    "description": "Limen's own HTTP/1.1 server (`http.serve_raw` of its standard library, written in Limen) with OpenSSL for TLS. One epoll poller and one queue of tasks per CPU, a task per connection, pipelined answers in one write. Limen is a statically typed, capability-safe language that compiles to native code through C.",
+    "repo": "https://github.com/alfonsocampodonico/limen-lang",
+    "type": "engine",
+    "engine": "limen",
+    "website": "https://limen-lang.org",
+    "variants": [
+      {
+        "dir": "limen-grpc",
+        "description": "Unary gRPC (`grpc.serve_raw`) of Limen's standard library on its own HTTP/2, with its compile-time protobuf codec; TLS is OpenSSL's.",
+        "repo": "https://github.com/alfonsocampodonico/limen-lang",
+        "type": "engine",
+        "engine": "limen",
+        "website": "https://limen-lang.org"
+      },
+      {
+        "dir": "limen-h2",
+        "description": "HTTP/2 over TLS and in clear text (`http2.serve_raw`) and HTTP/3 (`http3.serve_raw`) of Limen's standard library: HPACK, QPACK, flow control and QUIC are written in Limen, TLS is OpenSSL's.",
+        "repo": "https://github.com/alfonsocampodonico/limen-lang",
+        "type": "engine",
+        "engine": "limen",
+        "website": "https://limen-lang.org"
+      },
+      {
+        "dir": "limen-ws",
+        "description": "WebSocket echo (`websocket.answer_messages`) of Limen's standard library, written in Limen.",
+        "repo": "https://github.com/alfonsocampodonico/limen-lang",
+        "type": "engine",
+        "engine": "limen",
+        "website": "https://limen-lang.org"
+      }
+    ]
+  },
   "litestar": {
     "dir": "litestar",
     "description": "Litestar 2 on uvicorn with uvloop and httptools, one worker per core. Routing and parameter injection through the Litestar API, msgspec JSON serialization, gzip through the Litestar compression config.",
@@ -1925,7 +2034,7 @@
   },
   "muro-http-cobol": {
     "dir": "muro-http-cobol",
-    "description": "HTCPCP coffee pot whose RFC 2324 decisions are a Muro book emitted to COBOL. GnuCOBOL 3.2 listens on 0.0.0.0:8080 with one process per CPU, SO_REUSEPORT, and a poll loop. Each response is computed from that request.",
+    "description": "HTCPCP coffee pot whose RFC 2324 decisions are a Muro book emitted to COBOL. GnuCOBOL 3.2 listens on 0.0.0.0:8080 with one process per CPU, SO_REUSEPORT, and an epoll loop. Each response is computed from that request.",
     "repo": "",
     "type": "emerging",
     "engine": ""
@@ -2312,9 +2421,30 @@
       "response": true
     }
   },
+  "plug-muro": {
+    "dir": "plug-muro",
+    "description": "Plug on the MuroPlug adapter without Phoenix. Routing through Plug.Router, Jason JSON encoding, response compression through MuroPlug, static files through Plug.Static, WebSocket echo through WebSock.",
+    "repo": "https://github.com/murolang/muro_plug",
+    "type": "experimental",
+    "engine": "MuroPlug",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
   "pot-cobol": {
     "dir": "pot-cobol",
     "description": "An HTCPCP coffee pot in COBOL (GnuCOBOL 3.2) for the December Hackathon: one process per CPU, each with its own SO_REUSEPORT listener and epoll loop, every system call CALLed from COBOL into the C library.",
+    "repo": "",
+    "type": "emerging",
+    "engine": ""
+  },
+  "pot-gcobol": {
+    "dir": "pot-gcobol",
+    "description": "An HTCPCP coffee pot in COBOL for the December Hackathon, compiled with gcobol: one process per CPU, each with its own SO_REUSEPORT listener and an io_uring loop (epoll where io_uring is not allowed), every system call a static CALL into the C library.",
     "repo": "",
     "type": "emerging",
     "engine": ""
@@ -2629,6 +2759,20 @@
     "type": "engine",
     "engine": "roxygen"
   },
+  "runik": {
+    "dir": "runik",
+    "description": "A web framework for Odin. A contract in TypeSpec says what an API promises and which tables each operation may touch. Handlers run in a WebAssembly sandbox (wasmtime) on the event loops of the framework's HTTP server, one for each CPU. That server started as core:http/server of Odin, and also answers HTTPS through OpenSSL 3. SQL stands in files and goes to Postgres through the asynchronous calls of libpq, prepared once for each connection. fortunes goes into a page written in Mustache, where every value is escaped. Each message of a WebSocket runs a handler in the sandbox, as a request does. Tuned because the framework has no release yet, so it is pinned to a commit of its main branch. Odin is release dev-2026-12a.",
+    "repo": "https://github.com/noppakorn-11417/runik",
+    "type": "experimental",
+    "engine": "runik",
+    "mode": "tuned",
+    "completeness": {
+      "routing": true,
+      "middleware": false,
+      "request": false,
+      "response": false
+    }
+  },
   "rust-epoll": {
     "dir": "rust-epoll",
     "description": "Zero-dependency Rust HTTP engine using raw epoll syscalls, one-thread-per-core with SO_REUSEPORT.",
@@ -2736,6 +2880,21 @@
       "response": true
     }
   },
+  "shoostr": {
+    "dir": "shoostr",
+    "description": "Shoostr on Jetty 12.1 and Java 25, with fluent routes and no annotations. Default options and platform threads, virtual threads for the delay endpoint only, JSON through a Jackson codec, built-in gzip, pre-compressed static files, HTTP/2 and managed WebSockets.",
+    "repo": "https://github.com/SuppieRK/Shoostr",
+    "type": "experimental",
+    "engine": "jetty",
+    "mode": "standard",
+    "website": "https://suppierk.github.io/Shoostr/",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
   "simplew-tuned": {
     "dir": "simplew-tuned",
     "description": "SimpleW is Modern Web Server for .NET. Designed for Simplicity. Built for Speed.",
@@ -2822,7 +2981,7 @@
   },
   "sober": {
     "dir": "sober",
-    "description": "Sober's standard library HTTP server (std/http on std/net, TLS 1.3 from std/tls), default configuration: HTTP/1.1, and HTTP/2 with prior knowledge (h2c) on 8082 where each stream runs its handler in its own task. One task per connection; one io_uring and one SO_REUSEPORT listener per worker \u2014 each worker accepts on its own ring and runs the connection itself (epoll fallback), with workers pinned one per CPU. Routes are a plain table ([]http.Route with method, :param / *rest patterns, Mount / Merge, before / after middleware), JSON through std/json, gzip through the built-in compression: option of the server. /async-db through std/pg, the standard library's own PostgreSQL client (wire protocol 3.0, extended query, SCRAM-SHA-256) and its connection pool (pg.OpenPool / pg.With) sized from DATABASE_MAX_CONN. Static ELF with no libc, FROM scratch.",
+    "description": "Sober's standard library HTTP server (std/http on std/net, TLS 1.3 from std/tls), default configuration: HTTP/1.1, and HTTP/2 with prior knowledge (h2c) on 8082 where each stream runs its handler in its own task. One task per connection; one io_uring and one SO_REUSEPORT listener per worker \u2014 each worker accepts on its own ring and runs the connection itself (epoll fallback), with workers pinned one per CPU. Every port is served by one http.server.Serve call. Routes are a plain table ([]http.server.Route with method, :param / *rest patterns, Mount / Merge, before / after middleware), JSON through std/json, gzip through the built-in compression: option of the server. /async-db through std/pg, the standard library's own PostgreSQL client (wire protocol 3.0, extended query, SCRAM-SHA-256) and its connection pool (pg.OpenPool / pg.With) sized from DATABASE_MAX_CONN. Static ELF with no libc, FROM scratch.",
     "repo": "https://github.com/sober-lang/sober",
     "type": "experimental",
     "engine": "std/http",
@@ -2854,6 +3013,20 @@
     "repo": "https://github.com/dotnet/runtime",
     "type": "engine",
     "engine": "System.Net.Sockets"
+  },
+  "soli": {
+    "dir": "soli",
+    "description": "Soli, a Ruby-like language with an MVC web framework: bytecode VM and HTTP server in Rust, hyper underneath.",
+    "repo": "https://github.com/solisoft/soli_lang",
+    "type": "experimental",
+    "engine": "hyper",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
   },
   "spliffy": {
     "dir": "spliffy",
@@ -2988,7 +3161,7 @@
   },
   "tako": {
     "dir": "tako",
-    "description": "Tako 2.7.1 on hyper and Tokio, default configuration. Plain HTTP/1.1 and WebSocket on :8080 run tako's per-thread server (one current-thread runtime per CPU, SO_REUSEPORT listeners, PerThreadConfig::default()); h2c (:8082), HTTP/1.1 and h2 over rustls (:8081, :8443) and HTTP/3 over quinn (:8443/udp) run tako's multi-thread Server. Routing, Path/Query/State/body extractors and the Json responder through the tako API, the compression plugin with default settings on the JSON routes, ServeDir with precompressed .br/.gz sidecars read from disk per request, WebSocketUpgrade for /ws, and deadpool-postgres for async-db.",
+    "description": "Tako 2.8.1 on hyper and Tokio, default configuration, jemalloc through tako's jemalloc feature as the allocator. Every listener runs on tako's per-thread workers (one current-thread runtime per CPU, SO_REUSEPORT): plain HTTP/1.1 and WebSocket on :8080 (serve_per_thread), h2c on :8082 (serve_per_thread_h2c), HTTP/1.1 and h2 over rustls on :8081 and :8443 (serve_per_thread_tls) and HTTP/3 over quinn on :8443/udp (try_spawn_h3_per_thread, one QUIC endpoint per worker). Routing, Path/Query/State/body extractors and the Json responder through the tako API, the compression plugin with default settings on the JSON routes, ServeDir with precompressed .br/.gz sidecars and its default memory cache that re-checks each file with a stat per request, Json<serde_json::Value> for the JSON round-trip, WebSocketUpgrade for /ws, and deadpool-postgres for async-db.",
     "repo": "https://github.com/rust-dd/tako",
     "type": "emerging",
     "engine": "hyper",
@@ -3018,7 +3191,7 @@
       },
       {
         "dir": "tako-grpc",
-        "description": "Tako 2.7.1 gRPC: benchmark.BenchmarkService/GetSum as a plain tako route with the GrpcRequest extractor and GrpcResponse responder, prost messages. h2c on :8080 and h2 over rustls on :8443, both on tako's multi-thread Server with default configuration.",
+        "description": "Tako 2.8.1 gRPC: benchmark.BenchmarkService/GetSum as a plain tako route with the GrpcRequest extractor and GrpcResponse responder, prost messages, jemalloc through tako's jemalloc feature as the allocator. h2c on :8080 (serve_per_thread_h2c) and h2 over rustls on :8443 (serve_per_thread_tls), both on tako's per-thread workers (one current-thread runtime per CPU, SO_REUSEPORT) with default configuration.",
         "repo": "https://github.com/rust-dd/tako",
         "type": "emerging",
         "engine": "hyper",
@@ -3026,6 +3199,14 @@
         "website": "https://tako.rust-dd.com"
       }
     ]
+  },
+  "terrane": {
+    "dir": "terrane",
+    "description": "Self-hosted, Z3-verified Terrane native AOT HTTP/1.1 engine (std/http + ext/http/server epoll/SO_REUSEPORT worker pool with container-aware cpuset/cgroup worker sizing and zero C runtime dependencies). Parses /data/dataset.json into typed values at startup and dynamically serializes every item via std/json/builder with on-the-fly pure-Terrane gzip and Brotli compression, traversal-safe fresh static file serving with pre-compressed .br/.gz negotiation, scoped 4 MiB streaming /spec compliance, and per-worker prepared PostgreSQL queries (ext/postgres, respecting DATABASE_MAX_CONN) for async-db and fortunes.",
+    "repo": "https://github.com/bradwestness/terrane",
+    "type": "engine",
+    "engine": "terrane-native",
+    "website": "https://terrane.westness.cc"
   },
   "thesis-http-server": {
     "dir": "thesis-http-server",
@@ -3400,7 +3581,7 @@
   },
   "viltrum": {
     "dir": "viltrum",
-    "description": "HTTP framework for V with its own engine: one SO_REUSEPORT epoll worker per CPU, pipelined responses batched into one write, and no allocation per request inside the framework (CI-enforced). Router with :params, middleware chain (c.next()), compile-time JSON encoder, a strict JSON parser into a flat per-worker document (Ctx.body_json) for bodies of unknown shape, gzip middleware on its own DEFLATE encoder, static files with ETag, ranges and precompressed .br/.gz copies. TLS 1.3 on the same workers: the common handshake (X25519, RSA-PSS) and the AES-GCM records on its own code, the rest on mbedtls, the TLS library V ships; certificates reloaded when the files change. HTTP/2 on the same workers and through the same router and Ctx: over TLS by ALPN and cleartext with prior knowledge, its own HPACK, flow control and RFC 9113 limits. HTTP/3 on its own QUIC (RFC 9000/9001/9002) and QPACK, over UDP on the same workers, port and router, with recvmmsg/sendmmsg and UDP GSO. WebSocket (RFC 6455) on the same workers, messages handed over as views into the read buffer. A quiet connection holds no buffers (they are lent per event). Request framing is smuggling-hardened (Content-Length and chunked) and fuzzed in CI. async-db and fortunes go through viltrum's own Postgres client (wire protocol v3, SCRAM-SHA-256): each worker keeps a few server connections and pipelines prepared statements on them, and the request waits deferred until its result resumes it on the same worker; fortunes renders with viltrum's own template engine (Mustache syntax, escaped by default, no allocation per page). gRPC unary through the same router over HTTP/2: messages are V structs, encoded and decoded at compile time by viltrum's protobuf codec (Ctx.grpc_read, Ctx.grpc_reply), and grpc-status goes out as a trailer field. Default configuration.",
+    "description": "HTTP framework for V with its own engine: one SO_REUSEPORT epoll worker per CPU, pipelined responses batched into one write, and no allocation per request inside the framework (CI-enforced). Router with :params, middleware chain (c.next()), compile-time JSON encoder, a strict JSON parser into a flat per-worker document (Ctx.body_json) for bodies of unknown shape, gzip middleware on its own DEFLATE encoder, static files with ETag, ranges and precompressed .br/.gz copies. TLS on the same workers: mbedtls 3.6, the TLS library V ships, does every handshake, and the TLS 1.3 records go to the Linux kernel (kTLS) with the keys mbedtls derived, so reads, writes and sendfile run as on cleartext (mbedtls carries the records where the kernel has no kTLS); certificates reloaded when the files change. HTTP/2 on the same workers and through the same router and Ctx: over TLS by ALPN and cleartext with prior knowledge, its own HPACK, flow control and RFC 9113 limits. WebSocket (RFC 6455) on the same workers, messages handed over as views into the read buffer. A quiet connection holds no buffers (they are lent per event). Request framing is smuggling-hardened (Content-Length and chunked) and fuzzed in CI. async-db and fortunes go through libpq, PostgreSQL's client library, in its non-blocking mode on each worker's event loop (App.driver): each worker owns its share of the connections with one prepared query in flight on each, and the request parks until its result resumes it on the same worker; fortunes renders with viltrum's own template engine (Mustache syntax, escaped by default, no allocation per page). gRPC unary through the same router over HTTP/2: messages are V structs, encoded and decoded at compile time by viltrum's protobuf codec (Ctx.grpc_read, Ctx.grpc_reply), and grpc-status goes out as a trailer field. Default configuration.",
     "repo": "https://github.com/Tuntii/viltrum",
     "type": "experimental",
     "engine": "viltrum",
@@ -3421,7 +3602,7 @@
   },
   "vix": {
     "dir": "vix",
-    "description": "V web framework on its own viper HTTP/1.1 transport: trie router, middleware, hub WebSocket plugin, gzip, reusable response buffers and the vix.jsondoc JSON module. Tuned for json-comp, json and fortunes.",
+    "description": "V web framework on its own viper HTTP/1.1 transport: trie router, middleware, hub WebSocket plugin, gzip, reusable response buffers and the vix.jsondoc JSON module. Tuned for json-comp, json, fortunes, async and held connections.",
     "repo": "https://github.com/nunsez/vix",
     "type": "experimental",
     "engine": "viper",

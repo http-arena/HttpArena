@@ -1,0 +1,15 @@
+{
+  "display_name": "beast-baseline",
+  "language": "C++",
+  "type": "experimental",
+  "mode": "standard",
+  "engine": "Boost.Asio / Boost.Beast",
+  "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "connections-1m"
+  ],
+  "maintainers": ["yansong1221"]
+}

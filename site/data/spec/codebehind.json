@@ -4,75 +4,18 @@
   "suites": {
     "h1": {
       "tool": "http11probe",
-      "version": "d50d818",
-      "passed": 135,
-      "total": 159,
-      "warnings": 26,
+      "version": "d91311d",
+      "passed": 159,
+      "total": 170,
+      "warnings": 35,
       "failed": [
-        {
-          "id": "RFC9112-5-INVALID-HEADER-NAME",
-          "test": "Header name with invalid characters (brackets) must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a75",
-          "level": "Must"
-        },
-        {
-          "id": "COMP-ASTERISK-WITH-GET",
-          "test": "Asterisk-form (*) request-target with GET must be rejected",
-          "expected": "400, close, or timeout = warn",
-          "got": "405, connection closed",
-          "rfc": "RFC 9112 \u00a73.2.4",
-          "level": "Must"
-        },
         {
           "id": "COMP-METHOD-CONNECT",
           "test": "CONNECT to an origin server must be rejected",
-          "expected": "400/405/501 or close",
+          "expected": "refusal or close (pass), 2xx without CL/TE (warn), 2xx with CL/TE (fail)",
           "got": "200, connection left open",
           "rfc": "RFC 9110 \u00a79.3.6",
           "level": "Should"
-        },
-        {
-          "id": "COMP-HOST-EMPTY-VALUE",
-          "test": "Empty Host header value must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a73.2",
-          "level": "Must"
-        },
-        {
-          "id": "COMP-VERSION-CASE",
-          "test": "HTTP version is case-sensitive \u2014 lowercase 'http' must be rejected",
-          "expected": "400, close, or timeout = warn",
-          "got": "505, connection closed",
-          "rfc": "RFC 9112 \u00a72.3",
-          "level": "Must"
-        },
-        {
-          "id": "SMUG-TE-HTTP10",
-          "test": "Transfer-Encoding in HTTP/1.0 request must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection closed",
-          "rfc": "RFC 9112 \u00a76.1",
-          "level": "Must",
-          "note": "Used TE (treated as chunked)"
-        },
-        {
-          "id": "SMUG-CHUNK-BARE-SEMICOLON",
-          "test": "Chunk size with bare semicolon and no extension name must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a77.1.1",
-          "level": "Must"
-        },
-        {
-          "id": "SMUG-CHUNK-EXT-INVALID-TOKEN",
-          "test": "Chunk extension with invalid token character must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a77.1.1",
-          "level": "Must"
         },
         {
           "id": "SMUG-CHUNK-UNDERSCORE",
@@ -80,7 +23,7 @@
           "expected": "400 or close",
           "got": "200, connection closed",
           "rfc": "RFC 9112 \u00a77.1",
-          "level": "Must"
+          "level": "NotApplicable"
         },
         {
           "id": "SMUG-CHUNK-HEX-PREFIX",
@@ -88,7 +31,7 @@
           "expected": "400 or close",
           "got": "200, connection closed",
           "rfc": "RFC 9112 \u00a77.1",
-          "level": "Must"
+          "level": "NotApplicable"
         },
         {
           "id": "SMUG-CHUNK-SIZE-PLUS",
@@ -96,15 +39,7 @@
           "expected": "400 or close",
           "got": "200, connection closed",
           "rfc": "RFC 9112 \u00a77.1",
-          "level": "Must"
-        },
-        {
-          "id": "SMUG-CHUNK-SIZE-TRAILING-OWS",
-          "test": "Chunk size with trailing whitespace before CRLF must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection closed",
-          "rfc": "RFC 9112 \u00a77.1",
-          "level": "Must"
+          "level": "NotApplicable"
         },
         {
           "id": "SMUG-CHUNK-LEADING-SP",
@@ -112,7 +47,7 @@
           "expected": "400 or close",
           "got": "200, connection closed",
           "rfc": "RFC 9112 \u00a77.1",
-          "level": "Must"
+          "level": "NotApplicable"
         },
         {
           "id": "SMUG-CHUNK-MISSING-TRAILING-CRLF",
@@ -120,7 +55,7 @@
           "expected": "400 or close",
           "got": "200, connection closed",
           "rfc": "RFC 9112 \u00a77.1",
-          "level": "Must"
+          "level": "NotApplicable"
         },
         {
           "id": "SMUG-CHUNK-SPILL",
@@ -128,31 +63,7 @@
           "expected": "400 or close",
           "got": "200, connection closed",
           "rfc": "RFC 9112 \u00a77.1",
-          "level": "Must"
-        },
-        {
-          "id": "SMUG-CHUNK-EXT-CTRL",
-          "test": "NUL byte in chunk extension must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a77.1.1",
-          "level": "Must"
-        },
-        {
-          "id": "SMUG-CHUNK-EXT-CR",
-          "test": "Bare CR (not CRLF) in chunk extension \u2014 some parsers treat CR alone as line ending",
-          "expected": "400 or close",
-          "got": "200, connection closed",
-          "rfc": "RFC 9112 \u00a77.1.1",
-          "level": "Must"
-        },
-        {
-          "id": "SMUG-CHUNK-LF-TRAILER",
-          "test": "Bare LF in chunked trailer termination \u2014 server MAY accept bare LF per RFC 9112 \u00a72.2",
-          "expected": "400 or 2xx",
-          "got": "no response, timed out",
-          "rfc": "RFC 9112 \u00a77.1",
-          "level": "May"
+          "level": "NotApplicable"
         },
         {
           "id": "SMUG-CHUNK-NEGATIVE",
@@ -160,7 +71,7 @@
           "expected": "400 or close",
           "got": "200, connection closed",
           "rfc": "RFC 9112 \u00a77.1",
-          "level": "Must"
+          "level": "NotApplicable"
         },
         {
           "id": "SMUG-CHUNK-BARE-CR-TERM",
@@ -171,23 +82,9 @@
           "level": "Must"
         },
         {
-          "id": "MAL-CONTROL-CHARS-HEADER",
-          "test": "Control characters in header value should be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "level": "Must"
-        },
-        {
-          "id": "MAL-LONG-METHOD",
-          "test": "100KB method name should be rejected",
-          "expected": "400, 501 or close",
-          "got": "414, connection closed",
-          "level": "Should"
-        },
-        {
           "id": "MAL-CHUNK-SIZE-OVERFLOW",
           "test": "Chunk size with integer overflow must be rejected",
-          "expected": "400 or close",
+          "expected": "400 or close or waiting",
           "got": "200, connection closed",
           "level": "Must"
         },
