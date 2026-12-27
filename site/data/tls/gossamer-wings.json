@@ -1,0 +1,5 @@
+{
+  "framework": "gossamer-wings",
+  "tls": "pass",
+  "check": "none"
+}

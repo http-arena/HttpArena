@@ -1,0 +1,15 @@
+[package]
+name = "caph-httparena"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+caph = { path = "/src/crates/caph" }
+caph-proxy = { path = "/src/crates/caph-proxy" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
