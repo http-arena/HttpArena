@@ -17,10 +17,10 @@
       "total": 146,
       "failed": [
         {
-          "id": "http2/6.5.3/1",
-          "test": "Sends multiple values of SETTINGS_INITIAL_WINDOW_SIZE",
-          "expected": "",
-          "got": "tls: DialWithDialer timed out"
+          "id": "http2/4.3/1",
+          "test": "Sends invalid header block fragment",
+          "expected": "GOAWAY Frame (Error Code: COMPRESSION_ERROR) or Connection closed",
+          "got": "RST_STREAM Frame (length:4, flags:0x00, stream_id:1)"
         }
       ],
       "listeners": {
@@ -29,10 +29,10 @@
           "total": 146,
           "failed": [
             {
-              "id": "http2/6.5.3/1",
-              "test": "Sends multiple values of SETTINGS_INITIAL_WINDOW_SIZE",
-              "expected": "",
-              "got": "tls: DialWithDialer timed out"
+              "id": "http2/4.3/1",
+              "test": "Sends invalid header block fragment",
+              "expected": "GOAWAY Frame (Error Code: COMPRESSION_ERROR) or Connection closed",
+              "got": "RST_STREAM Frame (length:4, flags:0x00, stream_id:1)"
             }
           ]
         },
