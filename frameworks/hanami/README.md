@@ -12,7 +12,6 @@ Hanami actions and router on Puma.
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/pipeline` | GET | Returns `ok` (plain text) |
 | `/baseline11` | GET | Sums query parameter values |
 | `/baseline11` | POST | Sums query parameters + request body |
 | `/json/{count}?m=N` | GET | First `count` dataset items with `total = price * quantity * m` |
