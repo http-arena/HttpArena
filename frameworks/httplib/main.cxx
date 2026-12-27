@@ -366,7 +366,7 @@ main()
     }
 
     server::http_server plain(0);
-    server::http_server tls(1);
+    server::http_server tls(plain.executors().size());
 
     configure_io_timeouts(plain);
     configure_io_timeouts(tls);
