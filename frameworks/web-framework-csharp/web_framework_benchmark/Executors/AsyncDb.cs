@@ -9,26 +9,26 @@ public class AsyncDb : HeavyOperationStatelessExecutor
 {
 	private Table? table;
 
-	public override void Init(ExecutorSettings settings)
-	{
-		try
-		{
-			table = settings.ConstructDatabase<PostgresDatabase>("benchmark", Environment.GetEnvironmentVariable("DATABASE_URL")!).GetOrCreateTable("items", "");
-		}
-		catch (Exception)
-		{
-			Thread.Sleep(TimeSpan.FromSeconds(10));
-
-			table = settings.ConstructDatabase<PostgresDatabase>("benchmark", Environment.GetEnvironmentVariable("DATABASE_URL")!).GetOrCreateTable("items", "");
-
-			throw;
-		}
-	}
-
 	public override void DoGet(HttpRequest request, HttpResponse response)
 	{
 		const string sqlQuery = "SELECT id, name, category, price, quantity, active, tags, rating_score, rating_count FROM items WHERE price BETWEEN $1 AND $2 LIMIT $3";
 
+		if (table == null)
+		{
+			try
+			{
+				table = request.ConstructDatabase<PostgresDatabase>("benchmark", Environment.GetEnvironmentVariable("DATABASE_URL")!).GetOrCreateTable("items", "");
+			}
+			catch (Exception)
+			{
+				Thread.Sleep(TimeSpan.FromSeconds(10));
+
+				table = request.ConstructDatabase<PostgresDatabase>("benchmark", Environment.GetEnvironmentVariable("DATABASE_URL")!).GetOrCreateTable("items", "");
+
+				throw;
+			}
+		}
+		
 		IDictionary<string, string> queryParameters = request.GetQueryParameters();
 		int min = 10;
 		int max = 50;

@@ -10,6 +10,7 @@ typedef struct fortunes
 {
 	database_t database;
 	table_t table;
+	bool initialized;
 } fortunes_t;
 
 typedef struct row
@@ -50,22 +51,7 @@ DEFINE_EXECUTOR_INIT(fortunes_t)
 {
 	fortunes_t* self = (fortunes_t*)executor;
 
-	web_framework_exception_t exception = wf_construct_database_executor_settings(settings, "benchmark", getenv("DATABASE_URL"), POSTGRES_DATABASE_IMPLEMENTATION_NAME, &self->database);
-
-	if (exception)
-	{
-		wf_delete_web_framework_exception(exception);
-
-#ifdef __LINUX__
-		sleep(10);
-#else
-		Sleep(10000);
-#endif
-
-		wf_construct_database_executor_settings(settings, "benchmark", getenv("DATABASE_URL"), POSTGRES_DATABASE_IMPLEMENTATION_NAME, &self->database);
-	}
-
-	wf_get_or_create_table(self->database, "fortune", NULL, &self->table);
+	self->initialized = false;
 
 	wf_register_dynamic_function_executor_settings(settings, "insertTableStart", insert_table_start, NULL);
 	wf_register_dynamic_function_executor_settings(settings, "insertTableHeader", insert_table_header, NULL);
@@ -84,6 +70,28 @@ DEFINE_EXECUTOR_METHOD(fortunes_t, GET_METHOD, request, response)
 		.rows = NULL,
 		.size = 0
 	};
+
+	if (!self->initialized)
+	{
+		web_framework_exception_t exception = wf_construct_database_request(request, "benchmark", getenv("DATABASE_URL"), POSTGRES_DATABASE_IMPLEMENTATION_NAME, &self->database);
+
+		if (exception)
+		{
+			wf_delete_web_framework_exception(exception);
+
+#ifdef __LINUX__
+			sleep(10);
+#else
+			Sleep(10000);
+#endif
+
+			wf_construct_database_request(request, "benchmark", getenv("DATABASE_URL"), POSTGRES_DATABASE_IMPLEMENTATION_NAME, &self->database);
+		}
+
+		wf_get_or_create_table(self->database, "fortune", NULL, &self->table);
+
+		self->initialized = true;
+	}
 
 	wf_execute_query(self->table, sqlQuery, NULL, 0, &result);
 	wf_iterate_sql_result(result, &initBuffer, &callback, &data);

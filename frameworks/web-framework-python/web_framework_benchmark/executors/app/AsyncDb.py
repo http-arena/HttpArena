@@ -11,23 +11,28 @@ class AsyncDb(HeavyOperationStatelessExecutor):
         super().__init__()
 
         self._table: Table
-
-    def init(self, settings: ExecutorSettings) -> None:
-        url = os.getenv("DATABASE_URL")
-
-        if url is None:
-            raise Exception("No DATABASE_URL")
-
-        try:
-            self._table = settings.construct_database("benchmark", url, PostgresDatabase).get_or_create_table("items",
-                                                                                                              "")
-        except:
-            sleep(10)
-
-            self._table = settings.construct_database("benchmark", url, PostgresDatabase).get_or_create_table("items",
-                                                                                                              "")
+        self._initialized = False
 
     def do_get(self, request: HttpRequest, response: HttpResponse) -> None:
+        if not self._initialized:
+            url = os.getenv("DATABASE_URL")
+
+            if url is None:
+                raise Exception("No DATABASE_URL")
+
+            try:
+                self._table = request.construct_database("benchmark", url, PostgresDatabase).get_or_create_table(
+                    "items",
+                    "")
+            except:
+                sleep(10)
+
+                self._table = request.construct_database("benchmark", url, PostgresDatabase).get_or_create_table(
+                    "items",
+                    "")
+
+            self._initialized = True
+
         sql_query = "SELECT id, name, category, price, quantity, active, tags, rating_score, rating_count FROM items WHERE price BETWEEN $1 AND $2 LIMIT $3"
 
         query_parameters = request.get_query_parameters()

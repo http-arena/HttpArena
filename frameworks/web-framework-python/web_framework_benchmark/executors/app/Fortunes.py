@@ -33,22 +33,9 @@ class Fortunes(HeavyOperationStatelessExecutor):
         super().__init__()
 
         self._table: Table
+        self._initialized = False
 
     def init(self, settings: ExecutorSettings) -> None:
-        url = os.getenv("DATABASE_URL")
-
-        if url is None:
-            raise Exception("No DATABASE_URL")
-
-        try:
-            self._table = settings.construct_database("benchmark", url, PostgresDatabase).get_or_create_table("fortune",
-                                                                                                              "")
-        except:
-            sleep(10)
-
-            self._table = settings.construct_database("benchmark", url, PostgresDatabase).get_or_create_table("fortune",
-                                                                                                              "")
-
         settings.register_dynamic_function("insertTableStart", InsertTableStart)
         settings.register_dynamic_function("insertTableHeader", InsertTableHeader)
         settings.register_dynamic_function("fortunesInsert", FortunesInsert)
@@ -57,6 +44,25 @@ class Fortunes(HeavyOperationStatelessExecutor):
     def do_get(self, request: HttpRequest, response: HttpResponse) -> None:
         def escape_html(text: str) -> str:
             return text.replace("<", "&lt;").replace(">", "&gt;")
+
+        if not self._initialized:
+            url = os.getenv("DATABASE_URL")
+
+            if url is None:
+                raise Exception("No DATABASE_URL")
+
+            try:
+                self._table = request.construct_database("benchmark", url, PostgresDatabase).get_or_create_table(
+                    "fortune",
+                    "")
+            except:
+                sleep(10)
+
+                self._table = request.construct_database("benchmark", url, PostgresDatabase).get_or_create_table(
+                    "fortune",
+                    "")
+
+            self._initialized = True
 
         sql_query = "SELECT id, message FROM fortune"
 

@@ -1,3 +1,6 @@
 # Binaries
 out/
 build/
+
+# Debugging presets
+CMakePresets.json

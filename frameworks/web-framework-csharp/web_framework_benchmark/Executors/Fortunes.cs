@@ -53,19 +53,6 @@ public class Fortunes : HeavyOperationStatelessExecutor
 
 	public override void Init(ExecutorSettings settings)
 	{
-		try
-		{
-			table = settings.ConstructDatabase<PostgresDatabase>("benchmark", Environment.GetEnvironmentVariable("DATABASE_URL")!).GetOrCreateTable("fortune", "");
-		}
-		catch (Exception)
-		{
-			Thread.Sleep(TimeSpan.FromSeconds(10));
-
-			table = settings.ConstructDatabase<PostgresDatabase>("benchmark", Environment.GetEnvironmentVariable("DATABASE_URL")!).GetOrCreateTable("fortune", "");
-
-			throw;
-		}
-		
 		settings.RegisterDynamicFunction<InsertTableStart>("insertTableStart");
 		settings.RegisterDynamicFunction<InsertTableHeader>("insertTableHeader");
 		settings.RegisterDynamicFunction<FortunesInsert>("fortunesInsert");
@@ -80,6 +67,22 @@ public class Fortunes : HeavyOperationStatelessExecutor
 		}
 
 		const string sqlQuery = "SELECT id, message FROM fortune";
+
+		if (table == null)
+		{
+			try
+			{
+				table = request.ConstructDatabase<PostgresDatabase>("benchmark", Environment.GetEnvironmentVariable("DATABASE_URL")!).GetOrCreateTable("fortune", "");
+			}
+			catch (Exception)
+			{
+				Thread.Sleep(TimeSpan.FromSeconds(10));
+
+				table = request.ConstructDatabase<PostgresDatabase>("benchmark", Environment.GetEnvironmentVariable("DATABASE_URL")!).GetOrCreateTable("fortune", "");
+
+				throw;
+			}
+		}
 
 		SqlResult result = table!.ExecuteQuery(sqlQuery);
 		List<FortuneData> data = [];

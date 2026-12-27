@@ -37,18 +37,7 @@ namespace executors
 {
 	void Fortunes::init(const framework::utility::ExecutorSettings& settings)
 	{
-		try
-		{
-			settings.constructDatabase<framework::PostgresDatabase>("benchmark", std::getenv("DATABASE_URL")).getOrCreateTable("fortune", "");
-		}
-		catch (const std::exception&)
-		{
-			using namespace std::chrono_literals;
-
-			std::this_thread::sleep_for(10s);
-
-			settings.constructDatabase<framework::PostgresDatabase>("benchmark", std::getenv("DATABASE_URL")).getOrCreateTable("fortune", "");
-		}
+		constructDatabase = false;
 
 		settings.registerDynamicFunctionClass<InsertTableStart>("insertTableStart");
 		settings.registerDynamicFunctionClass<InsertTableHeader>("insertTableHeader");
@@ -82,6 +71,32 @@ namespace executors
 					}
 				}
 			};
+
+		if (!constructDatabase)
+		{
+			std::string databaseUrl;
+
+#ifdef DATABASE_URL
+			databaseUrl = DATABASE_URL;
+#else
+			databaseUrl = std::getenv("DATABASE_URL");
+#endif
+
+			try
+			{
+				request.constructDatabase<framework::PostgresDatabase>("benchmark", databaseUrl).getOrCreateTable("fortune", "");
+			}
+			catch (const std::exception&)
+			{
+				using namespace std::chrono_literals;
+
+				std::this_thread::sleep_for(10s);
+
+				request.constructDatabase<framework::PostgresDatabase>("benchmark", databaseUrl).getOrCreateTable("fortune", "");
+			}
+
+			constructDatabase = true;
+		}
 
 		framework::Table table = request.getOrCreateTable<framework::PostgresDatabase>("benchmark", "fortune", "");
 		framework::SqlResult result = table.execute(sqlQuery);

@@ -8,6 +8,7 @@ set(WITH_DOTNET_EXECUTORS OFF)
 set(BUILD_CC_API OFF)
 set(BUILD_PYTHON_API OFF)
 set(BUILD_CSHARP_API OFF)
+set(DATABASE_URL "" CACHE STRING "")
 
 set(WEB_FRAMEWORK_VERSION 3.5.2)
 
@@ -25,6 +26,12 @@ FetchContent_MakeAvailable(WebFramework)
 
 if (UNIX)
 	add_definitions(-D__LINUX__)
+endif()
+
+if (NOT "${DATABASE_URL}" STREQUAL "")
+	message("DATABASE_URL=${DATABASE_URL}")
+
+	add_definitions(-DDATABASE_URL="${DATABASE_URL}")
 endif()
 
 add_subdirectory(server)

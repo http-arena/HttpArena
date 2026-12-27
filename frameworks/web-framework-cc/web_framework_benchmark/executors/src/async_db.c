@@ -15,6 +15,7 @@ typedef struct async_db
 	database_t database;
 	table_t table;
 	sql_value_t* values;
+	bool initialized;
 } async_db_t;
 
 static void initBuffer(size_t size, void* buffer);
@@ -27,24 +28,8 @@ DEFINE_EXECUTOR_INIT(async_db_t)
 {
 	async_db_t* self = (async_db_t*)executor;
 
-	web_framework_exception_t exception = wf_construct_database_executor_settings(settings, "benchmark", getenv("DATABASE_URL"), POSTGRES_DATABASE_IMPLEMENTATION_NAME, &self->database);
-
-	if (exception)
-	{
-		wf_delete_web_framework_exception(exception);
-
-#ifdef __LINUX__
-		sleep(10);
-#else
-		Sleep(10000);
-#endif
-
-		wf_construct_database_executor_settings(settings, "benchmark", getenv("DATABASE_URL"), POSTGRES_DATABASE_IMPLEMENTATION_NAME, &self->database);
-	}
-
-	wf_get_or_create_table(self->database, "items", "", &self->table);
-
 	self->values = (sql_value_t*)malloc(3 * sizeof(sql_value_t));
+	self->initialized = false;
 
 	wf_create_sql_value(&(self->values[0]));
 	wf_create_sql_value(&(self->values[1]));
@@ -63,6 +48,41 @@ DEFINE_EXECUTOR_METHOD(async_db_t, GET_METHOD, request, response)
 	size_t items_size;
 	json_builder_t builder;
 	bool default_values[3];
+
+	if (!self->initialized)
+	{
+		web_framework_exception_t exception = wf_construct_database_request(request, "benchmark", getenv("DATABASE_URL"), POSTGRES_DATABASE_IMPLEMENTATION_NAME, &self->database);
+
+		if (exception)
+		{
+			printf("%s\n", wf_get_error_message(exception));
+
+			wf_delete_web_framework_exception(exception);
+
+#ifdef __LINUX__
+			sleep(10);
+#else
+			Sleep(10000);
+#endif
+
+			wf_construct_database_request(request, "benchmark", getenv("DATABASE_URL"), POSTGRES_DATABASE_IMPLEMENTATION_NAME, &self->database);
+
+			exception = NULL;
+		}
+
+		exception = wf_get_or_create_table(self->database, "items", "", &self->table);
+
+		if (exception)
+		{
+			printf("%s\n", wf_get_error_message(exception));
+
+			wf_delete_web_framework_exception(exception);
+		}
+
+		fflush(stdout);
+
+		self->initialized = true;
+	}
 
 	wf_get_query_parameters(request, &parameters, &size);
 

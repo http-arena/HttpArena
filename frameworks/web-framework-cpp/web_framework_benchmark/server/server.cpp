@@ -1,5 +1,6 @@
 #include <iostream>
 #include <cstdlib>
+#include <syncstream>
 
 #include <import.hpp>
 
@@ -28,7 +29,7 @@ int main(int argc, char** argv) try
 
 	framework::WebFramework server(config);
 
-	server.start(true, [](uint16_t port) { std::cout << "Server is running..." << std::endl; });
+	server.start(true, [](uint16_t port) { std::osyncstream(std::cout) << "Server is running..." << std::endl; });
 
 	return 0;
 }

@@ -9,23 +9,38 @@ namespace executors
 {
 	void AsyncDb::init(const framework::utility::ExecutorSettings& settings)
 	{
-		try
-		{
-			settings.constructDatabase<framework::PostgresDatabase>("benchmark", std::getenv("DATABASE_URL")).getOrCreateTable("items", "");
-		}
-		catch (const std::exception&)
-		{
-			using namespace std::chrono_literals;
-
-			std::this_thread::sleep_for(10s);
-
-			settings.constructDatabase<framework::PostgresDatabase>("benchmark", std::getenv("DATABASE_URL")).getOrCreateTable("items", "");
-		}
+		constructDatabase = false;
 	}
 
 	void AsyncDb::doGet(framework::HttpRequest& request, framework::HttpResponse& response)
 	{
 		constexpr std::string_view sqlQuery = "SELECT id, name, category, price, quantity, active, tags, rating_score, rating_count FROM items WHERE price BETWEEN $1 AND $2 LIMIT $3";
+
+		if (!constructDatabase)
+		{
+			std::string databaseUrl;
+
+#ifdef DATABASE_URL
+			databaseUrl = DATABASE_URL;
+#else
+			databaseUrl = std::getenv("DATABASE_URL");
+#endif
+
+			try
+			{
+				request.constructDatabase<framework::PostgresDatabase>("benchmark", databaseUrl).getOrCreateTable("items", "");
+			}
+			catch (const std::exception&)
+			{
+				using namespace std::chrono_literals;
+
+				std::this_thread::sleep_for(10s);
+
+				request.constructDatabase<framework::PostgresDatabase>("benchmark", databaseUrl).getOrCreateTable("items", "");
+			}
+
+			constructDatabase = true;
+		}
 
 		const std::unordered_map<std::string, std::string>& queryParameters = request.getQueryParameters();
 		framework::Table table = request.getOrCreateTable<framework::PostgresDatabase>("benchmark", "items", "");
