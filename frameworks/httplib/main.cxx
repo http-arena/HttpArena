@@ -359,18 +359,14 @@ namespace
 int
 main()
 {
-    auto const target_cpus = available_cpu_count();
-
     auto dataset = load_dataset();
     if (!dataset)
     {
         return 1;
     }
 
-    asio::io_context ioc;
-
-    server::http_server plain(ioc);
-    server::http_server tls(ioc);
+    server::http_server plain(0);
+    server::http_server tls(1);
 
     configure_io_timeouts(plain);
     configure_io_timeouts(tls);
@@ -408,24 +404,8 @@ main()
     auto plain_done = plain.run();
     auto tls_done = tls.run();
 
-    std::vector<std::thread> workers;
-    workers.reserve(target_cpus);
-    for (unsigned i = 0; i < target_cpus; ++i)
-    {
-        workers.emplace_back([&ioc] { ioc.run(); });
-    }
-
     plain_done.wait();
     tls_done.wait();
-    ioc.stop();
-
-    for (auto& worker : workers)
-    {
-        if (worker.joinable())
-        {
-            worker.join();
-        }
-    }
 
     return 0;
 }

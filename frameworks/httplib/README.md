@@ -21,14 +21,15 @@ APIs.
 - `WS /ws` echoes text/binary frames with their original opcode.
 
 The framework is pinned in the `Dockerfile` to commit
-`e0ee201dc979f52dcc12c2122b4f08c90af29558`, which includes the upstream GCC/Clang build
+`8fcdb8bab2b1cd9155c07c751b5f2bb1d42eddfd`, which includes the upstream GCC/Clang build
 fixes, response-compression / request-body read-path optimizations, request/response DTO
 reflection helpers, and the server high-concurrency request-path optimizations (immutable
 runtime-config snapshot, vector-backed query parameters, path-segment decoding, thread-local
 request arena pool, empty-body fast path, inline connection read buffer, smaller connection
-state, parallel accept, an intrusive session list, a sharded hash timing wheel for connection
-timeouts with same-tick refresh coalescing, coalesced small-response writes, and a single
-`prepare_payload()` call site), fetched at image build time.
+state, a dedicated accept reactor handing connections round-robin to per-core single-threaded
+workers with lock-free session lists, a sharded hash timing wheel for connection timeouts with
+same-tick refresh coalescing, coalesced small-response writes, a single `prepare_payload()`
+call site, and lazy allocation of the async mutex wait queue), fetched at image build time.
 Dependencies are pinned through vcpkg commit
 `84bab45d415d22042bd0b9081aea57f362da3f35`.
 
