@@ -44,26 +44,43 @@ fn reverse(mut v jsondoc.Value, from int, to int) {
 	}
 }
 
-// json_doc_key registers the per-request reusable document in the application's
-// scratch pool.
-fn json_doc_key(mut app vix.App) vix.ScratchKey {
-	return app.scratch[jsondoc.Doc]()
+// JsonBody is the per-request reusable buffer the request body is read into.
+// `data` keeps its capacity between requests; `chunk` is the fixed read window.
+struct JsonBody {
+mut:
+	data  []u8
+	chunk []u8
+}
+
+fn (mut b JsonBody) reset() {
+	b.data.clear()
+	if b.chunk.len == 0 {
+		b.chunk = []u8{len: 16 * 1024}
+	}
 }
 
 // json_route_post answers `POST /json?k=<k>`: the document comes back with every
 // array reversed and rotated right by `k`. A body that is not JSON is a 400,
 // which is what the arena's strictness suite expects. The document and the
 // response buffer are reused across requests, so after the first request the
-// handler allocates nothing.
-fn json_route_post(doc_key vix.ScratchKey) vix.Handler {
-	return fn [doc_key] (mut c vix.Ctx) ! {
+// handler allocates nothing. It registers the per-request reusable document
+// and body buffer in the application's scratch pool before serving starts.
+fn json_route_post(mut app vix.App) vix.Handler {
+	doc_key := app.scratch[jsondoc.Doc]()
+	body_key := app.scratch[JsonBody]()
+	return fn [doc_key, body_key] (mut c vix.Ctx) ! {
 		k := c.req.query_i64('k') or { 0 }
-		body := c.req.body_str() or { '' }
-		// A view of the body's bytes, not a copy: the parser reads it once and copies
-		// every string and number into the document, so the body outlives the call.
-		src := unsafe { body.str.vbytes(body.len) }
+		mut reader := c.req.body_reader()!
+		mut body_buf := c.scratch[JsonBody](body_key)
+		for {
+			n := reader.read(mut body_buf.chunk) or { break }
+			if n == 0 {
+				break
+			}
+			body_buf.data << body_buf.chunk[..n]
+		}
 		doc := c.scratch[jsondoc.Doc](doc_key)
-		doc.parse(src) or {
+		doc.parse(body_buf.data) or {
 			c.resp.status(400)
 			c.resp.text('the body is not a JSON document')
 			return
