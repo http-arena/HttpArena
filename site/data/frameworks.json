@@ -1500,10 +1500,10 @@
   },
   "httplib": {
     "dir": "httplib",
-    "description": "C++23 coroutine HTTP/1.1 and WebSocket server on Boost.Asio/Beast, with Boost.JSON serialization, OpenSSL TLS, and built-in gzip/Brotli response compression.",
+    "description": "C++23 coroutine HTTP/1.1 and WebSocket server on Boost.Asio/llhttp, with Boost.JSON serialization, OpenSSL TLS, and built-in gzip/Brotli response compression.",
     "repo": "https://github.com/yansong1221/httplib",
     "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
+    "engine": "Boost.Asio / llhttp",
     "mode": "standard",
     "completeness": {
       "routing": true,
