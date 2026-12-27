@@ -393,7 +393,7 @@ main()
     {
         plain.listen("0.0.0.0", 8080);
         tls.set_ssl_file(std::string(cert_path), std::string(key_path));
-        tls.listen("0.0.0.0", 8081);
+        tls.listen_tls("0.0.0.0", 8081);
     }
     catch (std::exception const& e)
     {
