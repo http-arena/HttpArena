@@ -17,6 +17,7 @@ import org.tinystruct.AbstractApplication;
 import org.tinystruct.ApplicationException;
 import org.tinystruct.data.component.Builder;
 import org.tinystruct.data.component.Builders;
+import org.tinystruct.data.component.Struct;
 import org.tinystruct.http.Header;
 import org.tinystruct.http.Request;
 import org.tinystruct.http.Response;
@@ -129,12 +130,16 @@ public class Benchmark extends AbstractApplication {
 
     /**
      * Return the first {@code count} items from {@code dataset.json} with
-     * {@code total = price * quantity * m} serialized per request via {@link Builder}/{@link Builders}.
+     * {@code total = price * quantity * m} built per request as a {@link Builder}/{@link Builders} tree.
+     * <p>
+     * The {@link Builder} itself is returned, not its {@code toString()}: the Netty module writes a
+     * {@link Struct} result with {@link Struct#toByteBuffer()}, which serializes straight to UTF-8
+     * bytes without an interim {@code String}, and the CLI prints {@code toString()}.
      * The server's response compression ({@code server.compression.enabled}) encodes it with br,
      * or gzip, according to the request's {@code Accept-Encoding}.
      */
     @Action(value = "json", description = "Return the first count items from dataset.json with computed totals")
-    public String json(int count, Request<?, ?> request, Response<?, ?> response) {
+    public Builder json(int count, Request<?, ?> request, Response<?, ?> response) {
         long m = parseOrDefault(request != null ? request.getParameter("m") : null, 1L);
         List<Item> items = this.dataset;
         int n = Math.max(0, Math.min(count, items.size()));
@@ -166,15 +171,18 @@ public class Benchmark extends AbstractApplication {
         if (response != null) { // null when run from the CLI
             response.addHeader(Header.CONTENT_TYPE.name(), APPLICATION_JSON);
         }
-        return out.toString();
+        return out;
     }
 
     /**
      * Parse an arbitrary JSON document (object or array), reorder every array at every depth
      * (reverse, then rotate right by {@code k mod n}), and serialize back as JSON.
+     * <p>
+     * The reordered document is returned as a {@link Struct}, so the Netty module serializes it
+     * with {@link Struct#toByteBuffer()} directly to UTF-8 bytes.
      */
     @Action(value = "json", mode = Action.Mode.HTTP_POST, description = "Parse arbitrary JSON, reorder every array by k, and serialize back")
-    public String jsonPost(Request<?, ?> request, Response<?, ?> response) throws ApplicationException {
+    public Struct jsonPost(Request<?, ?> request, Response<?, ?> response) throws ApplicationException {
         String kParam = request != null ? request.getParameter("k") : null;
         if (kParam == null || kParam.isEmpty()) {
             throw new ApplicationException("Missing k parameter", 400);
@@ -207,19 +215,19 @@ public class Benchmark extends AbstractApplication {
             throw new ApplicationException("JSON root must be an object or array", 400);
         }
 
-        String result;
+        Struct result;
         try {
             // parseStrict checks the text against RFC 8259 before building, and bounds the depth.
             if (first == '{') {
                 Builder doc = new Builder();
                 doc.parseStrict(text, MAX_JSON_DEPTH);
                 reorderBuilder(doc, k);
-                result = doc.toString();
+                result = doc;
             } else {
                 Builders doc = new Builders();
                 doc.parseStrict(text, MAX_JSON_DEPTH);
                 reorderBuilders(doc, k);
-                result = doc.toString();
+                result = doc;
             }
         } catch (ApplicationException e) {
             throw new ApplicationException(e.getMessage(), 400);
@@ -335,8 +343,8 @@ public class Benchmark extends AbstractApplication {
     }
 
     /**
-     * The json profile nests at most 32 levels (scripts/json_bodies.py MAX_DEPTH); 64 leaves headroom.
-     * Builder re-scans the text at every level, so deeper input costs event-loop time for nothing.
+     * The json profile nests at most 32 levels (scripts/json_bodies.py MAX_DEPTH); 64 leaves headroom
+     * and bounds the parser's recursion, so deeper input is rejected before it costs event-loop time.
      */
     private static final int MAX_JSON_DEPTH = 64;
 

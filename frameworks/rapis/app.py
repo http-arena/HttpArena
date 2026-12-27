@@ -28,6 +28,7 @@ def plain(value: int) -> Response:
 
 
 @router.get("/baseline11")
+@router.get("/baseline2")
 async def baseline(a: int, b: int) -> Response:
     return plain(a + b)
 
