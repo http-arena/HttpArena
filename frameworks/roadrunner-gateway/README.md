@@ -7,9 +7,9 @@ the compose files and the edge configuration.
 ## Why a separate entry
 
 `validate.sh` keeps an entry's standalone container running while it brings up
-the compose stacks. The main `roadrunner` entry serves h2 and HTTP/3 on 8443
-itself, so a stack in the same entry could not bind its edge there. A
-compose-only entry gets the ports to itself.
+the compose stacks. The main `roadrunner` entry serves h2 on 8443 itself, so a
+stack in the same entry could not bind its edge there. A compose-only entry gets
+the ports to itself.
 
 ## gateway-64
 
