@@ -1,0 +1,193 @@
+Exec: /app/erts-17.0.2/bin/erlexec -noinput +Bd -boot /app/releases/0.1.0/start -mode embedded -boot_var SYSTEM_LIB_DIR /app/lib -config /app/releases/0.1.0/sys.config -args_file /app/releases/0.1.0/vm.args -- foreground
+Root: /app
+/app
+=ESOCK WARNING MSG==== 28-Dec-2026::12:17:51.398731 ===
+[UNIX-ESSIO] Failed open sctp dynamic library: libsctp.so.1
+=NOTICE REPORT==== 28-Dec-2026::12:18:40.338018 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:18:40.341131 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:18:40.341140 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:18:40.456697 ===
+Handler default switched from async to drop mode
+=NOTICE REPORT==== 28-Dec-2026::12:18:40.366370 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:18:40.457298 ===
+Handler default flushed 1997 log events
+=NOTICE REPORT==== 28-Dec-2026::12:18:40.457325 ===
+Handler default switched from drop to async mode
+=NOTICE REPORT==== 28-Dec-2026::12:19:11.088853 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:19:11.099200 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:19:11.169818 ===
+Handler default switched from sync to drop mode
+=NOTICE REPORT==== 28-Dec-2026::12:19:11.101321 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:19:11.186078 ===
+Handler default flushed 3021 log events
+=NOTICE REPORT==== 28-Dec-2026::12:19:11.186220 ===
+Handler default switched from drop to async mode
+=NOTICE REPORT==== 28-Dec-2026::12:19:41.923126 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:19:41.929349 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:19:41.929385 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:19:41.929314 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:19:41.929429 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:19:41.929393 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:19:41.924716 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:19:41.924841 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:19:41.924415 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:19:42.015052 ===
+Handler default switched from async to drop mode
+=NOTICE REPORT==== 28-Dec-2026::12:19:41.929874 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:19:42.015546 ===
+Handler default flushed 1852 log events
+=NOTICE REPORT==== 28-Dec-2026::12:19:42.015562 ===
+Handler default switched from drop to async mode
+=NOTICE REPORT==== 28-Dec-2026::12:19:42.042583 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.806571 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.808586 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.809394 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.894332 ===
+Handler default flushed 3035 log events
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.887349 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.889412 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.863429 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.894737 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.894780 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.894849 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.895260 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.896251 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.896291 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.896301 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.896429 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.896487 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.896679 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.893062 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.898577 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.898627 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.898631 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.898657 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.898666 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.898767 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
+=NOTICE REPORT==== 28-Dec-2026::12:20:12.898894 ===
+    reason: closed
+    msg: roadrunner response send failed
+    phase: buffered_response
