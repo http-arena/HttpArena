@@ -1,0 +1,24 @@
+{
+  "framework": "pot-cobol2rust",
+  "results": {
+    "htcpcp-4096": {
+      "framework": "pot-cobol2rust",
+      "language": "COBOL",
+      "rps": 1914594,
+      "avg_latency": "2.13ms",
+      "p99_latency": "43.00ms",
+      "cpu": "3369.9%",
+      "memory": "63MiB",
+      "connections": 4096,
+      "threads": 96,
+      "duration": "10s",
+      "pipeline": 1,
+      "bandwidth": "200.00MB/s",
+      "reconnects": 767116,
+      "status_2xx": 14360306,
+      "status_3xx": 0,
+      "status_4xx": 4785634,
+      "status_5xx": 0
+    }
+  }
+}
