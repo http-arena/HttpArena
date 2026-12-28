@@ -177,27 +177,27 @@ namespace
     {
         auto& router = http.router();
 
-        router.set_http_handler<httplib::method::get>(
+        router.set_http_handler<httplib::http::method::get>(
             "/baseline11",
             [](server::request& req, server::response& resp) {
                 auto a = req.query_params().try_at<std::int64_t>("a");
                 auto b = req.query_params().try_at<std::int64_t>("b");
                 if (!a || !b)
                 {
-                    resp.set_error_content(httplib::status::bad_request);
+                    resp.set_error_content(httplib::http::status::bad_request);
                     return;
                 }
                 resp.set_string_content(std::to_string(*a + *b), "text/plain");
             });
 
-        router.set_lazy_http_handler<httplib::method::post>(
+        router.set_lazy_http_handler<httplib::http::method::post>(
             "/baseline11",
             [](server::request& req, server::response& resp) -> asio::awaitable<void> {
                 auto a = req.query_params().try_at<std::int64_t>("a");
                 auto b = req.query_params().try_at<std::int64_t>("b");
                 if (!a || !b)
                 {
-                    resp.set_error_content(httplib::status::bad_request);
+                    resp.set_error_content(httplib::http::status::bad_request);
                     co_return;
                 }
 
@@ -205,7 +205,7 @@ namespace
                 auto body = co_await req.read_string(body_ec);
                 if (body_ec)
                 {
-                    resp.set_error_content(httplib::status::bad_request);
+                    resp.set_error_content(httplib::http::status::bad_request);
                     co_return;
                 }
 
@@ -216,14 +216,14 @@ namespace
                 }
                 catch (std::exception const&)
                 {
-                    resp.set_error_content(httplib::status::bad_request);
+                    resp.set_error_content(httplib::http::status::bad_request);
                     co_return;
                 }
 
                 resp.set_string_content(std::to_string(*a + *b + body_value), "text/plain");
             });
 
-        router.set_http_handler<httplib::method::get>(
+        router.set_http_handler<httplib::http::method::get>(
             "/delay/:ms",
             [](server::request& req, server::response& resp) -> asio::awaitable<void> {
                 std::int64_t milliseconds = 0;
@@ -233,12 +233,12 @@ namespace
                 }
                 catch (std::exception const&)
                 {
-                    resp.set_error_content(httplib::status::bad_request);
+                    resp.set_error_content(httplib::http::status::bad_request);
                     co_return;
                 }
                 if (milliseconds < 0)
                 {
-                    resp.set_error_content(httplib::status::bad_request);
+                    resp.set_error_content(httplib::http::status::bad_request);
                     co_return;
                 }
 
@@ -250,14 +250,14 @@ namespace
                 resp.set_string_content(std::to_string(milliseconds), "text/plain");
             });
 
-        router.set_lazy_http_handler<httplib::method::post>(
+        router.set_lazy_http_handler<httplib::http::method::post>(
             "/json",
             [](server::request& req, server::response& resp) -> asio::awaitable<void> {
                 boost::system::error_code body_ec;
                 auto document = co_await req.read_json(body_ec);
                 if (body_ec)
                 {
-                    resp.set_error_content(httplib::status::bad_request);
+                    resp.set_error_content(httplib::http::status::bad_request);
                     co_return;
                 }
 
@@ -268,7 +268,7 @@ namespace
                 resp.set_json_content(std::move(document));
             });
 
-        router.set_http_handler<httplib::method::get>(
+        router.set_http_handler<httplib::http::method::get>(
             "/json/:count",
             [dataset](server::request& req, server::response& resp) {
                 std::int64_t count = 0;
@@ -278,12 +278,12 @@ namespace
                 }
                 catch (std::exception const&)
                 {
-                    resp.set_error_content(httplib::status::bad_request);
+                    resp.set_error_content(httplib::http::status::bad_request);
                     return;
                 }
                 if (count < 1 || !dataset || static_cast<std::size_t>(count) > dataset->size())
                 {
-                    resp.set_error_content(httplib::status::bad_request);
+                    resp.set_error_content(httplib::http::status::bad_request);
                     return;
                 }
 
@@ -291,7 +291,7 @@ namespace
                 auto const multiplier = m_value ? *m_value : 1;
                 if (multiplier < 0)
                 {
-                    resp.set_error_content(httplib::status::bad_request);
+                    resp.set_error_content(httplib::http::status::bad_request);
                     return;
                 }
 
@@ -375,14 +375,14 @@ main()
     setup_websocket(plain);
 
     setup_common_handlers(tls, dataset);
-    tls.router().set_lazy_http_handler<httplib::method::post>(
+    tls.router().set_lazy_http_handler<httplib::http::method::post>(
         "/echo",
         [](server::request& req, server::response& resp) -> asio::awaitable<void> {
             boost::system::error_code body_ec;
             auto body = co_await req.read_string(body_ec);
             if (body_ec)
             {
-                resp.set_error_content(httplib::status::bad_request);
+                resp.set_error_content(httplib::http::status::bad_request);
                 co_return;
             }
             resp.set_string_content(std::move(body), "application/octet-stream");
