@@ -21,7 +21,7 @@ APIs.
 - `WS /ws` echoes text/binary frames with their original opcode.
 
 The framework is pinned in the `Dockerfile` to commit
-`75a977760f5f02683601a91b6199824f2b1c1ccc`, fetched at image build time. It includes a
+`3d129478f15aa082f50fc94b5e331f21b8454492`, fetched at image build time. It includes a
 Beast-free HTTP/WebSocket stack: llhttp-based client and server parsing with a private
 message/serializer and zero-copy server request bodies, a self-written RFC 6455 WebSocket
 implementation with batched outbound writes, tagged-union body/compressor dispatch, and an
