@@ -1,0 +1,16 @@
+{
+  "name": "httparena-bh-http",
+  "version-string": "0.1.0",
+  "description": "HttpArena benchmark entry for bh-http",
+  "dependencies": [
+    {
+      "name": "bh-http",
+      "features": [
+        "json",
+        "web-ext",
+        "gzip-isal",
+        "tuned"
+      ]
+    }
+  ]
+}
