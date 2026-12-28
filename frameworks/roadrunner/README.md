@@ -13,7 +13,7 @@ Covered:
 - `unary-grpc`, `unary-grpc-tls`: roadrunner's gRPC, with messages from the module gpb generates from `proto/benchmark.proto`
 - `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited`
 
-HTTP/3 is not part of this entry: roadrunner does the TLS handshake of its QUIC itself, and [a framework entry's has to come from a TLS library](https://http-arena.com/docs/add-framework/implementation-rules/frameworks/#tls-and-quic).
+HTTP/3 is not part of this entry: roadrunner does the TLS handshake of its QUIC itself, and [a framework entry's has to come from a TLS library](https://http-arena.com/docs/add-framework/implementation-rules/frameworks/#tls-and-quic). It runs as an engine entry of its own, [roadrunner-h3](../roadrunner-h3).
 
 `gateway-64`, `gateway-h3` and `production-stack` run this same server behind stock proxies, from the compose files in [`frameworks/roadrunner-gateway`](../roadrunner-gateway).
 
