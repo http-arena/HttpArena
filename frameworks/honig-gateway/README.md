@@ -12,7 +12,7 @@ entry serves h2 and HTTP/3 on 8443 itself, so a stack in the same entry could no
 
 - **proxy:** stock `nginx:1.27-alpine`. Terminates TLS on 8443 with h1 and h2 (`proxy/`), plus h3 on 8443/udp for
   gateway-h3 (`proxy-h3/`). Serves `/static/*` from `/data/static` with the precompressed `.gz` sidecars, and proxies
-  everything else to `127.0.0.1:8080` over pooled HTTP/1.1 keepalive
+  everything else to `127.0.0.1:8080` over pooled HTTP/1.1 keepalive without `Accept-Encoding`, so the server answers uncompressed
 - `worker_processes` is `PROXY_WORKERS` (default 32), which must match the size of `PROXY_CPUSET`
 - **server:** Honig with no certificates, so it listens in cleartext only; `/baseline2`, `/json/{count}` and
   `/async-db` are operations of `openapi.json`
