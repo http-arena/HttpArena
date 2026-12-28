@@ -35,10 +35,10 @@ mode uses per-loop listeners on both ports.
 
 ## Other build and runtime choices
 
-GCC -O3, NDEBUG, static C++ runtime and static liburing. The default epoll
+GCC -O3, NDEBUG, static C++ runtime and static liburing. The optional epoll
 backend uses level-triggered readiness. For local experiments only, the CLI
 takes mode, loop count, backend (epoll or uring) and optional unpinned.
-The uring backend uses one-shot POLL_ADD, rearmed after service. Both paths
+The default uring backend uses one-shot POLL_ADD, rearmed after service. Both paths
 use nonblocking socket and OpenSSL calls for data transfer. The ring option
 requires kernel permission and fails explicitly if unavailable.
 

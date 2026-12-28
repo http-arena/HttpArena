@@ -4,7 +4,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libssl-dev && r
 RUN set -eu; \
     fetch() { git init -q "$1"; git -C "$1" fetch --depth 1 "https://github.com/$2.git" "$3"; git -C "$1" checkout -q FETCH_HEAD; test "$(git -C "$1" rev-parse HEAD)" = "$3"; }; \
     fetch ur axboe/liburing 08468cc3830185c75f9e7edefd88aa01e5c2f8ab; \
-    fetch ts sceptern/topstack 736207a1c338323b81d2659bdc29f411f8bec9e8; \
+    fetch ts sceptern/topstack 252b88dafc1cffe17d3fbc23e65d3d5e7f060b20; \
     fetch pico h2o/picohttpparser dd573d8fa9264c646a400e96ce9f07dea6f156e4; \
     fetch yy ibireme/yyjson 8b4a38dc994a110abaec8a400615567bd996105f
 RUN cd ur && ./configure --prefix=/build/ur/out && make -j4 -C src && make -C src install

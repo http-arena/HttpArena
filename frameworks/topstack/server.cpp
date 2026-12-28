@@ -493,7 +493,7 @@ int main(int argc, char **argv) {
     if (CPU_ISSET(i, &cpus))
       cpuList[at++] = i;
   SV mode = argc > 1 ? argv[1] : "local";
-  SV backend = argc > 3 ? argv[3] : "epoll";
+  SV backend = argc > 3 ? argv[3] : "uring";
   if (backend != "epoll" && backend != "uring")
     return 2;
   useRing = backend == "uring";
