@@ -21,7 +21,7 @@ APIs.
 - `WS /ws` echoes text/binary frames with their original opcode.
 
 The framework is pinned in the `Dockerfile` to commit
-`dc0da4bdcf9bee6dc63b9d9c7d50ee622ee8475d`, which includes the upstream GCC/Clang build
+`a1829fcc84cde0f3b791fe7f212c56a98ef90774`, which includes the upstream GCC/Clang build
 fixes, response-compression / request-body read-path optimizations, request/response DTO
 reflection helpers, and the server high-concurrency request-path optimizations (immutable
 runtime-config snapshot, vector-backed query parameters, zero-allocation routing path segments,
@@ -33,7 +33,9 @@ lock-free mode, coalesced small-response writes, a single `prepare_payload()` ca
 lazy allocation of the async mutex wait queue, a dedicated TLS listener that skips protocol
 detection, SSL session reuse with release-buffers mode, llhttp-based client and server HTTP
 parsing with a private message/serializer and zero-copy server request bodies, and a Beast-free
-RFC 6455 WebSocket implementation), fetched at image build time. `boost-beast` is no longer
+RFC 6455 WebSocket implementation, tagged unions replacing body/compressor virtual dispatch,
+connection-level request/response reuse, and header values streamed directly into arena-backed
+field entries with static standard header names), fetched at image build time. `boost-beast` is no longer
 installed by the `Dockerfile`, verifying that the pinned framework builds without Boost.Beast.
 Dependencies are pinned through vcpkg commit
 `84bab45d415d22042bd0b9081aea57f362da3f35`.
