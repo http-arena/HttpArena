@@ -32,6 +32,8 @@ start(_StartType, _StartArgs) ->
         %% instead of capping and forcing the load generator into a
         %% reconnect storm.
         max_clients => 65536,
+        %% Experiment: acceptors at the same priority as the connections.
+        accept_priority => normal,
         %% The async profile opens 32K connections at once; deepen the
         %% kernel accept queue past the storm size (the kernel clamps
         %% this to `net.core.somaxconn`), like the h2c listener below.
