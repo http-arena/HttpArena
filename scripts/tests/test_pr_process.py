@@ -232,6 +232,17 @@ class ReviewCommentTests(unittest.TestCase):
                 read(wrong)
 
 
+class SubmitCommentTests(Repository):
+    def test_the_costs_are_named_on_the_first_submission_only(self):
+        self.commit({"frameworks/alpha/main.py": "1"})
+        first = p.marker("submit", {"sha": "x", "trees": {}}) + "## Submitted"
+        for earlier, times in (([], 1), ([bot(first)], 0)):
+            with mock.patch.object(p, "fetch", return_value=({"state": "open"}, p.Change("HEAD"))), mock.patch.object(p, "comments_of", return_value=earlier), \
+                    mock.patch.object(p, "checks_for", return_value=[("Merge", p.OK, "")]), mock.patch.object(p, "gh"), mock.patch.object(p, "post") as post:
+                p.submit(1)
+            self.assertEqual(post.call_args[0][1].count("/sponsors/"), times)
+
+
 class BenchmarkMarkerTests(Repository):
     def test_the_results_comment_names_the_code_it_measured(self):
         """The lines of benchmark-pr.yml that write the marker, run as they are."""

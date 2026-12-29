@@ -268,6 +268,11 @@ def checks_for(pull: dict, change: Change, comments: list[dict]) -> list[tuple[s
 NOT_FOR = "This pull request changes no entry (a directory in `frameworks/` with a `meta.json`), so there is nothing to {0}. The maintainers look at it as it is."
 
 
+# below the first submission of a pull request, and not again when it is submitted once more
+COSTS = (f"\n<sub>For transparency: the benchmark machine uses about €50 of electricity a month, and an automated review costs about €0.07 in tokens. "
+         f"[Sponsors]({SITE}/sponsors/) help to cover this.</sub>\n")
+
+
 def submit(number: int) -> None:
     pull, change = fetch(number)
     if pull["state"] != "open":
@@ -275,7 +280,8 @@ def submit(number: int) -> None:
     if not change.entries and not change.removed:
         post(number, NOT_FOR.format("submit"))
         return
-    rows = checks_for(pull, change, comments_of(number))
+    comments = comments_of(number)
+    rows = checks_for(pull, change, comments)
     table = "| | Check | |\n|---|---|---|\n" + "".join(f"| {mark} | {name} | {cell(text)} |\n" for name, mark, text in rows)
     if any(mark == MISSING for _, mark, _ in rows):
         post(number, f"## Not submitted yet\n\n{table}\nComment `/submit` again when this is sorted out. If you are stuck, or think a check is wrong, "
@@ -284,7 +290,8 @@ def submit(number: int) -> None:
     gh(f"repos/{repo()}/issues/{number}/labels", "-X", "POST", body={"labels": [LABEL]})
     post(number, marker("submit", {"sha": change.head, "trees": change.trees})
          + f"## Submitted 🎉\n\n{table}\nThe pull request is labeled `{LABEL}`, and a maintainer will pick it up. "
-           "Changing the code of an entry takes the label away again, and you submit once more when you are done.")
+           "Changing the code of an entry takes the label away again, and you submit once more when you are done.\n"
+         + ("" if markers(comments, "submit") else COSTS))
 
 
 def sync(number: int) -> None:
