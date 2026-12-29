@@ -21,7 +21,7 @@
        01  EPOLL-CTL-ADD        BINARY-LONG VALUE 1.
        01  EPOLL-CTL-DEL        BINARY-LONG VALUE 2.
        01  EPOLL-CTL-MOD        BINARY-LONG VALUE 3.
-       01  EDGE-READ            BINARY-LONG VALUE -2147483647.
+       01  EDGE-READ            BINARY-LONG VALUE -2147475455.
        01  EPOLLIN              BINARY-LONG VALUE 1.
        01  EPOLLOUT             BINARY-LONG VALUE 4.
        01  MSG-NOSIGNAL         BINARY-LONG VALUE 16384.
@@ -70,6 +70,8 @@
 
       *> ---- descriptors and loop state -----------------------------------
        01  LISTEN-SOCK            BINARY-LONG.
+       01  STOP-SIGNALS         PIC X(128).
+       01  STOP-FD              BINARY-LONG.
        01  EPOLL-SOCK             BINARY-LONG.
        01  RC                   BINARY-LONG.
       *> a CALL returns into a POINTER: cobc then stores the C result as it
@@ -143,8 +145,13 @@
        01  CONN-CLOSE           BINARY-LONG.
        01  HAVE-CT              BINARY-LONG.
        01  CT-OK                BINARY-LONG.
-       01  ADD-S                BINARY-LONG.
-       01  ADD-E                BINARY-LONG.
+      *> Each field occupies at least 18 bytes, so 256 slots cover 4 KiB.
+       01  ADD-FIELDS.
+           05  ADD-RANGE OCCURS 256 TIMES.
+               10  ADD-S        BINARY-LONG.
+               10  ADD-E        BINARY-LONG.
+       01  ADD-COUNT            BINARY-LONG.
+       01  ADD-INDEX            BINARY-LONG.
        01  BAD                  BINARY-LONG.
        01  STATUS-CODE          BINARY-LONG.
        01  POT-ZERO             BINARY-LONG.
@@ -331,6 +338,7 @@
            PERFORM COUNT-CPUS
            PERFORM START-WORKERS
            PERFORM OPEN-LISTENER
+           PERFORM WATCH-STOP
            PERFORM EVENT-LOOP
            STOP RUN.
 
@@ -451,6 +459,26 @@
       *> ================================================================
       *> the event loop
       *> ================================================================
+      *> Deliver SIGTERM to the event loop for normal runtime shutdown.
+       WATCH-STOP.
+           CALL "sigemptyset" USING BY REFERENCE STOP-SIGNALS
+               RETURNING CALL-RET
+           CALL "sigaddset" USING BY REFERENCE STOP-SIGNALS BY VALUE 15
+               RETURNING CALL-RET
+           CALL "signalfd" USING BY VALUE -1 BY REFERENCE STOP-SIGNALS
+               BY VALUE SOCK-NONBLOCK RETURNING STOP-FD
+           IF STOP-FD < 0
+               EXIT PARAGRAPH
+           END-IF
+           MOVE EPOLLIN TO EV1-EVENTS
+           MOVE STOP-FD TO EV1-SOCK
+           CALL "epoll_ctl" USING BY VALUE EPOLL-SOCK BY VALUE EPOLL-CTL-ADD
+               BY VALUE STOP-FD BY REFERENCE EV-ONE RETURNING CALL-RET
+           IF CALL-INT = 0
+               CALL "sigprocmask" USING BY VALUE 0 BY REFERENCE STOP-SIGNALS
+                   BY VALUE 0 RETURNING CALL-RET
+           END-IF.
+
        EVENT-LOOP.
            PERFORM FOREVER
                CALL "syscall" USING BY VALUE SYS-EPOLL-WAIT
@@ -460,6 +488,9 @@
                MOVE CALL-INT TO NEV
                PERFORM VARYING EI FROM K-1 BY 1 UNTIL EI > NEV
                    MOVE EV-SOCK(EI) TO SOCK
+                   IF SOCK = STOP-FD
+                       EXIT PARAGRAPH
+                   END-IF
                    IF SOCK = LISTEN-SOCK
                        PERFORM ACCEPT-CONNECTIONS
                    ELSE
@@ -522,7 +553,9 @@
            END-IF
       *>   A short stream read exhausted what was available. If it filled
       *>   the buffer, recheck readiness so a longer pipeline cannot stall.
-           IF RN = REST
+      *>   EPOLLRDHUP may arrive together with the last bytes. Recheck
+      *>   after consuming them to observe EOF even after a short read.
+           IF RN = REST OR EV-EVENTS(EI) >= 8192
                PERFORM REARM-INPUT
            END-IF
            MOVE K-0 TO PEND-LEN(FX)
@@ -632,7 +665,7 @@
            MOVE K-0 TO CONN-CLOSE
            MOVE K-0 TO HAVE-CT
            MOVE K-0 TO CT-OK
-           MOVE K-0 TO ADD-S
+           MOVE K-0 TO ADD-COUNT
            MOVE K-M1 TO CLEN
            MOVE K-0 TO STATUS-CODE
       *>   the request line: METHOD SP TARGET SP VERSION
@@ -785,13 +818,11 @@
                    END-IF
                WHEN 16
                    IF RB(LS:16) = "Accept-Additions"
-                       MOVE VS TO ADD-S
-                       MOVE VE TO ADD-E
+                       PERFORM SAVE-ADDITIONS
                    ELSE
                        PERFORM LOWER-NAME
                        IF NAME-WORK(1:16) = "accept-additions"
-                           MOVE VS TO ADD-S
-                           MOVE VE TO ADD-E
+                           PERFORM SAVE-ADDITIONS
                        END-IF
                    END-IF
                WHEN 12
@@ -819,6 +850,11 @@
                WHEN OTHER
                    CONTINUE
            END-EVALUATE.
+
+       SAVE-ADDITIONS.
+           ADD 1 TO ADD-COUNT
+           MOVE VS TO ADD-S(ADD-COUNT)
+           MOVE VE TO ADD-E(ADD-COUNT).
 
        LOWER-NAME.
            MOVE SPACES TO NAME-WORK
@@ -1070,15 +1106,16 @@
            MOVE K-0 TO NADD
            MOVE K-0 TO OFF-MENU
            MOVE K-0 TO UNSAFE
-           IF ADD-S = 0
-               EXIT PARAGRAPH
-           END-IF
-           MOVE ADD-E TO IS-EN
-           MOVE ADD-S TO IS-ST
-           PERFORM UNTIL IS-ST >= ADD-E OR OFF-MENU = 1
-               PERFORM READ-ITEM
-               MOVE Q TO IS-ST
-               ADD 1 TO IS-ST
+      *> Treat repeated list fields like one comma-separated list in wire order.
+           PERFORM VARYING ADD-INDEX FROM K-1 BY 1
+               UNTIL ADD-INDEX > ADD-COUNT OR OFF-MENU = 1
+               MOVE ADD-E(ADD-INDEX) TO IS-EN
+               MOVE ADD-S(ADD-INDEX) TO IS-ST
+               PERFORM UNTIL IS-ST >= IS-EN OR OFF-MENU = 1
+                   PERFORM READ-ITEM
+                   MOVE Q TO IS-ST
+                   ADD 1 TO IS-ST
+               END-PERFORM
            END-PERFORM.
 
       *> Stop at a comma or the field end, leaving Q on the delimiter.

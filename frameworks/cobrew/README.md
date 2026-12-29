@@ -15,7 +15,9 @@ Ubuntu 26.04's packages.
   accepting connections before returning to clients. Client sockets use edge-triggered epoll
   to avoid repeatedly polling a ready socket. A full stream read rearms the descriptor, as
   does finishing a delayed write, so data already in the socket is processed.
-  Accepted sockets inherit TCP_NODELAY from the listener.
+  Accepted sockets inherit TCP_NODELAY from the listener. EPOLLRDHUP triggers a recheck
+  after a short final read so clients can finish sending and read until EOF. SIGTERM
+  reaches the epoll loop through signalfd so the process can exit normally.
   Every system call is a `CALL` into the C library, compiled by `cobc -fstatic-call` to a plain
   C call. The three that run for every request (`recvfrom`, `sendto`, `epoll_wait`) go through
   `syscall()`.
@@ -32,7 +34,8 @@ Ubuntu 26.04's packages.
   byte for byte. `pot-0` answers 418 before anything else is looked at. Additions are found by
   length, weights are kept as billionths, and an insertion sort puts the heaviest first while
   keeping equal weights in request order. The parser consumes each addition and its
-  parameters in one pass. A 406 joins the fourteen names in menu order at request time.
+  parameters in one pass. Repeated Accept-Additions fields contribute in arrival order.
+  A 406 joins the fourteen names in menu order at request time.
   A 418 uses the same length and body writer as a 200, and every answer's `Content-Length`
   is written digit by digit for that answer. Nothing is prepared at start or kept between
   requests but constant header bytes.
@@ -57,6 +60,18 @@ shows the C; what is left in the request path is plain C.
   edge-triggered epoll on client sockets, and `MSG_NOSIGNAL` on every send.
 - **Buffers:** the hot descriptor table is separate from partial requests to reduce cache
   misses. A short write allocates only the unsent byte count and retains the close flag.
+
+## Profile-guided build
+
+GnuCOBOL emits C with static calls. GCC compiles that output twice. The first executable
+records branch counts, which guide inlining and code layout in the second build. GNU C17
+supports the external call declarations emitted by GnuCOBOL 3.2. Both passes use the
+same unmodified compiler output.
+
+The build-only Python client sends synthetic loopback requests to one worker. It varies
+the methods, targets, header order and case, additions, weights and pipeline sizes.
+Only the final COBOL executable and its runtime dependencies enter the runtime image.
+Every request is parsed and answered afresh.
 
 ## Limits
 
