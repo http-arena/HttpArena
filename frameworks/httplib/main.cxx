@@ -365,10 +365,8 @@ main()
         return 1;
     }
 
-    asio::thread_pool pool(available_cpu_count());
-
-    server::http_server plain(pool.get_executor());
-    server::http_server tls(pool.get_executor());
+    server::http_server plain(0);
+    server::http_server tls(plain.executors().size());
 
     configure_io_timeouts(plain);
     configure_io_timeouts(tls);
@@ -409,6 +407,5 @@ main()
     plain_done.wait();
     tls_done.wait();
 
-    pool.join();
     return 0;
 }
