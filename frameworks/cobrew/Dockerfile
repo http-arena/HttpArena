@@ -7,7 +7,7 @@ RUN apt-get update \
 WORKDIR /src
 COPY cobrew.cob .
 # -fstatic-call: CALL "recvfrom" and friends compile to plain C calls into the C library
-RUN cobc -x -O2 -fstatic-call -o cobrew cobrew.cob
+RUN cobc -x -O3 -A "-march=x86-64-v3" -fstatic-call -o cobrew cobrew.cob
 
 FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 RUN apt-get update \

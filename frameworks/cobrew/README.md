@@ -10,13 +10,19 @@ Ubuntu 26.04's packages.
   (`sched_getaffinity`). The first process forks the others, and each pins itself to its
   own CPU with `sched_setaffinity`.
 - **Networking.** Each worker opens its own listener on port 8080 with `SO_REUSEPORT`, so the
-  kernel spreads connections over the workers, and runs a level-triggered epoll loop over
-  non-blocking sockets. `TCP_NODELAY` is set once on the listener; accepted sockets inherit it.
+  kernel spreads connections over the workers. Each level-triggered listener accepts up
+  to four connections per event. This bounds the work spent
+  accepting connections before returning to clients. Client sockets use edge-triggered epoll
+  to avoid repeatedly polling a ready socket. A full stream read rearms the descriptor, as
+  does finishing a delayed write, so data already in the socket is processed.
+  Accepted sockets inherit TCP_NODELAY from the listener.
   Every system call is a `CALL` into the C library, compiled by `cobc -fstatic-call` to a plain
   C call. The three that run for every request (`recvfrom`, `sendto`, `epoll_wait`) go through
   `syscall()`.
 - **HTTP/1.1.** Each read is scanned for whole requests, left to right, with an LF sentinel
-  after the last byte. Header names are matched by length and exact case first, then
+  after the last byte. The glibc byte-search routine `rawmemchr` finds each LF. The
+  unsigned difference of the low 32 bits of two addresses in the same 4 KiB buffer gives
+  the byte offset on little-endian linux/amd64. Header names are matched by length and exact case first, then
   case-insensitively. The body is `Content-Length` bytes. Every whole request in a read is
   answered in order (pipelining works) and the answers go out in one send. A request that is
   not all there yet is kept for the next read; an answer the socket can't take yet is kept and
@@ -25,7 +31,9 @@ Ubuntu 26.04's packages.
 - **HTCPCP.** The pot comes from the target: `/pot-N`, or one of the RFC's 23 coffee schemes,
   byte for byte. `pot-0` answers 418 before anything else is looked at. Additions are found by
   length, weights are kept as billionths, and an insertion sort puts the heaviest first while
-  keeping equal weights in request order. Every answer is built for its own request.
+  keeping equal weights in request order. The parser consumes each addition and its
+  parameters in one pass. A 406 joins the fourteen names in menu order at request time.
+  A 418 uses the same length and body writer as a 200. No answers are cached.
 
 ## Notes on GnuCOBOL
 
@@ -39,9 +47,13 @@ shows the C; what is left in the request path is plain C.
 
 - **CPU pinning:** each worker pins itself to one CPU of the container's cpuset, so the
   workers never migrate and each keeps its sockets' state in its own cache.
+- **Compiler flags:** `-O3` and `-march=x86-64-v3` let GCC inline and vectorize the C emitted
+  by GnuCOBOL for contemporary amd64 CPUs. The image requires that instruction set.
+- **Buffers:** the hot descriptor table is separate from partial requests to reduce cache
+  misses. A short write allocates only the unsent byte count and retains the close flag.
 
 ## Limits
 
-- A request that is not all there after one read is kept up to 1 KiB; a longer one gets 431.
+- Requests up to 4 KiB including headers can span reads. More than 64 additions yield 431.
   A body over 1 KiB gets 413. No chunked bodies: a `Transfer-Encoding` gets 501.
 - IPv4 only, on `0.0.0.0:8080`. File descriptors above 8191 are closed on accept.

@@ -1,7 +1,7 @@
 >>SOURCE FORMAT IS FREE
       *> cobrew: an HTCPCP (RFC 2324) coffee pot in COBOL, for the HttpArena
       *> December Hackathon.  One process per CPU, each pinned to its CPU, each
-      *> with its own SO_REUSEPORT listener and level-triggered epoll loop.
+      *> with its own SO_REUSEPORT listener and edge-triggered clients.
       *> Every system call is a CALL into the C library.
        IDENTIFICATION DIVISION.
        PROGRAM-ID. cobrew.
@@ -21,16 +21,16 @@
        01  EPOLL-CTL-ADD        BINARY-LONG VALUE 1.
        01  EPOLL-CTL-DEL        BINARY-LONG VALUE 2.
        01  EPOLL-CTL-MOD        BINARY-LONG VALUE 3.
+       01  EDGE-READ            BINARY-LONG VALUE -2147483647.
        01  EPOLLIN              BINARY-LONG VALUE 1.
        01  EPOLLOUT             BINARY-LONG VALUE 4.
        01  MSG-NOSIGNAL         BINARY-LONG VALUE 16384.
        01  ONE                  BINARY-LONG VALUE 1.
        01  MAX-EVENTS           BINARY-LONG VALUE 256.
-       01  ACCEPT-BATCH         BINARY-LONG VALUE 8.
+       01  ACCEPT-BATCH         BINARY-LONG VALUE 4.
        01  MAX-SOCK               BINARY-LONG VALUE 8191.
-       01  PEND-SIZE            BINARY-LONG VALUE 1024.
-       01  OUT-SIZE             BINARY-LONG VALUE 2048.
-       01  RB-SIZE              BINARY-LONG VALUE 65536.
+       01  PEND-SIZE            BINARY-LONG VALUE 4095.
+       01  RB-SIZE              BINARY-LONG VALUE 4096.
 
       *> sockaddr_in for 0.0.0.0:8080 (port in network byte order)
        01  LISTEN-ADDR.
@@ -95,21 +95,33 @@
            05  PEND OCCURS 8192 TIMES.
                10  PEND-LEN     BINARY-LONG.
                10  OUT-LEN      BINARY-LONG.
+               10  OUT-CLOSE    BINARY-LONG.
                10  OUT-OFF      BINARY-LONG.
-               10  PEND-BUF     PIC X(1024).
-               10  OUT-BUF      PIC X(2048).
+               10  OUT-PTR      USAGE POINTER.
+      *> Keep rarely accessed payloads out of the hot descriptor table.
+       01  PARTIAL-REQUESTS.
+           05  PEND-BUF         PIC X(4095) OCCURS 8192 TIMES.
+       01  HELD                 PIC X(131072) BASED.
 
       *> ---- the read buffer and the write buffer --------------------------
-       01  RB                   PIC X(65537).
+       01  RB                   PIC X(4101).
+      *> Linux amd64 is little-endian. Unsigned low-word subtraction
+      *> modulo 2**32 gives the exact offset in this 4 KiB buffer.
+       01  RB-ADDRESS           USAGE POINTER.
+       01  RB-BASE REDEFINES RB-ADDRESS BINARY-LONG UNSIGNED.
+       01  OFFSET-BASE          BINARY-LONG UNSIGNED.
+       01  FOUND-ADDRESS        USAGE POINTER.
+       01  FOUND-POS REDEFINES FOUND-ADDRESS BINARY-LONG UNSIGNED.
        01  RL                   BINARY-LONG.
        01  RN                   BINARY-LONG.
-       01  WB                   PIC X(65536).
+       01  WB                   PIC X(131072).
        01  WL                   BINARY-LONG.
        01  SENT                 BINARY-LONG.
        01  REST                 BINARY-LONG.
 
       *> ---- parsing a request ---------------------------------------------
        01  P                    BINARY-LONG.
+       01  P-OFFSET REDEFINES P BINARY-LONG UNSIGNED.
        01  S                    BINARY-LONG.
        01  Q                    BINARY-LONG.
        01  LS                   BINARY-LONG.
@@ -156,7 +168,6 @@
        01  NM-L                 BINARY-LONG.
        01  ITEM                 BINARY-LONG.
        01  QV                   BINARY-LONG.
-       01  QK                   BINARY-LONG.
        01  OFF-MENU             BINARY-LONG.
        01  UNSAFE               BINARY-LONG.
        01  K                    BINARY-LONG.
@@ -186,6 +197,7 @@
        01  K-13                 BINARY-LONG VALUE 13.
        01  K-14                 BINARY-LONG VALUE 14.
        01  K-15                 BINARY-LONG VALUE 15.
+       01  K-16                 BINARY-LONG VALUE 16.
        01  K-19                 BINARY-LONG VALUE 19.
        01  K-21                 BINARY-LONG VALUE 21.
        01  K-22                 BINARY-LONG VALUE 22.
@@ -193,7 +205,6 @@
        01  K-26                 BINARY-LONG VALUE 26.
        01  K-35                 BINARY-LONG VALUE 35.
        01  K-48                 BINARY-LONG VALUE 48.
-       01  K-129                BINARY-LONG VALUE 129.
        01  K-400                BINARY-LONG VALUE 400.
        01  K-404                BINARY-LONG VALUE 404.
        01  K-405                BINARY-LONG VALUE 405.
@@ -229,8 +240,6 @@
            05  MENU-NAME PIC X(13) OCCURS 14 TIMES.
        01  MENU-LENS.
            05  MENU-LEN BINARY-LONG OCCURS 14 TIMES.
-       01  MENU-BODY            PIC X(129) VALUE
-           "Cream, Half-and-half, Whole-milk, Part-Skim, Skim, Non-Dairy, Vanilla, Almond, Raspberry, Chocolate, Whisky, Rum, Kahlua, Aquavit".
 
       *> ---- answers -------------------------------------------------------
        01  H200-SAFE.
@@ -254,9 +263,7 @@
            05  FILLER PIC X(2) VALUE X"0D0A".
            05  FILLER PIC X(24) VALUE "Content-Type: text/plain".
            05  FILLER PIC X(2) VALUE X"0D0A".
-           05  FILLER PIC X(18) VALUE "Content-Length: 15".
-           05  FILLER PIC X(4) VALUE X"0D0A0D0A".
-           05  FILLER PIC X(15) VALUE "short and stout".
+           05  FILLER PIC X(16) VALUE "Content-Length: ".
        01  H406.
            05  FILLER PIC X(27) VALUE "HTTP/1.1 406 Not Acceptable".
            05  FILLER PIC X(2) VALUE X"0D0A".
@@ -275,7 +282,7 @@
        01  CRLF                 PIC X(2) VALUE X"0D0A".
        01  ERR-TEXT             PIC X(40).
        01  ERR-LEN              BINARY-LONG.
-       01  BODY                 PIC X(256).
+       01  BODY                 PIC X(960).
        01  BODY-LEN             BINARY-LONG.
        01  DIGITS-TABLE.
            05  DIG3 PIC X(3) OCCURS 1000 TIMES.
@@ -314,6 +321,9 @@
 
        PROCEDURE DIVISION.
        MAIN-LINE.
+           SET RB-ADDRESS TO ADDRESS OF RB
+           MOVE RB-BASE TO OFFSET-BASE
+           SUBTRACT 1 FROM OFFSET-BASE
            PERFORM SET-UP-TABLES
            PERFORM COUNT-CPUS
            PERFORM START-WORKERS
@@ -480,7 +490,7 @@
                        ADD 1 TO FX
                        MOVE K-0 TO PEND-LEN(FX)
                        MOVE K-0 TO OUT-LEN(FX)
-                       MOVE EPOLLIN TO EV1-EVENTS
+                       MOVE EDGE-READ TO EV1-EVENTS
                        MOVE NEW-SOCK TO EV1-SOCK
                        CALL "epoll_ctl" USING BY VALUE EPOLL-SOCK
                            BY VALUE EPOLL-CTL-ADD BY VALUE NEW-SOCK
@@ -498,7 +508,6 @@
            IF PEND-LEN(FX) > 0
                MOVE PEND-LEN(FX) TO RL
                MOVE PEND-BUF(FX)(1:RL) TO RB(1:RL)
-               MOVE K-0 TO PEND-LEN(FX)
            END-IF
            MOVE RB-SIZE TO REST
            SUBTRACT RL FROM REST
@@ -509,9 +518,17 @@
            IF RN <= 0
                IF RN = 0 OR EV-EVENTS(EI) >= 8
                    PERFORM CLOSE-CONNECTION
+               ELSE
+                   PERFORM REARM-INPUT
                END-IF
                EXIT PARAGRAPH
            END-IF
+      *>   A short stream read exhausted what was available. If it filled
+      *>   the buffer, recheck readiness so a longer pipeline cannot stall.
+           IF RN = REST
+               PERFORM REARM-INPUT
+           END-IF
+           MOVE K-0 TO PEND-LEN(FX)
            ADD RN TO RL
       *>   a sentinel LF after the last byte stops every scan
            MOVE LIT-LF TO RB(RL + 1:1)
@@ -541,6 +558,13 @@
                PERFORM CLOSE-CONNECTION
            END-IF.
 
+       REARM-INPUT.
+           MOVE EDGE-READ TO EV1-EVENTS
+           MOVE SOCK TO EV1-SOCK
+           CALL "epoll_ctl" USING BY VALUE EPOLL-SOCK
+               BY VALUE EPOLL-CTL-MOD BY VALUE SOCK BY REFERENCE EV-ONE
+               RETURNING CALL-RET.
+
        SEND-ANSWERS.
            CALL "syscall" USING BY VALUE SYS-SENDTO BY VALUE SOCK
                BY REFERENCE WB BY VALUE WL BY VALUE MSG-NOSIGNAL
@@ -554,13 +578,12 @@
            END-IF
            MOVE WL TO REST
            SUBTRACT SENT FROM REST
-           IF REST > OUT-SIZE
-               MOVE K-1 TO WANT-CLOSE
-               MOVE K-0 TO OUT-LEN(FX)
-               EXIT PARAGRAPH
-           END-IF
-           MOVE WB(SENT + 1:REST) TO OUT-BUF(FX)(1:REST)
+      *>   Only a blocked socket needs its own copy of unsent bytes.
+           ALLOCATE REST CHARACTERS RETURNING OUT-PTR(FX)
+           SET ADDRESS OF HELD TO OUT-PTR(FX)
+           MOVE WB(SENT + 1:REST) TO HELD(1:REST)
            MOVE REST TO OUT-LEN(FX)
+           MOVE WANT-CLOSE TO OUT-CLOSE(FX)
            MOVE K-0 TO OUT-OFF(FX)
            MOVE EPOLLOUT TO EV1-EVENTS
            MOVE SOCK TO EV1-SOCK
@@ -573,8 +596,9 @@
            ADD 1 TO FX
            MOVE OUT-LEN(FX) TO REST
            SUBTRACT OUT-OFF(FX) FROM REST
+           SET ADDRESS OF HELD TO OUT-PTR(FX)
            CALL "send" USING BY VALUE SOCK
-               BY REFERENCE OUT-BUF(FX)(OUT-OFF(FX) + 1:)
+               BY REFERENCE HELD(OUT-OFF(FX) + 1:REST)
                BY VALUE REST BY VALUE MSG-NOSIGNAL RETURNING SENT
            IF SENT < 0
                PERFORM CLOSE-CONNECTION
@@ -582,18 +606,22 @@
            END-IF
            ADD SENT TO OUT-OFF(FX)
            IF OUT-OFF(FX) >= OUT-LEN(FX)
+               IF OUT-CLOSE(FX) = 1
+                   PERFORM CLOSE-CONNECTION
+                   EXIT PARAGRAPH
+               END-IF
+               FREE OUT-PTR(FX)
                MOVE K-0 TO OUT-LEN(FX)
-               MOVE EPOLLIN TO EV1-EVENTS
-               MOVE SOCK TO EV1-SOCK
-               CALL "epoll_ctl" USING BY VALUE EPOLL-SOCK
-                   BY VALUE EPOLL-CTL-MOD BY VALUE SOCK BY REFERENCE EV-ONE
-                   RETURNING CALL-RET
+               PERFORM REARM-INPUT
            END-IF.
 
        CLOSE-CONNECTION.
            MOVE SOCK TO FX
            ADD 1 TO FX
            MOVE K-0 TO PEND-LEN(FX)
+           IF OUT-LEN(FX) > 0
+               FREE OUT-PTR(FX)
+           END-IF
            MOVE K-0 TO OUT-LEN(FX)
            CALL "close" USING BY VALUE SOCK RETURNING CALL-RET.
 
@@ -612,9 +640,10 @@
            MOVE K-0 TO STATUS-CODE
       *>   the request line: METHOD SP TARGET SP VERSION
            MOVE S TO P
-           PERFORM UNTIL RB(P:1) = X"0A"
-               ADD 1 TO P
-           END-PERFORM
+           CALL "rawmemchr" USING BY REFERENCE RB(P:) BY VALUE 10
+               RETURNING FOUND-ADDRESS
+           SUBTRACT OFFSET-BASE FROM FOUND-POS
+           MOVE FOUND-POS TO P-OFFSET
            IF P > RL
                MOVE K-1 TO INCOMPLETE
                EXIT PARAGRAPH
@@ -656,10 +685,16 @@
       *>   the header lines, up to the empty one
            ADD 1 TO P
            PERFORM FOREVER
+               IF P < RL AND RB(P:2) = X"0D0A"
+                   ADD 2 TO P
+                   EXIT PERFORM
+               END-IF
                MOVE P TO LS
-               PERFORM UNTIL RB(P:1) = X"0A"
-                   ADD 1 TO P
-               END-PERFORM
+      *>       The LF sentinel guarantees a match within the read buffer.
+               CALL "rawmemchr" USING BY REFERENCE RB(P:) BY VALUE 10
+                   RETURNING FOUND-ADDRESS
+               SUBTRACT OFFSET-BASE FROM FOUND-POS
+               MOVE FOUND-POS TO P-OFFSET
                IF P > RL
                    MOVE K-1 TO INCOMPLETE
                    EXIT PARAGRAPH
@@ -703,7 +738,24 @@
 
       *> a header line RB(LS:LE - LS): which header, and its value
        READ-HEADER.
+      *>   Locate the colon directly for canonical field names. Unknown
+      *>   fields and other casings use the ordinary bounded scan.
+           MOVE LE TO NL
+           SUBTRACT LS FROM NL
+           EVALUATE TRUE
+               WHEN NL >= 5 AND RB(LS:5) = "Host:"
+                   EXIT PARAGRAPH
+               WHEN NL >= 13 AND RB(LS:13) = "Content-Type:"
+                   MOVE K-12 TO NL
+               WHEN NL >= 15 AND RB(LS:15) = "Content-Length:"
+                   MOVE K-14 TO NL
+               WHEN NL >= 17 AND RB(LS:17) = "Accept-Additions:"
+                   MOVE K-16 TO NL
+               WHEN OTHER
+                   MOVE K-0 TO NL
+           END-EVALUATE
            MOVE LS TO NE
+           ADD NL TO NE
            PERFORM UNTIL NE >= LE OR RB(NE:1) = ":"
                ADD 1 TO NE
            END-PERFORM
@@ -778,6 +830,9 @@
                "ABCDEFGHIJKLMNOPQRSTUVWXYZ" TO "abcdefghijklmnopqrstuvwxyz".
 
        TAKE-CONTENT-LENGTH.
+           IF CLEN >= 0
+               MOVE K-1 TO BAD
+           END-IF
            MOVE K-0 TO CLEN
            IF VS >= VE
                MOVE K-1 TO BAD
@@ -798,9 +853,10 @@
                    ADD DIGIT TO CLEN
                END-IF
            END-PERFORM
-           IF CLEN > PEND-SIZE
+           IF CLEN > 1024
                MOVE K-413 TO STATUS-CODE
                MOVE K-1 TO WANT-CLOSE
+               MOVE K-0 TO CLEN
            END-IF.
 
        TAKE-CONTENT-TYPE.
@@ -854,16 +910,11 @@
                EXIT PARAGRAPH
            END-IF
            IF POT-ZERO = 1
-               IF WANT-CLOSE = 0
-                   MOVE H418 TO WB(WL + 1:90)
-                   ADD 90 TO WL
-               ELSE
-                   MOVE H418 TO WB(WL + 1:69)
-                   ADD 69 TO WL
-                   MOVE K-15 TO BODY-LEN
-                   MOVE LIT-STOUT TO BODY(1:15)
-                   PERFORM PUT-LENGTH-AND-BODY
-               END-IF
+               MOVE H418 TO WB(WL + 1:69)
+               ADD 69 TO WL
+               MOVE K-15 TO BODY-LEN
+               MOVE LIT-STOUT TO BODY(1:15)
+               PERFORM PUT-LENGTH-AND-BODY
                EXIT PARAGRAPH
            END-IF
            IF CT-OK = 0
@@ -1025,18 +1076,15 @@
            IF ADD-S = 0
                EXIT PARAGRAPH
            END-IF
+           MOVE ADD-E TO IS-EN
            MOVE ADD-S TO IS-ST
-           PERFORM UNTIL IS-ST > ADD-E
-               MOVE IS-ST TO IS-EN
-               PERFORM UNTIL IS-EN >= ADD-E OR RB(IS-EN:1) = ","
-                   ADD 1 TO IS-EN
-               END-PERFORM
+           PERFORM UNTIL IS-ST >= ADD-E OR OFF-MENU = 1
                PERFORM READ-ITEM
-               MOVE IS-EN TO IS-ST
+               MOVE Q TO IS-ST
                ADD 1 TO IS-ST
            END-PERFORM.
 
-      *> one item, RB(IS-ST:IS-EN - IS-ST)
+      *> Stop at a comma or the field end, leaving Q on the delimiter.
        READ-ITEM.
       *>   the name, up to ";" or the item's end, without spaces around it
            MOVE IS-ST TO NM-S
@@ -1044,7 +1092,7 @@
                ADD 1 TO NM-S
            END-PERFORM
            MOVE NM-S TO Q
-           PERFORM UNTIL Q >= IS-EN OR RB(Q:1) = ";"
+           PERFORM UNTIL Q >= IS-EN OR RB(Q:1) = ";" OR RB(Q:1) = ","
                ADD 1 TO Q
            END-PERFORM
            MOVE Q TO NM-E
@@ -1053,21 +1101,24 @@
            END-PERFORM
            MOVE NM-E TO NM-L
            SUBTRACT NM-S FROM NM-L
-           IF NM-L = 0 AND Q >= IS-EN
+           IF NM-L = 0 AND (Q >= IS-EN OR RB(Q:1) = ",")
       *>       an empty item, as in "a,,b": skipped
                EXIT PARAGRAPH
            END-IF
            PERFORM FIND-ADDITION
            IF ITEM = 0
                MOVE K-1 TO OFF-MENU
+               EXIT PARAGRAPH
            END-IF
       *>   the parameters: only q counts
            MOVE K-1000000000 TO QV
-           PERFORM UNTIL Q >= IS-EN
+           PERFORM UNTIL Q >= IS-EN OR RB(Q:1) = ","
                ADD 1 TO Q
                PERFORM READ-PARAMETER
            END-PERFORM
-           IF NADD < 64
+           IF NADD >= 64
+               MOVE K-431 TO STATUS-CODE
+           ELSE
                ADD 1 TO NADD
                MOVE ITEM TO ADD-ITEM(NADD)
                MOVE QV TO ADD-Q(NADD)
@@ -1082,7 +1133,6 @@
                ADD 1 TO Q
            END-PERFORM
            IF Q < IS-EN AND (RB(Q:1) = "q" OR RB(Q:1) = "Q")
-               MOVE Q TO QK
                ADD 1 TO Q
                PERFORM UNTIL Q >= IS-EN OR (RB(Q:1) NOT = SPACE AND RB(Q:1) NOT = X"09")
                    ADD 1 TO Q
@@ -1095,7 +1145,7 @@
                    PERFORM READ-WEIGHT
                END-IF
            END-IF
-           PERFORM UNTIL Q >= IS-EN OR RB(Q:1) = ";"
+           PERFORM UNTIL Q >= IS-EN OR RB(Q:1) = ";" OR RB(Q:1) = ","
                ADD 1 TO Q
            END-PERFORM.
 
@@ -1215,11 +1265,6 @@
                END-IF
                MOVE ADD-ITEM(J) TO ITEM
                MOVE MENU-LEN(ITEM) TO NL
-               MOVE NL TO BQ
-               ADD BODY-LEN TO BQ
-               IF BQ > 254
-                   EXIT PERFORM
-               END-IF
                MOVE MENU-NAME(ITEM)(1:NL) TO BODY(BODY-LEN + 1:NL)
                ADD NL TO BODY-LEN
            END-PERFORM.
@@ -1255,8 +1300,17 @@
        ANSWER-406.
            MOVE H406 TO WB(WL + 1:71)
            ADD 71 TO WL
-           MOVE K-129 TO BODY-LEN
-           MOVE MENU-BODY TO BODY(1:129)
+      *>   Join the menu in RFC order on every refusal.
+           MOVE K-0 TO BODY-LEN
+           PERFORM VARYING J FROM K-1 BY 1 UNTIL J > 14
+               IF J > 1
+                   MOVE LIT-COMMA TO BODY(BODY-LEN + 1:2)
+                   ADD 2 TO BODY-LEN
+               END-IF
+               MOVE MENU-LEN(J) TO NL
+               MOVE MENU-NAME(J)(1:NL) TO BODY(BODY-LEN + 1:NL)
+               ADD NL TO BODY-LEN
+           END-PERFORM
            PERFORM PUT-LENGTH-AND-BODY.
 
        ANSWER-431.
