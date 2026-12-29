@@ -1,1 +1,1 @@
-FROM ghcr.io/cobolverse/pot-cobgl@sha256:90a809e827ffccb234274ef1f42d68aa3021853f63fd0bd569dc2b418bd3c3d4
+FROM ghcr.io/cobolverse/pot-cobgl@sha256:7be786742aaf487968462bc147deae313f70f2f32b270988d12411acbb00d2d0
