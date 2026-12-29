@@ -16,6 +16,10 @@ the ports to itself.
 - **proxy:** stock `nginx:1.27-alpine`. Terminates TLS and h2 on 8443, serves
   `/static/*` from `/data/static` with `gzip_static`, and proxies `/baseline2`,
   `/json` and `/async-db` to `127.0.0.1:8080` over HTTP/1.1 keepalive
+- set in `proxy/nginx.conf`: `keepalive_requests 1000000`, not the default of
+  1,000, so a client keeps its connection for the whole run, as in other
+  entries; and up to 2,048 idle connections to the server for each worker, each
+  for up to 100,000 requests and 300 idle seconds
 - **server:** roadrunner with no certificates, so it listens in cleartext only
 - CPU split 8/24 physical cores, the profile's own example; override with
   `PROXY_CPUSET` and `SERVER_CPUSET`
@@ -33,7 +37,9 @@ the ports to itself.
 
 - **edge:** stock `nginx:1.27-alpine`. TLS and h2 on 8443, `/static/*` from
   disk, `/public/*` straight to the server, `/api/*` through `auth_request` to
-  the shared authsvc on every call
+  the shared authsvc on every call. `proxy-production/nginx.conf` sets the same
+  as `proxy/nginx.conf` above, and the latter also for up to 256 idle
+  connections to the authsvc
 - **cache:** `redis:7-alpine` with the seed entrypoint and a health check
 - **authsvc:** built unmodified from `frameworks/_shared/authsvc`
 - **server:** roadrunner, cache-aside in process (an ETS table, 1 s TTL for
