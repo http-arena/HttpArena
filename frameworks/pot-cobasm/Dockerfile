@@ -1,1 +1,1 @@
-FROM ghcr.io/cobolverse/pot-cobasm@sha256:DIGEST-FROM-THE-PUBLISH-RUN
+FROM ghcr.io/cobolverse/pot-cobasm@sha256:1ecc1da40a24ded03d418567a6eca185ced76bb35696c1fe2464470083637312
