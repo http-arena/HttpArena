@@ -284,9 +284,12 @@
        01  ERR-LEN              BINARY-LONG.
        01  BODY                 PIC X(960).
        01  BODY-LEN             BINARY-LONG.
-       01  DIGITS-TABLE.
-           05  DIG3 PIC X(3) OCCURS 1000 TIMES.
-       01  DISP3                PIC 9(3).
+      *> Content-Length is written digit by digit for each answer
+       01  LEN-REST             BINARY-LONG.
+       01  LEN-HUND             BINARY-LONG.
+       01  LEN-TENS             BINARY-LONG.
+       01  DIGN                 BINARY-LONG VALUE 0.
+       01  DIGX REDEFINES DIGN  PIC X.
 
       *> ---- the 23 coffee schemes, byte for byte ---------------------------
        01  SCHEME-DATA.
@@ -348,12 +351,6 @@
                    SUBTRACT 1 FROM BJ
                END-PERFORM
                MOVE BJ TO SCHEME-LEN(BI)
-           END-PERFORM
-           PERFORM VARYING BI FROM K-0 BY 1 UNTIL BI > 999
-               MOVE BI TO DISP3
-               MOVE BI TO BJ
-               ADD 1 TO BJ
-               MOVE DISP3 TO DIG3(BJ)
            END-PERFORM
       *>   FRAC-W(place, d + 1) = d * 10 ** (9 - place)
            MOVE K-100000000 TO BQ
@@ -1272,20 +1269,35 @@
       *> "<length>\r\n[Connection: close\r\n]\r\n<body>" after a head that
       *> ends with "Content-Length: "
        PUT-LENGTH-AND-BODY.
-           MOVE BODY-LEN TO BJ
-           ADD 1 TO BJ
-           IF BODY-LEN < 10
-               MOVE DIG3(BJ)(3:1) TO WB(WL + 1:1)
+      *>   the body's length in decimal (a body is under 1,000 bytes):
+      *>   hundreds and tens by subtraction, each digit as its byte
+           MOVE BODY-LEN TO LEN-REST
+           MOVE K-0 TO LEN-HUND
+           PERFORM UNTIL LEN-REST < 100
+               SUBTRACT 100 FROM LEN-REST
+               ADD 1 TO LEN-HUND
+           END-PERFORM
+           MOVE K-0 TO LEN-TENS
+           PERFORM UNTIL LEN-REST < 10
+               SUBTRACT 10 FROM LEN-REST
+               ADD 1 TO LEN-TENS
+           END-PERFORM
+           IF LEN-HUND > 0
+               MOVE LEN-HUND TO DIGN
+               ADD 48 TO DIGN
+               MOVE DIGX TO WB(WL + 1:1)
                ADD 1 TO WL
-           ELSE
-               IF BODY-LEN < 100
-                   MOVE DIG3(BJ)(2:2) TO WB(WL + 1:2)
-                   ADD 2 TO WL
-               ELSE
-                   MOVE DIG3(BJ) TO WB(WL + 1:3)
-                   ADD 3 TO WL
-               END-IF
            END-IF
+           IF LEN-HUND > 0 OR LEN-TENS > 0
+               MOVE LEN-TENS TO DIGN
+               ADD 48 TO DIGN
+               MOVE DIGX TO WB(WL + 1:1)
+               ADD 1 TO WL
+           END-IF
+           MOVE LEN-REST TO DIGN
+           ADD 48 TO DIGN
+           MOVE DIGX TO WB(WL + 1:1)
+           ADD 1 TO WL
            MOVE CRLF TO WB(WL + 1:2)
            ADD 2 TO WL
            IF WANT-CLOSE = 1

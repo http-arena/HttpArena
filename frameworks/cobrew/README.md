@@ -33,7 +33,9 @@ Ubuntu 26.04's packages.
   length, weights are kept as billionths, and an insertion sort puts the heaviest first while
   keeping equal weights in request order. The parser consumes each addition and its
   parameters in one pass. A 406 joins the fourteen names in menu order at request time.
-  A 418 uses the same length and body writer as a 200. No answers are cached.
+  A 418 uses the same length and body writer as a 200, and every answer's `Content-Length`
+  is written digit by digit for that answer. Nothing is prepared at start or kept between
+  requests but constant header bytes.
 
 ## Notes on GnuCOBOL
 
@@ -49,6 +51,10 @@ shows the C; what is left in the request path is plain C.
   workers never migrate and each keeps its sockets' state in its own cache.
 - **Compiler flags:** `-O3` and `-march=x86-64-v3` let GCC inline and vectorize the C emitted
   by GnuCOBOL for contemporary amd64 CPUs. The image requires that instruction set.
+- **Socket and loop settings:** `SO_REUSEADDR` and `SO_REUSEPORT` on each worker's listener,
+  `TCP_NODELAY` on the listener (inherited by accepted sockets), a `listen` backlog of 65,535,
+  up to 4 connections accepted per listener event, up to 256 events per `epoll_wait`,
+  edge-triggered epoll on client sockets, and `MSG_NOSIGNAL` on every send.
 - **Buffers:** the hot descriptor table is separate from partial requests to reduce cache
   misses. A short write allocates only the unsent byte count and retains the close flag.
 
