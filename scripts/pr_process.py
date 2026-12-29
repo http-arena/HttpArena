@@ -269,8 +269,8 @@ NOT_FOR = "This pull request changes no entry (a directory in `frameworks/` with
 
 
 # below the first submission of a pull request, and not again when it is submitted once more
-COSTS = (f"\n<sub>For transparency: the benchmark machine uses about €50 of electricity a month, and an automated review costs about €0.07 in tokens. "
-         f"[Sponsors]({SITE}/sponsors/) help to cover this.</sub>\n")
+SUPPORT = (f"\nHttpArena is a community project, and its hardware and infrastructure cost money to run. "
+           f"If you would like to support us, [here is how]({SITE}/sponsors/). Thank you! 💚\n")
 
 
 def submit(number: int) -> None:
@@ -291,7 +291,7 @@ def submit(number: int) -> None:
     post(number, marker("submit", {"sha": change.head, "trees": change.trees})
          + f"## Submitted 🎉\n\n{table}\nThe pull request is labeled `{LABEL}`, and a maintainer will pick it up. "
            "Changing the code of an entry takes the label away again, and you submit once more when you are done.\n"
-         + ("" if markers(comments, "submit") else COSTS))
+         + ("" if markers(comments, "submit") else SUPPORT))
 
 
 def sync(number: int) -> None:

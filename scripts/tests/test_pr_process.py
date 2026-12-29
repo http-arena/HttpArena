@@ -233,7 +233,7 @@ class ReviewCommentTests(unittest.TestCase):
 
 
 class SubmitCommentTests(Repository):
-    def test_the_costs_are_named_on_the_first_submission_only(self):
+    def test_the_sponsors_are_linked_on_the_first_submission_only(self):
         self.commit({"frameworks/alpha/main.py": "1"})
         first = p.marker("submit", {"sha": "x", "trees": {}}) + "## Submitted"
         for earlier, times in (([], 1), ([bot(first)], 0)):
