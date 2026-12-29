@@ -36,7 +36,7 @@ The agent can be wrong. If you disagree with a finding, say so in a comment: the
 
 ## Submit
 
-`/submit` checks the pull request and answers with a table of what is in place and what is missing. When nothing is missing, the pull request gets the label `ready-for-review`.
+`/submit` checks the pull request and answers with a table of what is in place and what is missing. When nothing is missing, the pull request gets the label `submitted`.
 
 | | One entry | Two or more entries |
 |---|---|---|

@@ -31,6 +31,6 @@ timeout --kill-after=30s "${REVIEW_TIMEOUT:-50m}" \
   docker run --name "$id" --network "$id" \
     --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 --memory 4g \
     -e ANTHROPIC_BASE_URL=http://proxy:8080 -e ANTHROPIC_AUTH_TOKEN=placeholder \
-    -e PR_NUMBER -e REVIEW_MODEL="${REVIEW_MODEL:-zai-org/GLM-5.3-Flash}" -e REVIEW_EFFORT="${REVIEW_EFFORT:-high}" \
+    -e PR_NUMBER -e REVIEW_MODEL="${REVIEW_MODEL:-Qwen/Qwen4-35B-A3B}" -e REVIEW_EFFORT="${REVIEW_EFFORT:-low}" \
     -v "$bundle:/review:ro" \
     arena-review > "$result"

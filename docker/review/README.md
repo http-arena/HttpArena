@@ -1,7 +1,7 @@
 # The review agent
 
 `/review` on a pull request starts `.github/workflows/review.yml`, which runs `run.sh` on a GitHub-hosted
-runner. The model is GLM 5.3 Flash on [Hetzner's Inference API](https://docs.hetzner.com/ai/inference-api/api-usage/anthropic),
+runner. The model is Qwen4 35B on [Hetzner's Inference API](https://docs.hetzner.com/ai/inference-api/api-usage/anthropic),
 which speaks the Anthropic Messages API, so the agent is Claude Code. `run.sh` builds the image in this
 directory and starts two containers:
 
@@ -36,7 +36,8 @@ Claude Code's guess for a model it does not know; the Hetzner Console has the re
 
 `REVIEW_MODEL` in `review.yml` names it, as `zai-org/GLM-5.3` for example, and `REVIEW_EFFORT` how much it
 reasons. Take a level [the model has](https://docs.hetzner.com/ai/inference-api/models/models-and-licences):
-GLM knows `low`, `high` and `max`, and Hetzner silently turns any other, such as `medium`, into `max`.
+Qwen4 35B knows `none`, `low`, `high` and `xhigh` and rejects any other; GLM knows `low`, `high` and `max`,
+and silently takes any other, such as `medium`, for `max`.
 For another provider, change the address in `proxy.conf.template` too.
 
 ## By hand

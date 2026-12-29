@@ -35,7 +35,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-LABEL = "ready-for-review"
+LABEL = "submitted"
 BOT = "github-actions[bot]"
 BOT_EMAIL = "github-actions[bot]@users.noreply.github.com"
 SITE = "https://http-arena.com"

@@ -95,8 +95,8 @@ jobs:
         env:
           HETZNER_INFERENCE_TOKEN: ${{ secrets.HETZNER_INFERENCE_TOKEN }}
           PR_NUMBER: ${{ github.event.issue.number }}
-          REVIEW_MODEL: zai-org/GLM-5.3-Flash
-          REVIEW_EFFORT: high
+          REVIEW_MODEL: Qwen/Qwen4-35B-A3B
+          REVIEW_EFFORT: low
         run: |
           mkdir "$RUNNER_TEMP/review"
           tar -C "$RUNNER_TEMP/review" -xzf "$RUNNER_TEMP/review-in/bundle.tar.gz"
