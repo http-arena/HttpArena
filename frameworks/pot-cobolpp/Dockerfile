@@ -4,7 +4,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends git ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 ARG COBOLPP_REV=581f2d6b31b7a5052254fc286877abf8e31373a6
-RUN cargo install -q --git https://github.com/cobolverse/cobolpp --rev $COBOLPP_REV --root /tool
+RUN cargo install -q --locked --git https://github.com/cobolverse/cobolpp --rev $COBOLPP_REV --root /tool
 
 FROM ubuntu:26.04 AS build
 RUN apt-get update \
