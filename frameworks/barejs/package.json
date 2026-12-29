@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "barejs": "0.3.17",
+    "barejs": "0.90.1",
     "handlebars": "4.7.10"
   }
 }
