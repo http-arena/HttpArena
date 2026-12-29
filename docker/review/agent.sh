@@ -13,7 +13,7 @@ export ANTHROPIC_DEFAULT_HAIKU_MODEL="${REVIEW_MODEL:?}"
 # No WebSearch: it runs on Anthropic's servers, and Hetzner's API has no such tools.
 exec claude -p "Review pull request #${PR_NUMBER:?}." \
   --restricted --strict-mcp-config --no-session-persistence \
-  --model "${REVIEW_MODEL:?}" \
+  --model "${REVIEW_MODEL:?}" --effort "${REVIEW_EFFORT:?}" \
   --system-prompt-file /opt/review/system-prompt.md \
   --mcp-config /opt/review/mcp.json \
   --add-dir /work \

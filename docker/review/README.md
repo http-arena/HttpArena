@@ -34,8 +34,10 @@ Claude Code's guess for a model it does not know; the Hetzner Console has the re
 
 ## Another model
 
-`REVIEW_MODEL` in `review.yml` names it, as `zai-org/GLM-5.3` for example. For another provider, change
-the address in `proxy.conf.template` too.
+`REVIEW_MODEL` in `review.yml` names it, as `zai-org/GLM-5.3` for example, and `REVIEW_EFFORT` how much it
+reasons. Take a level [the model has](https://docs.hetzner.com/ai/inference-api/models/models-and-licences):
+GLM knows `low`, `high` and `max`, and Hetzner silently turns any other, such as `medium`, into `max`.
+For another provider, change the address in `proxy.conf.template` too.
 
 ## By hand
 
