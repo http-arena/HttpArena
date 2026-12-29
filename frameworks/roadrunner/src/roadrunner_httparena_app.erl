@@ -39,7 +39,9 @@ start(_StartType, _StartArgs) ->
         routes => Routes,
         %% Prior-knowledge h2c: `[http2]` on a plain-TCP listener serves
         %% HTTP/2 directly (the client sends its preface, there is no
-        %% `Upgrade: h2c`).
+        %% `Upgrade: h2c`). No `max_clients` and no `socket_backlog` here:
+        %% the defaults, 16,384 and 1,024 for each of ten acceptors, hold
+        %% the 4,096 connections that `json-h2c` opens at once.
         protocols => [http2]
     }),
     case tls_opts() of

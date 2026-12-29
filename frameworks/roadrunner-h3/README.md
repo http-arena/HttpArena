@@ -8,7 +8,9 @@ Roadrunner does the TLS 1.3 handshake of its QUIC itself, with the ciphers of Er
 
 ## What is in this folder
 
-Only the listener with HTTP/3, in `src/roadrunner_httparena_app.erl`. `build.sh` builds [the framework entry's folder](../roadrunner) with this module in place of its own, so the version, the handlers, the static files and the settings in `config/vm.args` are the same. The listener is at its defaults.
+Only the listener with HTTP/3, in `src/roadrunner_httparena_app.erl`. `build.sh` builds [the framework entry's folder](../roadrunner) with this module in place of its own. It is the same application with another listener, so the version, the handlers and the settings in `config/vm.args` are in this repository once and cannot drift apart.
+
+Apart from its port, its protocols and its certificate, the listener is at its defaults.
 
 ## Build
 

@@ -48,7 +48,6 @@ start_pool() ->
             ConnMap = parse_url(Url),
             Opts = [
                 {pool_size, pool_size()},
-                {pool_type, random},
                 {auto_reconnect, 2},
                 {conn_map, ConnMap}
             ],
