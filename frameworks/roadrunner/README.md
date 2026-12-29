@@ -13,7 +13,7 @@ Covered:
 - `unary-grpc`, `unary-grpc-tls`: roadrunner's gRPC, with messages from the module gpb generates from `proto/benchmark.proto`
 - `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited`
 
-HTTP/3 is not part of this entry: roadrunner does the TLS handshake of its QUIC itself, and [a framework entry's has to come from a TLS library](https://http-arena.com/docs/add-framework/implementation-rules/frameworks/#tls-and-quic) ([#2077](https://github.com/MDA2AV/HttpArena/issues/2077)). It runs as an engine entry of its own, [roadrunner-h3](../roadrunner-h3).
+HTTP/3 is not part of this entry: roadrunner does the TLS handshake of its QUIC itself, and [a framework entry's has to come from a TLS library](https://http-arena.com/docs/add-framework/implementation-rules/frameworks/#tls-and-quic) ([#2077](https://github.com/http-arena/HttpArena/issues/2077)). It runs as an engine entry of its own, [roadrunner-h3](../roadrunner-h3).
 
 `gateway-64`, `gateway-h3` and `production-stack` run this same server behind stock proxies, from the compose files in [`frameworks/roadrunner-gateway`](../roadrunner-gateway).
 
@@ -33,6 +33,8 @@ Apart from ports, protocols and certificates, everything not listed here is at i
 | `+IOPt 13 +IOPp 100` | `config/vm.args` | one I/O poll thread for every eight schedulers, what the same guide recommends for machines with many cores |
 | `+C multi_time_warp` | `config/vm.args` | [the configuration the Erlang/OTP documentation prefers](https://www.erlang.org/doc/apps/erts/time_correction.html#multi-time-warp-mode) |
 | Pool of `DATABASE_MAX_CONN` connections | `async-db`, `fortunes` | the size the runner sets |
+
+The h2c listener on 8082 had a `max_clients` and a `socket_backlog` of 8,192 before v0.18.1 and has the defaults now. They hold the 4,096 connections that `json-h2c` opens at once: roadrunner takes 16,384 clients, and since v0.17.0 a plain-TCP listener has a backlog of 1,024 for each of its ten acceptors, 10,240 in all, where v0.16.2 had 1,024 in all.
 
 ## Build
 
