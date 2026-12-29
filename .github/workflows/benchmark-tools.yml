@@ -31,6 +31,11 @@ jobs:
         run: docker build -t httparena-authsvc:test frameworks/_shared/authsvc
       - name: Build HTTP/2 load generator
         run: docker build -t httparena-h2load:test -f docker/h2load.Dockerfile docker
+      - name: Build the review agent and check its proxy
+        run: |
+          docker build -t arena-review:test docker/review
+          docker run --rm -e HETZNER_INFERENCE_TOKEN=placeholder -e NGINX_ENVSUBST_FILTER='^HETZNER_INFERENCE_TOKEN$' \
+            -v "$PWD/docker/review/proxy.conf.template:/etc/nginx/templates/default.conf.template:ro" nginx:1.29-alpine nginx -t
       - name: Test parsers, exit codes and images
         env:
           HTTPARENA_TEST_AUTHSVC_IMAGE: httparena-authsvc:test

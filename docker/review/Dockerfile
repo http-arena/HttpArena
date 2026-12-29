@@ -17,11 +17,15 @@ RUN curl -fsSL https://claude.ai/install.sh | bash -s -- "$CLAUDE_VERSION" \
 
 COPY system-prompt.md schema.json mcp.json agent.sh /opt/review/
 
+# The last two are for Hetzner's API: no beta fields it does not know, and no line at the start of the
+# system prompt that changes between requests, as that would defeat its automatic prompt cache.
 ENV PATH=/home/reviewer/.local/bin:/usr/local/bin:/usr/bin:/bin \
     DISABLE_AUTOUPDATER=1 \
     CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 \
     CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 \
-    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
+    CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1 \
+    CLAUDE_CODE_ATTRIBUTION_HEADER=0
 
 WORKDIR /review
 ENTRYPOINT ["bash", "/opt/review/agent.sh"]

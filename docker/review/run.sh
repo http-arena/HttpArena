@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# On the runner: review the bundle in a container. Usage: run.sh <bundle directory> <result file>
-# Environment: CLAUDE_CODE_OAUTH_TOKEN (claude setup-token), PR_NUMBER; optional REVIEW_MODEL, REVIEW_TIMEOUT.
+# Review the bundle in a container. Usage: run.sh <bundle directory> <result file>
+# Environment: HETZNER_INFERENCE_TOKEN, PR_NUMBER; optional REVIEW_MODEL, REVIEW_TIMEOUT.
 set -euo pipefail
 
 bundle=$(realpath "$1")
 result=$2
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-: "${CLAUDE_CODE_OAUTH_TOKEN:?}" "${PR_NUMBER:?}"
+: "${HETZNER_INFERENCE_TOKEN:?}" "${PR_NUMBER:?}"
 
 id="arena-review-${GITHUB_RUN_ID:-local}-$$"
 cleanup() {
@@ -20,17 +20,17 @@ docker network create "$id" >/dev/null
 
 # the token goes by name, so it is on no command line
 docker run -d --name "$id-proxy" --network "$id" --network-alias proxy \
-  -e CLAUDE_CODE_OAUTH_TOKEN -e NGINX_ENVSUBST_FILTER='^CLAUDE_CODE_OAUTH_TOKEN$' \
+  -e HETZNER_INFERENCE_TOKEN -e NGINX_ENVSUBST_FILTER='^HETZNER_INFERENCE_TOKEN$' \
   -v "$here/proxy.conf.template:/etc/nginx/templates/default.conf.template:ro" \
   nginx:1.29-alpine >/dev/null
 
 # The agent may use the internet, to read the framework's source. It gets no secret, no Docker
 # socket and nothing of the host but the bundle, read-only.
-# Its CLAUDE_CODE_OAUTH_TOKEN is a placeholder: Claude Code wants one, and the proxy replaces it.
+# Its ANTHROPIC_AUTH_TOKEN is a placeholder: Claude Code wants one, and the proxy replaces it.
 timeout --kill-after=30s "${REVIEW_TIMEOUT:-50m}" \
   docker run --name "$id" --network "$id" \
     --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 --memory 4g \
-    -e ANTHROPIC_BASE_URL=http://proxy:8080 -e CLAUDE_CODE_OAUTH_TOKEN=placeholder \
-    -e PR_NUMBER -e REVIEW_MODEL="${REVIEW_MODEL:-claude-sonnet-5-6}" \
+    -e ANTHROPIC_BASE_URL=http://proxy:8080 -e ANTHROPIC_AUTH_TOKEN=placeholder \
+    -e PR_NUMBER -e REVIEW_MODEL="${REVIEW_MODEL:-zai-org/GLM-5.3-Flash}" \
     -v "$bundle:/review:ro" \
     arena-review > "$result"

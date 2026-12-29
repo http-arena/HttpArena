@@ -1,45 +1,46 @@
 # The review agent
 
-`/review` on a pull request starts `.github/workflows/review.yml`, which runs `run.sh` on the review
-runner. It builds the image in this directory and starts two containers:
+`/review` on a pull request starts `.github/workflows/review.yml`, which runs `run.sh` on a GitHub-hosted
+runner. The model is GLM 5.3 Flash on [Hetzner's Inference API](https://docs.hetzner.com/ai/inference-api/api-usage/anthropic),
+which speaks the Anthropic Messages API, so the agent is Claude Code. `run.sh` builds the image in this
+directory and starts two containers:
 
 - **the agent**: Claude Code with `system-prompt.md`, the bundle of the pull request's files
   (read-only) and the rules from `https://http-arena.com/mcp`. It has internet access, to read
   framework sources, and no secret.
-- **the proxy**: nginx, which holds the Claude token and passes on model requests only.
+- **the proxy**: nginx, which holds the Hetzner token and passes on model requests only.
 
 The agent answers in the form of `schema.json`. `scripts/pr_process.py comment` computes the verdict
 from the findings and posts it.
 
-## The runner
-
-A Linux machine with Docker, `git`, `tar` and a user in the `docker` group.
-
-- **Register it with `--no-default-labels --labels review`.** The benchmark and gateway validation
-  jobs run on `self-hosted`, and would take a runner with that label.
-- **Register it with `--ephemeral`**, by a service that registers it anew after each job. A pull
-  request from a fork can bring a workflow of its own that asks for this runner, and then nothing
-  it leaves behind is there for the next review. For the same reason keep nothing of value on the
-  machine.
-- **Keep it away from private networks.** Containers reach what the machine reaches. If it stands in
-  a network with other machines, block the private ranges for containers (Docker's `DOCKER-USER`
-  chain), and the cloud's metadata address.
-
 ## The token
 
-`claude setup-token` makes a long-lived token for a Claude subscription, whose usage limits the reviews
-then share. It is the secret `CLAUDE_CODE_OAUTH_TOKEN` of a GitHub environment named `review`, whose
-deployment branches are limited to `main`, and is not kept on the machine:
+The secret `HETZNER_INFERENCE_TOKEN` of a GitHub environment named `review`, whose deployment branches
+are limited to `main`. Create the environment before the first run: GitHub would otherwise create it
+without that limit.
+
+1. In the Hetzner Console, open a project, then *Inference*, and create an Inference Token for this
+   purpose only. It is shown once.
+2. Set its consumption cap. Anyone may comment `/review`, so the cap is what limits the cost. When it is
+   reached, reviews fail until the next month or until the cap is raised.
+3. Store it:
 
 ```bash
-claude setup-token
-gh secret set CLAUDE_CODE_OAUTH_TOKEN --env review --repo http-arena/HttpArena   # asks for the token
+gh secret set HETZNER_INFERENCE_TOKEN --env review --repo http-arena/HttpArena   # asks for the token
 ```
+
+The tokens a review used are under `usage` in its `review-result` artifact. The cost given there is
+Claude Code's guess for a model it does not know; the Hetzner Console has the real one.
+
+## Another model
+
+`REVIEW_MODEL` in `review.yml` names it, as `zai-org/GLM-5.3` for example. For another provider, change
+the address in `proxy.conf.template` too.
 
 ## By hand
 
 ```bash
-export GITHUB_REPOSITORY=http-arena/HttpArena PR_NUMBER=1234 CLAUDE_CODE_OAUTH_TOKEN=...
+export GITHUB_REPOSITORY=http-arena/HttpArena PR_NUMBER=1234 HETZNER_INFERENCE_TOKEN=...
 python3 scripts/pr_process.py bundle /tmp/review/bundle      # needs gh; comments if there is nothing to review
 bash docker/review/run.sh /tmp/review/bundle /tmp/review/result.json
 jq .structured_output /tmp/review/result.json
