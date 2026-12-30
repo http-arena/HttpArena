@@ -27,7 +27,7 @@
        01  MSG-NOSIGNAL         BINARY-LONG VALUE 16384.
        01  ONE                  BINARY-LONG VALUE 1.
        01  MAX-EVENTS           BINARY-LONG VALUE 256.
-       01  ACCEPT-BATCH         BINARY-LONG VALUE 8.
+       01  ACCEPT-BATCH         BINARY-LONG VALUE 4.
        01  MAX-SOCK               BINARY-LONG VALUE 8191.
        01  PEND-SIZE            BINARY-LONG VALUE 4095.
        01  RB-SIZE              BINARY-LONG VALUE 4096.
@@ -158,6 +158,7 @@
        01  IS-STOP              BINARY-LONG.
        01  INCOMPLETE           BINARY-LONG.
        01  DIGIT                BINARY-LONG.
+       01  FIELD-KNOWN          BINARY-LONG.
        01  NAME-WORK            PIC X(32).
        01  CHN                  BINARY-LONG VALUE 0.
        01  CHX REDEFINES CHN    PIC X.
@@ -772,6 +773,7 @@
       *>   fields and other casings use the ordinary bounded scan.
            MOVE LE TO NL
            SUBTRACT LS FROM NL
+           MOVE K-1 TO FIELD-KNOWN
            EVALUATE TRUE
                WHEN NL >= 5 AND RB(LS:5) = "Host:"
                    EXIT PARAGRAPH
@@ -782,19 +784,22 @@
                WHEN NL >= 17 AND RB(LS:17) = "Accept-Additions:"
                    MOVE K-16 TO NL
                WHEN OTHER
-                   MOVE K-0 TO NL
+                   MOVE K-0 TO FIELD-KNOWN
            END-EVALUATE
            MOVE LS TO NE
-           ADD NL TO NE
-           PERFORM UNTIL NE >= LE OR RB(NE:1) = ":"
-               ADD 1 TO NE
-           END-PERFORM
-           IF NE >= LE
-               MOVE K-1 TO BAD
-               EXIT PARAGRAPH
+           IF FIELD-KNOWN = 1
+               ADD NL TO NE
+           ELSE
+               PERFORM UNTIL NE >= LE OR RB(NE:1) = ":"
+                   ADD 1 TO NE
+               END-PERFORM
+               IF NE >= LE
+                   MOVE K-1 TO BAD
+                   EXIT PARAGRAPH
+               END-IF
+               MOVE NE TO NL
+               SUBTRACT LS FROM NL
            END-IF
-           MOVE NE TO NL
-           SUBTRACT LS FROM NL
            MOVE NE TO VS
            ADD 1 TO VS
            PERFORM UNTIL VS >= LE OR (RB(VS:1) NOT = SPACE AND RB(VS:1) NOT = X"09")
@@ -808,7 +813,7 @@
                WHEN 4
                    CONTINUE
                WHEN 14
-                   IF RB(LS:14) = "Content-Length"
+                   IF FIELD-KNOWN = 1
                        PERFORM TAKE-CONTENT-LENGTH
                    ELSE
                        PERFORM LOWER-NAME
@@ -817,7 +822,7 @@
                        END-IF
                    END-IF
                WHEN 16
-                   IF RB(LS:16) = "Accept-Additions"
+                   IF FIELD-KNOWN = 1
                        PERFORM SAVE-ADDITIONS
                    ELSE
                        PERFORM LOWER-NAME
@@ -826,7 +831,7 @@
                        END-IF
                    END-IF
                WHEN 12
-                   IF RB(LS:12) = "Content-Type"
+                   IF FIELD-KNOWN = 1
                        PERFORM TAKE-CONTENT-TYPE
                    ELSE
                        PERFORM LOWER-NAME

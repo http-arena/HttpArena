@@ -63,6 +63,10 @@ shows the C; what is left in the request path is plain C.
 
 ## Profile-guided build
 
+The build runs `inline.py` to expand selected COBOL paragraphs at their call sites.
+Each expansion is a single-iteration inline PERFORM so an early paragraph exit
+still returns to the caller. The result is COBOL. The script stays in the build stage.
+
 GnuCOBOL emits C with static calls. GCC compiles that output twice. The first executable
 records branch counts, which guide inlining and code layout in the second build. GNU C17
 supports the external call declarations emitted by GnuCOBOL 3.2. Both passes use the
