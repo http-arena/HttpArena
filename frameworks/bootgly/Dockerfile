@@ -1,8 +1,8 @@
-# Multi-stage: PHP 8.6 runtime (native Io\Poll event loop) + Bootgly kit (framework, Console & Web platforms, zz-bootgly.ini)
-ARG BOOTGLY_KIT=bootgly/bootgly.kit:1.5.8
+# Multi-stage: PHP 8.6 NTS runtime (native Io\Poll event loop + OPcache JIT) + Bootgly kit (framework, Console & Web platforms, zz-bootgly*.ini)
+ARG BOOTGLY_KIT=bootgly/bootgly.kit:1.7.0-beta.1
 FROM ${BOOTGLY_KIT} AS kit
 
-FROM php:8.6-cli-bookworm
+FROM php:8.6-nts-bookworm
 
 # Native extensions matching bootgly.kit/Dockerfile (opcache is built into PHP 8.5+)
 RUN set -eux; \
@@ -15,6 +15,7 @@ RUN set -eux; \
 # Framework, Console/Web platforms, and production OPcache/JIT tuning from the pinned kit image
 COPY --from=kit /bootgly /bootgly
 COPY --from=kit /usr/local/etc/php/conf.d/zz-bootgly.ini /usr/local/etc/php/conf.d/zz-bootgly.ini
+COPY --from=kit /usr/local/etc/php/conf.d/zz-bootgly.jit.ini /usr/local/etc/php/conf.d/zz-bootgly.jit.ini
 # Raise per-worker PHP memory_limit for CON-1M (~16k+ sockets/worker across 64 cores)
 # while staying inside both CON-1M (96 GiB / 64w) and resilience (4 GiB / 2w) container limits
 RUN printf 'memory_limit=1G\n' > /usr/local/etc/php/conf.d/zz-httparena.ini
