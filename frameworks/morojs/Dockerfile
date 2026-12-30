@@ -10,7 +10,7 @@ RUN npm ci --omit=dev --no-audit --no-fund
 FROM node:26.13-trixie-slim
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
-COPY app.mjs .
+COPY app.mjs benchmark.proto ./
 COPY views ./views
 ENV NODE_ENV=production
 # One libuv threadpool serves every worker thread in the process. Little rides

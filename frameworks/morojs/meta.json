@@ -40,6 +40,8 @@
     "static-h3",
     "baseline-h2c",
     "json-h2c",
+    "unary-grpc",
+    "unary-grpc-tls",
     "connections-1m"
   ],
   "spec": [

@@ -15,6 +15,7 @@ import { createApp, middleware, MemoryCacheAdapter, RedisCacheAdapter } from '@m
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FORTUNES_VIEW = join(HERE, 'views', 'fortunes.pug');
+const BENCHMARK_PROTO = join(HERE, 'benchmark.proto');
 const DATASET_PATH = process.env.DATASET_PATH || '/data/dataset.json';
 const STATIC_ROOT = process.env.STATIC_ROOT || '/data/static';
 // The harness mounts the pair at /certs; the override is for running the
@@ -32,12 +33,13 @@ const CERTS_DIR = process.env.CERTS_DIR || '/certs';
 // and static-h2; 'h2c' is cleartext prior-knowledge HTTP/2 on :8082 for
 // baseline-h2c and json-h2c. HTTP/1.1 is served beside HTTP/2 on both ports,
 // and HTTP/3 beside the TLS one, on :8443/udp, for baseline-h3 and static-h3
-// (`http3: true`, engine 1.4.0, with its defaults).
+// (`http3: true`, engine 1.4.0, with its defaults). gRPC is served on 'plain'
+// and 'h2' beside their routes, for unary-grpc and unary-grpc-tls.
 const LISTENERS = {
-    plain: { port: 8080 },
+    plain: { port: 8080, grpc: true },
     tls: { port: 8081, certs: CERTS_DIR },
     tlscheck: { port: 9000, certs: '/certs-tls', watch: true },
-    h2: { port: 8443, certs: CERTS_DIR, http2: true, http3: true },
+    h2: { port: 8443, certs: CERTS_DIR, http2: true, http3: true, grpc: true },
     h2c: { port: 8082, http2: true },
 };
 const HAS_IPV6 = Object.values(networkInterfaces()).some(list => list.some(a => a.family === 'IPv6'));
@@ -121,7 +123,13 @@ function sumQuery(query) {
     return sum;
 }
 
+// The answer of /async-db when nothing answers at DATABASE_URL, and what an
+// attempt to connect fails with then: the driver's own timeout, or the
+// system's word for it.
 const EMPTY = { items: [], count: 0 };
+const UNREACHABLE = new Set([
+    'CONNECT_TIMEOUT', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT',
+]);
 const itemShape = r => ({
     id: r.id, name: r.name, category: r.category,
     price: r.price, quantity: r.quantity, active: r.active,
@@ -184,12 +192,6 @@ function reorderArrays(value, k) {
 }
 
 function defineRoutes(app, role) {
-    // A literal body in place of a handler is the framework's documented
-    // static route: @morojs/engine answers it without entering JS, the same
-    // way Bun's static routes serve the bun entry's /pipeline. It goes out as
-    // res.send('ok') would, text/plain.
-    app.get('/pipeline').handler('ok');
-
     // The framework hands the body over parsed: text/plain arrives as a
     // string whether it came with a Content-Length or chunked, so POST adds
     // it to the query sum.
@@ -364,7 +366,7 @@ function defineRoutes(app, role) {
                 for (const row of rows) items.push(itemShape(row));
                 res.json({ items, count: items.length });
             },
-            () => res.json(EMPTY)
+            err => (UNREACHABLE.has(err.code) ? res.json(EMPTY) : dbError(res, 'query failed'))
         );
     });
 
@@ -531,7 +533,6 @@ async function listenerApp(role) {
             // client waits for an answer that nobody sends.
             host: listener.http3 && HAS_IPV6 ? '::' : '0.0.0.0',
             engine: 'moro',
-            requestTracking: { enabled: false },
             requestLogging: { enabled: false },
             // The listen backlog. The edges in front of the gateway and
             // production-stack profiles keep an idle pool of 2048 upstream
@@ -569,6 +570,19 @@ async function listenerApp(role) {
         );
     }
 
+    if (listener.grpc) {
+        // The framework's own gRPC (MoroJS 1.9.8), which answers calls on the
+        // listener's port and turns HTTP/2 on for it. Messages are decoded and
+        // encoded by the code @grpc/proto-loader makes from benchmark.proto: the
+        // handler is given an object and gives one.
+        app.grpcInit({ adapter: 'engine' });
+        await app.grpcService(BENCHMARK_PROTO, 'BenchmarkService', {
+            GetSum: (call, callback) => {
+                callback(null, { result: call.request.a + call.request.b });
+            },
+        });
+    }
+
     if (role === 'tls' || role === 'h2') {
         // Static files through the framework's own handler with its in-memory
         // cache: a file and its .br and .gz sidecars are read once and served
@@ -578,18 +592,15 @@ async function listenerApp(role) {
         // is served promptly; the uncached handler stats, resolves and reads the
         // file and its sidecars on every request, and every one of those is a
         // threadpool round trip shared by all the worker threads of the process.
-        // Behind a path check so the JSON route on this port does not pay for the
-        // lookup; the check calls next() synchronously, so the route stays on
-        // the server's synchronous dispatch.
+        // Mounted on its path, so the JSON route on this port does not pay for
+        // the lookup.
         const serveStatic = middleware.staticFiles({
             root: STATIC_ROOT,
             prefix: '/static',
             precompressed: true,
             cache: true,
         });
-        await app.use((req, res, next) =>
-            req.path.startsWith('/static/') ? serveStatic(req, res, next) : next()
-        );
+        await app.use('/static', serveStatic);
     }
     return app;
 }

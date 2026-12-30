@@ -2,8 +2,9 @@
   "name": "httparena-morojs",
   "private": true,
   "dependencies": {
-    "@morojs/engine": "1.4.1",
-    "@morojs/moro": "1.9.7",
+    "@grpc/proto-loader": "0.8.1",
+    "@morojs/engine": "1.4.5",
+    "@morojs/moro": "1.9.11",
     "postgres": "4.3.0",
     "pug": "3.0.4",
     "redis": "5.12.5"
