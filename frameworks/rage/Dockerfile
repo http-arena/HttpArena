@@ -20,4 +20,4 @@ COPY . .
 
 EXPOSE 8080
 
-CMD ["bundle", "exec", "rage", "server", "-p", "8080", "-b", "0.0.0.0"]
+CMD ["bundle", "exec", "rage", "server", "-p", "8080", "-b", "0.0.0.0", "--preload"]
