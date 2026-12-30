@@ -59,9 +59,10 @@ system_tune_sockets() {
     # ip_local_reserved_ports takes these out of ephemeral allocation while
     # leaving them bindable, which is exactly the case it exists for. Every
     # fixed port the harness or a stack listens on belongs here: 8080/8081/8082/
-    # 8443 from common.sh, 9090 for the production-stack auth sidecar, 6379 and
-    # 5432 for the Redis and Postgres sidecars.
-    sudo sysctl -w net.ipv4.ip_local_reserved_ports='5432,6379,8080,8081,8082,8443,9090' \
+    # 8443 from common.sh, 9000 for the TLS check's listener in validate.sh, 9090
+    # for the production-stack auth sidecar, 6379 and 5432 for the Redis and
+    # Postgres sidecars.
+    sudo sysctl -w net.ipv4.ip_local_reserved_ports='5432,6379,8080,8081,8082,8443,9000,9090' \
         >/dev/null 2>&1 || warn "ip_local_reserved_ports"
 }
 

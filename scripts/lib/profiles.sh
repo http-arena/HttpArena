@@ -47,7 +47,7 @@ declare -A PROFILES=(
     # honouring the delay, so a result above it did not wait.
     #
     # 64000 rather than 65536: system_tune() widens ip_local_port_range to
-    # 1024-65535 and gcannon needs one ephemeral port per connection, so 64505
+    # 1024-65535 and gcannon needs one ephemeral port per connection, so 64504
     # are usable after ip_local_reserved_ports. 65536 connections to one
     # localhost:8080 cannot be established at all — the whole 16-bit port space
     # is smaller than that. 64000 fits with ~500 ports to spare; if the ramp
