@@ -290,21 +290,20 @@ async fn main() -> Result<()> {
     let items = Arc::new(load_dataset());
     let mut router = Router::new();
     router.with_state(items);
-    // async-db and fortunes, only when a database is configured
-    if let Some(pool) = db::init().await {
-        router.with_state(pool.clone());
-        router.with_state(fortunes::Templates::load());
-        router.get("/async-db", db::async_db);
-        router.get("/fortunes", fortunes::fortunes);
-        // production-stack, behind REDIS_URL as well
-        if let Some(p) = prod::init(pool).await {
-            router.with_state(p);
-            router.get("/public/baseline", baseline_get);
-            router.get("/public/json/:count", json_dataset);
-            router.get("/api/items/:id", prod::item_read);
-            router.post("/api/items/:id", prod::item_write);
-            router.get("/api/me", prod::me);
-        }
+    // async-db and fortunes; the pools open on first use
+    let pool = db::init();
+    router.with_state(pool.clone());
+    router.with_state(fortunes::Templates::load());
+    router.get("/async-db", db::async_db);
+    router.get("/fortunes", fortunes::fortunes);
+    // production-stack, only with REDIS_URL set
+    if let Some(p) = prod::init(pool).await {
+        router.with_state(p);
+        router.get("/public/baseline", baseline_get);
+        router.get("/public/json/:count", json_dataset);
+        router.get("/api/items/:id", prod::item_read);
+        router.post("/api/items/:id", prod::item_write);
+        router.get("/api/me", prod::me);
     }
     router.get("/baseline11", baseline_get);
     router.post("/baseline11", baseline_post);

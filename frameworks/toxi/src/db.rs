@@ -56,29 +56,50 @@ pub async fn pool(db: &Db) -> Result<Arc<Pool>> {
     db.get().await.ok_or_else(|| Error::InternalServerError("no pool".into()))
 }
 
-/// `DATABASE_MAX_CONN` shared out between the workers, or None when
-/// `DATABASE_URL` is unset.
-pub async fn init() -> Option<Db> {
-    let url = std::env::var("DATABASE_URL").ok()?;
+/// `DATABASE_MAX_CONN` shared out between the workers that ask.
+///
+/// Nothing connects at startup: Postgres may still be coming up, and a
+/// recipe that fails is tried again on the next request. Once the budget
+/// is spent, a worker borrows a pool another worker opened.
+pub fn init() -> Db {
+    let url = std::env::var("DATABASE_URL").ok();
     let max: usize = std::env::var("DATABASE_MAX_CONN")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(56);
-    // the database has to be there at startup, as before
-    drop(open(&url, 1).await?);
-    let each = max.div_ceil(toxi_core::worker::default_count());
-    // never more than max in all, whichever threads ask
+        .unwrap_or(56)
+        .max(1);
+    let each = (max / toxi_core::worker::default_count()).max(1);
     let left = Arc::new(AtomicUsize::new(max));
-    Some(PerWorker::new(move || {
-        let (url, left) = (url.clone(), left.clone());
+    let opened: Arc<std::sync::Mutex<Vec<Arc<Pool>>>> = Arc::default();
+    let turn = Arc::new(AtomicUsize::new(0));
+    PerWorker::new(move || {
+        let (url, left, opened, turn) = (url.clone(), left.clone(), opened.clone(), turn.clone());
         async move {
+            let url = url?;
             let n = left
                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |l| (l > 0).then(|| l - l.min(each)))
-                .ok()?
-                .min(each);
-            open(&url, n).await.map(Arc::new)
+                .map(|l| l.min(each))
+                .unwrap_or(0);
+            if n == 0 {
+                // budget spent: share one that exists, or try again later
+                let pools = opened.lock().ok()?;
+                let i = turn.fetch_add(1, Ordering::Relaxed);
+                return pools.get(i % pools.len().max(1)).cloned();
+            }
+            match open(&url, n).await {
+                Some(pool) => {
+                    let pool = Arc::new(pool);
+                    opened.lock().ok()?.push(pool.clone());
+                    Some(pool)
+                }
+                None => {
+                    // hand the connections back for the next try
+                    left.fetch_add(n, Ordering::Relaxed);
+                    None
+                }
+            }
         }
-    }))
+    })
 }
 
 async fn open(url: &str, n: usize) -> Option<Pool> {
