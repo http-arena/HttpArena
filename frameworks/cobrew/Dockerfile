@@ -5,7 +5,9 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends gnucobol3=3.2-4build1 python3 \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-COPY cobrew.cob train.py ./
+COPY cobrew.cob train.py inline.py ./
+# Expand hot paragraphs as COBOL before translating with GnuCOBOL.
+RUN python3 inline.py cobrew.cob > expanded.cob && mv expanded.cob cobrew.cob
 # Compile the same unmodified GnuCOBOL output twice. The training client
 # and GCC profile stay in this build stage.
 RUN cobc -free -x -C -O3 -fstatic-call cobrew.cob \

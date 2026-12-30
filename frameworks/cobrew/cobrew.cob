@@ -27,7 +27,7 @@
        01  MSG-NOSIGNAL         BINARY-LONG VALUE 16384.
        01  ONE                  BINARY-LONG VALUE 1.
        01  MAX-EVENTS           BINARY-LONG VALUE 256.
-       01  ACCEPT-BATCH         BINARY-LONG VALUE 4.
+       01  ACCEPT-BATCH         BINARY-LONG VALUE 8.
        01  MAX-SOCK               BINARY-LONG VALUE 8191.
        01  PEND-SIZE            BINARY-LONG VALUE 4095.
        01  RB-SIZE              BINARY-LONG VALUE 4096.
