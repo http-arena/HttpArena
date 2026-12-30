@@ -1,0 +1,87 @@
+{
+  "framework": "neton",
+  "dir": "neton",
+  "suites": {
+    "h1": {
+      "tool": "http11probe",
+      "version": "d91311d",
+      "passed": 165,
+      "total": 170,
+      "warnings": 19,
+      "failed": [
+        {
+          "id": "RFC9112-7.1-MISSING-HOST",
+          "test": "Request without Host header must be rejected with 400",
+          "expected": "400",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-HOST-WITH-USERINFO",
+          "test": "Host header with userinfo (user@host) must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-HOST-WITH-PATH",
+          "test": "Host header with path component must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a73.2",
+          "level": "Must"
+        },
+        {
+          "id": "SMUG-MULTIPLE-HOST-COMMA",
+          "test": "Host header with comma-separated values must be rejected",
+          "expected": "400 or close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9110 \u00a77.2",
+          "level": "Must"
+        },
+        {
+          "id": "MAL-NON-ASCII-URL",
+          "test": "Non-ASCII bytes (UTF-8 \u00e9) in URL must be rejected",
+          "expected": "400 or close; 301 = pass; 2xx = warn",
+          "got": "404, connection left open",
+          "level": "Should"
+        }
+      ]
+    },
+    "h2": {
+      "tool": "h2spec",
+      "version": "2.6.0",
+      "passed": 145,
+      "total": 146,
+      "failed": [
+        {
+          "id": "http2/3.5/2",
+          "test": "Sends invalid connection preface",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "Error: unexpected EOF"
+        }
+      ],
+      "listeners": {
+        "tls": {
+          "passed": 146,
+          "total": 146,
+          "failed": []
+        },
+        "h2c": {
+          "passed": 145,
+          "total": 146,
+          "failed": [
+            {
+              "id": "http2/3.5/2",
+              "test": "Sends invalid connection preface",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "Error: unexpected EOF"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -315,6 +315,14 @@
       "response": true
     }
   },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
   "beskar-websocket": {
     "dir": "beskar-websocket",
     "description": "High-performance WebSocket echo server built with Beskar.Networking.",
@@ -2113,7 +2121,7 @@
   },
   "neton": {
     "dir": "neton",
-    "description": "Neton with the Kotlin/Native neton-http-netonstream adapter, using com.netonstream io/http/tls and OpenSSL. The same framework routes, middleware, request parsing and response pipeline as neton-hyper; only the engine differs. HTTP/1.1 on 8080, h2c on 8082, h1 TLS on 8081 and h2 TLS on 8443.",
+    "description": "Neton with the Kotlin/Native neton-http engine and com.netonstream io/http/tls. HTTP/1.1 on 8080, h2c on 8082, h1 TLS on 8081 and h2 TLS on 8443.",
     "repo": "https://github.com/netonframework/neton",
     "type": "emerging",
     "engine": "netonstream",
