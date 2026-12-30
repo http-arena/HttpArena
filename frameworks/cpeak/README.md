@@ -8,7 +8,7 @@
 - **Framework:** Cpeak
 - **Engine:** hyper 1 (HTTP/1.1)
 - **TLS:** rustls (ring), through Cpeak's `https` option
-- **Build:** Multi-stage, `debian:bookworm-slim` runtime
+- **Build:** Multi-stage with Rust PGO trained on a mix of HTTP and HTTPS requests, `debian:bookworm-slim` runtime
 
 ## Endpoints
 
@@ -19,6 +19,7 @@
 | `/baseline11`                   | POST   | Sums query parameters + request body                            |
 | `/delay/{ms}`                   | GET    | Waits `ms` milliseconds, returns the number                     |
 | `/json/{count}?m=N`             | GET    | First `count` dataset items with `total = price * quantity * m` |
+| `/json?k=K`                     | POST   | Returns the JSON document with every array reversed and rotated  |
 | `/echo`                         | POST   | Returns the request body back verbatim                          |
 | `/async-db?min=X&max=Y&limit=N` | GET    | Postgres range query with JSON response                         |
 
@@ -27,9 +28,10 @@ Port 8080 is HTTP and port 8081 is the same app over HTTPS (HTTP/1.1, ALPN `http
 ## Notes
 
 - Everything goes through Cpeak's documented API: the router for the paths, `req.params` and `req.query` for the path and query parameters, `req.chunk()` for the request bodies, `res.json()` and `res.end()` for the responses
-- JSON is serialized per request by `res.json()`, and compressed per request by Cpeak's own compression, with gzip set to level 1 (nginx's default) instead of Cpeak's default 6
+- JSON is serialized per request by `res.json()`, and compressed per request by Cpeak's own compression, with gzip set to level 2 instead of Cpeak's default 6. Cpeak's `isal` feature is on, so Intel's ISA-L does the gzip instead of libdeflate. Level 2 trades a small throughput cost for smaller responses
 - `/delay/{ms}` waits with `cpeak::sleep`, which parks the request and not the thread
 - The worker count is Cpeak's default: one per core, each with its own `SO_REUSEPORT` listener on Linux. There is no socket code in the entry
-- A Cpeak app speaks either HTTP or HTTPS, so the routes are in a function that builds the app once for each port
+- A Cpeak app speaks either HTTP or HTTPS, so the routes are in a function that builds the app once for each port.
 - mimalloc is Cpeak's default allocator
 - `/async-db` uses tokio-postgres with deadpool, one pool per worker thread, sized from `DATABASE_MAX_CONN`
+- Build-time PGO uses `train-pgo.py` to exercise baseline requests, connection churn, async delays, JSON parsing and serialization, compression and TLS echo against the unmodified instrumented entry. The final image contains the optimized server binary only.
