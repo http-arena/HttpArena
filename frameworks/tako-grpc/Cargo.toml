@@ -5,8 +5,7 @@ edition = "2024"
 
 [dependencies]
 prost = "0.14"
-tako-rs = { version = "2.7.1", features = ["grpc", "http2", "tls"] }
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
+tako-rs = { version = "2.8.1", features = ["grpc", "http2", "jemalloc", "per-thread", "tls"] }
 
 [profile.release]
 codegen-units = 1

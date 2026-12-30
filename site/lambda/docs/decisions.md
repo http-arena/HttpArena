@@ -54,7 +54,7 @@ kept too.
 The server compresses what it sends on the fly, at Brotli's fastest: data.js went out as 280 KB.
 So `assemble_site.sh` lays a copy beside every text file of 1 KB or more, `{path}.br`, compressed
 at the best quality by `scripts/precompress_site.mjs` (Node's zlib, nothing to install) - data.js
-is about 140 KB so, the board 10 KB instead of 14 - wherever that makes it 10% smaller. The copies
+is about 130 KB so, the board 10 KB instead of 14 - wherever that makes it 10% smaller. The copies
 are files of the site like any other: kept by their SHA-256, sent when they changed (the output is
 the same for the same file, so a publish of the same site sends nothing), deleted when the site no
 longer has them. A client that takes `br` gets the copy for the path it asked for, with its own
@@ -64,6 +64,16 @@ as it is: the site is no tree of files but paths naming content, and a folder an
 `index.html`, which `Assets` leave to others - the board at `/` among them. Compressing in the
 lambda instead, in the background the first time a file is asked for, was tried and dropped: the
 publish has the time, and the first visitor after it gets the copy already.
+
+Before that, `scripts/minify_site.mjs` takes the comments and whitespace out of the site's own
+scripts and styles (`board.js` and `assets/`, not `assets/vendor/`): board.js goes out as 34 KB
+instead of 54, sr.css as 28 instead of 38. It uses esbuild, the one package the site's build
+installs - pinned in `scripts/package-lock.json`, installed by the workflow in a step that has no
+secrets. Without it a local build keeps the files as they are; in CI it fails.
+
+The board waits for data.js, so what it shows only of an opened entry - its description - is in
+`details.js`, loaded with the first sign of interest in an entry. The numbers stay in data.js:
+the popups and the change from one view to another draw from them at once.
 
 ## Results are snapshots, kept with their history
 
@@ -154,7 +164,8 @@ into the site from the Knowledge Base: each page that says `rules: <scope>` in i
 cut at its `##` headings with each section one rule, named `<page>#<heading id>` after the anchor
 it has on the site, and with the sentence the section opens with; every profile's type-rules box,
 and its Implementation Guidelines and Validation page cut at their `##` and `###` headings;
-`add-framework/reviewing/`, the procedure; and the fields `meta.json` may hold. A rule therefore
+`add-framework/reviewing/`, the procedure; the checks of `add-framework/review-checks/`; and the
+fields `meta.json` may hold. A rule therefore
 changes in the docs, in a pull request to the repository, and reaches agents with the next publish
 of the site, like any page: no version of this lambda is saved for it. What an agent applies is
 what an author reads.
@@ -177,23 +188,31 @@ review of the entry with the most profiles some 77k tokens before a line of its 
 which the rule text that decided the review was under 1k. So:
 
 - **`entry_rules` is the checklist.** A header names the entry, its type, tier and mode and the
-  commit the rules are from, once. Then the problems in `meta.json` and what else to check; each
-  page that binds the entry under its link, once, with a line per rule: its id and the sentence it
+  commit the rules are from, once. Then the problems in `meta.json` and what it says to look into; the
+  checks that bind the entry; each page that binds it under its link, once, with a line per rule that
+  no check tests: its id and the sentence it
   opens with. The docs keep to that convention - a rule section opens with its rule - and the
   generator's tests hold them to it (`test_every_binding_rule_opens_with_its_rule`). The id is
   whole, `all-entries#compute-every-response`, as `rule` takes it and a finding cites it: a bare
   anchor under the page's name is shorter, but agents pass it on as it stands, and it names no
   rule. The pages of reference are named by the ids of their sections. Then the entry's line of
-  each profile's box, as the docs state it - a line two profiles share once, under both, and
-  Standard's and Tuned's once where they are the same - and a verdict template, the finding kinds
+  each profile's box, as the docs state it - a line two profiles share once, under both - and a verdict template, the finding kinds
   of the reviewing page.
-- **What an agent has to weigh is under "To check", not among the problems.** A family entered
+- **What an agent has to weigh is under "About this entry", not among the problems.** A family entered
   without all its scored profiles is a violation in a new entry and accepted in one already on the
-  board, which `meta.json` does not tell apart: one line names every such family.
+  board, which `meta.json` does not tell apart: one line names every such family, and the check on it comes only with `isNew`.
 - **An entry of the December Hackathon gets no checklist.** Its test, `htcpcp`, is no profile, and
   its rules are the hackathon's own: `entry_rules` answers where they are and which of the rules
   here still bind it. `rules.json` names the test and the page (`hackathon`).
-- **The full text is on demand.** `rule(id)` answers one rule, a page, a box or one line of it, or a
+- **Checks, not summaries.** A rule's opening sentence says what holds, but not how to find out, and
+  an agent given only that passed what it had not looked at. `add-framework/review-checks/` says for
+  each rule what passes, what fails and where to look, one line per check, with whom it binds (type,
+  mode, profiles, new entries only) and the rule it cites. `entry_rules` prints those that bind the
+  entry, and a rule's opening sentence only where no check tests it. The findings maintainers left on
+  past pull requests decided what is on the page. The generator ends with an error on a check that
+  cites no rule or names no profile. A tuned entry gets the boxes' Tuned lines alone where a check
+  names the profile, since the checks for framework entries test the Standard line.
+- **The full text is on demand.** `rule(id)` answers one rule, or up to 8 with commas between them, a page, a box or one line of it, or a
   section of a profile's page by its link. `profile` is for a profile whose code the pull request
   changes or whose contract is in doubt: its box, its contract without the sections on how it is run
   and scored (`PROFILE_RUN_SECTIONS` in the generator), and its validation checks by name, each read

@@ -1,0 +1,49 @@
+# httplib HttpArena entry
+
+Standard-mode HTTP/1.1 + WebSocket entry for [httplib](https://github.com/yansong1221/httplib),
+using the library's public server, routing, static-file, WebSocket, TLS, and response-compression
+APIs.
+
+## Implementation
+
+- Plain HTTP/1.1 listener on `0.0.0.0:8080`, TLS listener on `0.0.0.0:8081`.
+- `GET/POST /baseline11` (query parameters plus raw request body, including chunked bodies).
+- `GET /delay/:ms` using an asynchronous timer (`httplib::util::sleep`).
+- `POST /json?k=N` parses the request into `boost::json::value`, recursively reverses/rotates all
+  arrays, and serializes the result with `boost::json`.
+- `GET /json/:count?m=N` builds `{items, count}` per request from the dataset loaded at startup
+  (via `HTTPLIB_DTO` types and `httplib::json::try_value_to`) and serializes it through
+  Boost.JSON / the framework response API; plaintext responses are compressed via the
+  framework's built-in response negotiation.
+- `POST /echo` over TLS echoes the body verbatim for Content-Length, chunked, and empty bodies.
+- `GET /static/*` over TLS uses `set_static_mount_point` against the mounted `/data/static` directory
+  and follows disk changes.
+- `WS /ws` echoes text/binary frames with their original opcode.
+
+The framework is pinned in the `Dockerfile` to commit
+`e0ee201dc979f52dcc12c2122b4f08c90af29558`, which includes the upstream GCC/Clang build
+fixes, response-compression / request-body read-path optimizations, request/response DTO
+reflection helpers, and the server high-concurrency request-path optimizations (immutable
+runtime-config snapshot, vector-backed query parameters, path-segment decoding, thread-local
+request arena pool, empty-body fast path, inline connection read buffer, smaller connection
+state, parallel accept, an intrusive session list, a sharded hash timing wheel for connection
+timeouts with same-tick refresh coalescing, coalesced small-response writes, and a single
+`prepare_payload()` call site), fetched at image build time.
+Dependencies are pinned through vcpkg commit
+`84bab45d415d22042bd0b9081aea57f362da3f35`.
+
+## Standard-mode note
+
+The public upstream repository currently has no published release tags. The `Dockerfile` therefore
+pins the full commit described above; if a release tag is published later, replace
+`HTTPLIB_COMMIT` with that tag. This is the main Standard-mode policy item to review before
+submission.
+
+## Build and validation
+
+The entry is built and validated by the HttpArena tooling (Linux/WSL2 with Docker):
+
+```bash
+./scripts/validate.sh httplib
+./scripts/benchmark-lite.sh httplib baseline
+```

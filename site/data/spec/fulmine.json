@@ -4,38 +4,83 @@
   "suites": {
     "h1": {
       "tool": "http11probe",
-      "version": "d50d818",
-      "passed": 158,
-      "total": 159,
-      "warnings": 18,
+      "version": "d91311d",
+      "passed": 165,
+      "total": 170,
+      "warnings": 15,
       "failed": [
         {
-          "id": "COMP-HTTP10-DEFAULT-CLOSE",
-          "test": "HTTP/1.0 without keep-alive \u2014 server should close connection after response",
-          "expected": "2xx + close",
-          "got": "400, connection closed",
-          "rfc": "RFC 9112 \u00a79.3",
+          "id": "COMP-LEADING-CRLF",
+          "test": "One empty line (CRLF) before the request-line \u2014 server SHOULD ignore it",
+          "expected": "2xx (pass); 400 or close (warn)",
+          "got": "no response, timed out",
+          "rfc": "RFC 9112 \u00a72.2",
           "level": "Should"
+        },
+        {
+          "id": "COMP-ABSOLUTE-FORM",
+          "test": "Absolute-form request-target must be accepted",
+          "expected": "2xx from /echo (pass); static 2xx or 3xx (warn); 404 or any refusal (fail)",
+          "got": "400, connection closed",
+          "rfc": "RFC 9112 \u00a73.2.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-BARE-CR-IN-VALUE-ECHO",
+          "test": "Bare CR in a field value must be treated as invalid or replaced with SP (checked via /echo)",
+          "expected": "400 or close (pass), replaced with SP (warn), CR passed through (fail)",
+          "got": "no response, timed out",
+          "rfc": "RFC 9112 \u00a72.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-CONNECTION-CLOSE-PIPELINED",
+          "test": "After a request with Connection: close, the server must not process a pipelined request on that connection",
+          "expected": "one 2xx response, then close",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a79.6",
+          "level": "Must",
+          "note": "Processed the pipelined request after Connection: close (2 responses)"
+        },
+        {
+          "id": "SMUG-BARE-CR-HEADER-VALUE",
+          "test": "Bare CR in header value must be rejected or replaced with SP",
+          "expected": "400 or close",
+          "got": "no response, timed out",
+          "rfc": "RFC 9112 \u00a72.2",
+          "level": "Must"
         }
       ]
     },
     "h2": {
       "tool": "h2spec",
       "version": "2.6.0",
-      "passed": 136,
+      "passed": 132,
       "total": 145,
       "failed": [
+        {
+          "id": "http2/5.1/5",
+          "test": "half closed (remote): Sends a DATA frame",
+          "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+          "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/5.1/6",
+          "test": "half closed (remote): Sends a HEADERS frame",
+          "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+          "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+        },
         {
           "id": "http2/5.1/8",
           "test": "closed: Sends a DATA frame after sending RST_STREAM frame",
           "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
-          "got": "DATA Frame (length:7, flags:0x00, stream_id:1)"
+          "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
         },
         {
           "id": "http2/5.1/9",
           "test": "closed: Sends a HEADERS frame after sending RST_STREAM frame",
           "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
-          "got": "DATA Frame (length:7, flags:0x00, stream_id:1)"
+          "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
         },
         {
           "id": "http2/5.1/11",
@@ -53,13 +98,19 @@
           "id": "http2/5.1.1/2",
           "test": "Sends stream identifier that is numerically smaller than previous",
           "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-          "got": "DATA Frame (length:0, flags:0x01, stream_id:5)"
+          "got": "DATA Frame (length:7, flags:0x01, stream_id:5)"
         },
         {
           "id": "http2/5.3.1/2",
           "test": "Sends PRIORITY frame that depend on itself",
           "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
           "got": "Timeout"
+        },
+        {
+          "id": "http2/6.1/2",
+          "test": "Sends a DATA frame on the stream that is not in \"open\" or \"half-closed (local)\" state",
+          "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+          "got": "DATA Frame (length:0, flags:0x01, stream_id:1)"
         },
         {
           "id": "http2/6.3/1",
@@ -78,24 +129,42 @@
           "test": "Sends multiple WINDOW_UPDATE frames increasing the flow control window to above 2^31-1 on a stream",
           "expected": "RST_STREAM Frame (Error Code: FLOW_CONTROL_ERROR)",
           "got": "Connection closed"
+        },
+        {
+          "id": "http2/8.1/1",
+          "test": "Sends a second HEADERS frame without the END_STREAM flag",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "DATA Frame (length:0, flags:0x01, stream_id:1)"
         }
       ],
       "listeners": {
         "tls": {
-          "passed": 136,
+          "passed": 132,
           "total": 145,
           "failed": [
+            {
+              "id": "http2/5.1/5",
+              "test": "half closed (remote): Sends a DATA frame",
+              "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/5.1/6",
+              "test": "half closed (remote): Sends a HEADERS frame",
+              "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+            },
             {
               "id": "http2/5.1/8",
               "test": "closed: Sends a DATA frame after sending RST_STREAM frame",
               "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
-              "got": "DATA Frame (length:7, flags:0x00, stream_id:1)"
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
             },
             {
               "id": "http2/5.1/9",
               "test": "closed: Sends a HEADERS frame after sending RST_STREAM frame",
               "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
-              "got": "DATA Frame (length:7, flags:0x00, stream_id:1)"
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
             },
             {
               "id": "http2/5.1/11",
@@ -113,13 +182,19 @@
               "id": "http2/5.1.1/2",
               "test": "Sends stream identifier that is numerically smaller than previous",
               "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-              "got": "DATA Frame (length:0, flags:0x01, stream_id:5)"
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:5)"
             },
             {
               "id": "http2/5.3.1/2",
               "test": "Sends PRIORITY frame that depend on itself",
               "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
               "got": "Timeout"
+            },
+            {
+              "id": "http2/6.1/2",
+              "test": "Sends a DATA frame on the stream that is not in \"open\" or \"half-closed (local)\" state",
+              "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+              "got": "DATA Frame (length:0, flags:0x01, stream_id:1)"
             },
             {
               "id": "http2/6.3/1",
@@ -138,11 +213,17 @@
               "test": "Sends multiple WINDOW_UPDATE frames increasing the flow control window to above 2^31-1 on a stream",
               "expected": "RST_STREAM Frame (Error Code: FLOW_CONTROL_ERROR)",
               "got": "Connection closed"
+            },
+            {
+              "id": "http2/8.1/1",
+              "test": "Sends a second HEADERS frame without the END_STREAM flag",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:0, flags:0x01, stream_id:1)"
             }
           ]
         },
         "h2c": {
-          "passed": 136,
+          "passed": 134,
           "total": 145,
           "failed": [
             {
@@ -155,7 +236,7 @@
               "id": "http2/5.1/9",
               "test": "closed: Sends a HEADERS frame after sending RST_STREAM frame",
               "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
-              "got": "Timeout"
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
             },
             {
               "id": "http2/5.1/11",
@@ -173,7 +254,7 @@
               "id": "http2/5.1.1/2",
               "test": "Sends stream identifier that is numerically smaller than previous",
               "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-              "got": "DATA Frame (length:0, flags:0x01, stream_id:5)"
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:5)"
             },
             {
               "id": "http2/5.3.1/2",
@@ -198,6 +279,18 @@
               "test": "Sends multiple WINDOW_UPDATE frames increasing the flow control window to above 2^31-1 on a stream",
               "expected": "RST_STREAM Frame (Error Code: FLOW_CONTROL_ERROR)",
               "got": "Connection closed"
+            },
+            {
+              "id": "http2/8.1/1",
+              "test": "Sends a second HEADERS frame without the END_STREAM flag",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:0, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/8.1.2.1/3",
+              "test": "Sends a HEADERS frame that contains a pseudo-header field as trailers",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or RST_STREAM Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "DATA Frame (length:0, flags:0x01, stream_id:1)"
             }
           ]
         }

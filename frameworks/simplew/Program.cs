@@ -120,12 +120,12 @@ void ConfigureRoutes(SimpleWServer server)
     // Kept for old probes and ad-hoc checks; official tests use /json/:count.
     server.MapGet("/json", (HttpSession s) => JsonResponse(s, 50, GetQueryInt(s, "m", 1)));
 
-    server.MapGet("/async-db", async (HttpSession s) => await AsyncDatabase(s));
+    server.MapGet("/async-db", (HttpSession s) => AsyncDatabase(s));
 
-    server.MapGet("/crud/items", async (HttpSession s) => await CrudList(s));
-    server.MapGet("/crud/items/:id", async (HttpSession s) => await CrudRead(s));
-    server.MapPost("/crud/items", async (HttpSession s) => await CrudCreate(s));
-    server.Map("PUT", "/crud/items/:id", async (HttpSession s) => await CrudUpdate(s));
+    server.MapGet("/crud/items", (HttpSession s) => CrudList(s));
+    server.MapGet("/crud/items/:id", (HttpSession s) => CrudRead(s));
+    server.MapPost("/crud/items", (HttpSession s) => CrudCreate(s));
+    server.Map("PUT", "/crud/items/:id", (HttpSession s) => CrudUpdate(s));
 
     server.UseWebSocketModule(ws => {
         ws.OnBinary((conn, ctx, msg) => conn.SendBinaryAsync(msg));
@@ -252,7 +252,7 @@ async Task<HttpResponse> CrudList(HttpSession session)
     });
 }
 
-async Task<HttpResponse> CrudRead(HttpSession session)
+async ValueTask<HttpResponse> CrudRead(HttpSession session)
 {
     if (pgDataSource is null)
     {
@@ -431,7 +431,7 @@ static NpgsqlDataSource? OpenPgPool()
         var minConn = Math.Min(64, maxConn);
         var connStr =
             $"Host={uri.Host};Port={uri.Port};Username={userInfo[0]};Password={userInfo[1]};Database={uri.AbsolutePath.TrimStart('/')};" +
-            $"Maximum Pool Size={maxConn};Minimum Pool Size={minConn};Multiplexing=true;No Reset On Close=true;Max Auto Prepare=20;Auto Prepare Min Usages=1";
+            $"Maximum Pool Size={maxConn};Minimum Pool Size={minConn};No Reset On Close=true;Max Auto Prepare=20;Auto Prepare Min Usages=1";
 
         return new NpgsqlDataSourceBuilder(connStr).Build();
     }

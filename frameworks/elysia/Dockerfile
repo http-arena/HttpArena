@@ -1,5 +1,5 @@
 # https://elysiajs.com/patterns/deploy.html#deploy-to-production
-FROM oven/bun AS build
+FROM oven/bun:1.5.0 AS build
 
 WORKDIR /app
 
@@ -7,7 +7,7 @@ WORKDIR /app
 COPY package.json package.json
 COPY bun.lock bun.lock
 
-RUN bun install --production
+RUN bun install --production --frozen-lockfile
 
 COPY server.ts .
 # The fortunes template is imported as text and embedded into the binary, so it
@@ -23,7 +23,7 @@ RUN bun build \
 	--outfile server \
 	server.ts
 
-FROM gcr.io/distroless/base
+FROM gcr.io/distroless/base-debian12@sha256:fabbf1c0c357a3d42550111351daed089b20a2c954df13ee2fcff60602515e84
 
 WORKDIR /app
 
@@ -33,4 +33,4 @@ ENV NODE_ENV=production
 
 CMD ["./server"]
 
-EXPOSE 3000
+EXPOSE 8080 8081

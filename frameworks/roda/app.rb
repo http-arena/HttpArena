@@ -39,7 +39,7 @@ class App < Roda
     RETURNING id
   SQL
 
-  plugin :public, root: DATA_DIR, gzip: true, brotli: true
+  plugin :public, root: File.join(DATA_DIR, 'static'), gzip: true, brotli: true
   plugin :request_headers
   plugin :plain_hash_response_headers
   plugin :halt
@@ -48,18 +48,6 @@ class App < Roda
 
   route do |r|
     r.root { 'ok' }
-
-    r.is 'pipeline' do
-      render_plain 'ok'
-    end
-
-    # Rack serves this on a worker, so the wait holds one - which is what the profile measures
-    # for a synchronous stack.
-    r.is 'delay', String do |ms|
-      ms = ms.to_i
-      sleep(ms / 1000.0) if ms > 0
-      render_plain ms.to_s
-    end
 
     r.is('baseline11') do
       params = request.GET
@@ -70,10 +58,20 @@ class App < Roda
       render_plain total.to_s
     end
 
+    r.is 'echo' do
+      response[RodaResponseHeaders::CONTENT_TYPE] = 'application/octet-stream'
+      request.body&.read.to_s
+    end
+
     r.is 'baseline2' do
       params = request.GET
       total = params['a'].to_i + params['b'].to_i
       render_plain total.to_s
+    end
+
+    r.is 'delay', Integer do |ms|
+      sleep(ms / 1000.0) if ms > 0
+      render_plain ms.to_s
     end
 
     r.is 'json', Integer do |count|
@@ -86,11 +84,6 @@ class App < Roda
       end
 
       render_json JSON.generate(items: items, count: count)
-    end
-
-    r.is 'echo' do
-      response[RodaResponseHeaders::CONTENT_TYPE] = 'application/octet-stream'
-      request.body&.read.to_s
     end
 
     r.is 'async-db' do
@@ -208,7 +201,7 @@ class App < Roda
       end
     end
 
-    r.public
+    r.on('static') { r.public }
   end
 
   private

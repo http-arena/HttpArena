@@ -14,11 +14,13 @@
   "repo": "https://github.com/stratdev3/SimpleW",
   "enabled": true,
   "spec": ["h1", "ws"],
+  "resilience": true,
   "tests": [
     "baseline",
     "async",
     "latency-1m",
     "latency-10k",
+    "connections-1m",
     "limited-conn",
     "json-comp",
     "json-tls",
