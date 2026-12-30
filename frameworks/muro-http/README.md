@@ -10,8 +10,9 @@ The endpoint handlers are in `src/` in this folder:
 
 - `src/arena.c` is the handler. It routes every benchmark endpoint
   (`/baseline11`, `/baseline2`, `/pipeline`, `/echo`, `/spec`,
-  `/spec/headers`, `/json/{count}`, `POST /json?k=` and `/static/<name>`)
-  and starts the four listeners and their worker processes.
+  `/spec/headers`, `/json/{count}`, `POST /json?k=`, `/static/<name>` and
+  unary gRPC `POST /benchmark.BenchmarkService/GetSum`) and starts the four
+  listeners and their worker processes.
 - `src/json_arena.c` and `src/json_arena.h` answer `GET /json/{count}?m=`.
 - `src/json_post.c` and `src/json_post.h` answer `POST /json?k=<k>`:
   a strict JSON object or array, every array reversed and then rotated
@@ -20,16 +21,21 @@ The endpoint handlers are in `src/` in this folder:
   Float conversion uses Ulf Adams' Ryu under `src/ryu` (Apache-2.0 or Boost-1.0).
 - `src/static_serve.c`, `src/static_http.c`, `src/static_cache.c` and their
   headers answer `/static/<name>`.
+- `src/grpc_reply.c`, `src/grpc_reply.h`, `src/getsum.c` and `src/getsum.h`
+  answer unary gRPC `POST /benchmark.BenchmarkService/GetSum` using the
+  library's `grpc.muro` protocol book (`c/generated/grpc.c`) and HTTP/2
+  trailers.
 - `src/LICENSE` is the MIT license of those files.
 
-`src/json_arena.c`, `src/json_arena.h` and the static handler under
-`src/` are copied from muro-http at the commit pinned by `MURO_HTTP_REF`
-in the Dockerfile, apart from a note at the top of each and a `#line 1`
-directive that keeps the compiler's line numbers as in the originals.
-`src/arena.c` is based on that commit's `examples/arena/arena.c` and wires
-in `POST /json`. `src/json_post.c` is the JSON round-trip handler. The
-Dockerfile copies them over the copies in the checkout, so `make c/muro-arena`
-builds them with the library's own rules and flags.
+`src/json_arena.c`, `src/json_arena.h`, the static handler and the gRPC
+`GetSum` handler under `src/` are copied from muro-http at the commit
+pinned by `MURO_HTTP_REF` in the Dockerfile, apart from a note at the top
+of each and a `#line 1` directive that keeps the compiler's line numbers as
+in the originals. `src/arena.c` is based on that commit's
+`examples/arena/arena.c` and wires in `POST /json` and WebSocket `/ws`.
+`src/json_post.c` is the JSON round-trip handler. The Dockerfile copies
+them over the copies in the checkout, so `make c/muro-arena` builds them
+with the library's own rules and flags.
 
 The Dockerfile fetches only the muro-http library at that pinned commit: the
 books, the emitted C in `c/generated` and the C host that owns the sockets.
@@ -38,10 +44,10 @@ compiler and OpenSSL, not the muro compiler.
 
 | Port | Protocol |
 | --- | --- |
-| 8080 | HTTP/1.1, gzip on |
+| 8080 | HTTP/1.1 and h2c prior knowledge (`unary-grpc`), gzip on |
 | 8081 | HTTP/1.1 over TLS (ALPN `http/1.1`), gzip off |
 | 8082 | HTTP/2 cleartext with prior knowledge only, gzip on |
-| 8443 | HTTP/2 over TLS (ALPN `h2`, falls back to `http/1.1`), gzip on |
+| 8443 | HTTP/2 over TLS (ALPN `h2`, falls back to `http/1.1`, including `unary-grpc-tls`), gzip on |
 
 What the entry does:
 
@@ -76,6 +82,14 @@ What the entry does:
   timer (`MuroHttpResponse.delay_ms`), so other connections keep being served.
   `ms` is 1 to 9 decimal digits and at most 600000; anything else is 400, and
   any other method is 405 with `Allow: GET`.
+- `POST /benchmark.BenchmarkService/GetSum` serves unary gRPC over cleartext
+  h2c on port 8080 (`unary-grpc`) and over HTTP/2 + TLS on port 8443
+  (`unary-grpc-tls`), as well as on the prior-knowledge h2c port 8082.
+  The library's `grpc.muro` book validates `POST`, `application/grpc`,
+  `te: trailers` and the 5-byte length-prefixed frame, `src/getsum.c`
+  decodes `SumRequest` and encodes `SumReply` (`a + b` as 32-bit int32
+  varint), and the HTTP/2 host sends the trailing `HEADERS` block with
+  `grpc-status: 0` without gzip compression.
 - Absolute-form request targets (`GET http://host/path HTTP/1.1`) are accepted on
   HTTP/1.1 and HTTP/1.0, as RFC 9112 §3.2.2 requires.
 
@@ -83,5 +97,5 @@ Port 8080 also accepts WebSocket upgrades at `/ws` and echoes each text or
 binary message back as one frame with the same opcode. It holds up to 65536
 connections per worker and keeps an idle keep-alive connection for 120 s.
 
-Not implemented by muro-http today: HTTP/3, gRPC, a Postgres client. The entry does not subscribe to the profiles
+Not implemented by muro-http today: HTTP/3, a Postgres client. The entry does not subscribe to the profiles
 that need them.

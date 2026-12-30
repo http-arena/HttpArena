@@ -7,7 +7,7 @@ RUN apt-get -qq update && \
 # The muro-http library (books, emitted C in c/generated and the C host) at a
 # pinned commit. The generated C is committed, so the build needs a C compiler
 # and OpenSSL, not the muro compiler.
-ARG MURO_HTTP_REF=ba7bfa37663ff2487023b7e68fd4c0fec94adb54
+ARG MURO_HTTP_REF=c8cdb4fec86e9240f82de847e3892f8ed70eafe6
 RUN git init -q /src && cd /src && \
     git remote add origin https://github.com/murolang/muro-http.git && \
     git fetch -q --depth 1 origin ${MURO_HTTP_REF} && \
@@ -15,17 +15,19 @@ RUN git init -q /src && cd /src && \
 
 # The endpoint handlers live in src/ in this folder: src/arena.c routes every
 # benchmark endpoint, src/json_arena.c answers /json/{count}, src/json_post.c
-# answers POST /json?k=, and the static_serve, static_http and static_cache
-# files answer /static/<name>. They replace the copies under examples/ in
-# the checkout, so `make c/muro-arena` builds them with the library's own
-# rules and flags. json_post.c is its own translation unit when that file
-# is present (see the library makefile). It pulls in src/ryu for float
-# conversion. arena.c only declares json_post_handle.
+# answers POST /json?k=, the static_serve, static_http and static_cache files
+# answer /static/<name>, and grpc_reply.c with getsum.c answers unary gRPC
+# POST /benchmark.BenchmarkService/GetSum. They replace the copies under
+# examples/ in the checkout, so `make c/muro-arena` builds them with the
+# library's own rules and flags. json_post.c is its own translation unit when
+# that file is present (see the library makefile). It pulls in src/ryu for
+# float conversion. arena.c only declares json_post_handle.
 COPY src/arena.c /src/examples/arena/arena.c
 COPY src/json_arena.c src/json_arena.h /src/examples/json/
 COPY src/json_post.c src/json_post.h /src/examples/json/
 COPY src/ryu/ /src/examples/json/ryu/
 COPY src/static_serve.c src/static_serve.h src/static_http.c src/static_http.h src/static_cache.c src/static_cache.h /src/examples/static/
+COPY src/grpc_reply.c src/grpc_reply.h src/getsum.c src/getsum.h /src/examples/grpc/
 
 WORKDIR /src
 RUN make OPT="-O3" c/muro-arena && \
