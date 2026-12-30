@@ -4,7 +4,7 @@
 
 #include <Executors/StatefulExecutor.hpp>
 
-namespace executor
+namespace executors
 {
 	class Echo : public framework::StatefulExecutor
 	{

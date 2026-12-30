@@ -25,9 +25,14 @@ try
 		// TODO: HTTP/2.0
 	}
 
+	if (OperatingSystem.IsLinux())
+	{
+		config.OverrideConfiguration("$[]WebFramework.HTTPS.useHTTPS", true);
+	}
+
 	WebFramework server = new(config);
 
-	server.Start(true, () => Console.WriteLine("Server is running..."));
+	server.Start(true, (ushort port) => Console.WriteLine("Server is running..."));
 }
 catch (WebFrameworkException e)
 {

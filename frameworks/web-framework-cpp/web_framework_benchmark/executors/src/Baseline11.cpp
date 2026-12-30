@@ -2,7 +2,7 @@
 
 #include <charconv>
 
-namespace executor
+namespace executors
 {
 	void Baseline11::parseValues(framework::HttpRequest& request, int& a, int& b)
 	{
@@ -43,7 +43,12 @@ namespace executor
 
 		if (headers.contains("Transfer-Encoding"))
 		{
-			std::string_view chunk = request.getChunks()[0];
+			std::string chunk;
+
+			for (std::string_view temp : request.getChunks())
+			{
+				chunk += temp;
+			}
 
 			std::from_chars(chunk.data(), chunk.data() + chunk.size(), c);
 		}

@@ -1,11 +1,12 @@
 {
+  "$schema": "https://raw.githubusercontent.com/LazyPanda07/WebFramework/refs/heads/main/schemas/web_framework_config_schema.json",
   "WebServer": {
     "ip": "0.0.0.0",
-    "port": 8080,
+    "port": [ 8080, 8081 ],
     "timeout": 30000
   },
   "WebFramework": {
-    "assetsPath": "/data",
+    "assetsPath": [ "/data", "assets" ],
     "templatesPath": "templates",
     "webServerType": "threadPool",
     "runtimes": [
@@ -19,13 +20,18 @@
       "app/JsonExecutor",
       "app/Pipeline",
       "app/Echo",
-      "app/Ws"
+      "app/Ws",
+      "app/Async",
+      "app/AsyncDb",
+      "app/Fortunes"
     ],
     "HTTPS": {
       "pathToCertificate": "/certs/server.crt",
       "pathToKey": "/certs/server.key",
-      "useHTTPS": false
+      "useHTTPS": false,
+      "httpsPorts": [ 8081 ]
     },
+    "databases": "postgres",
     "resourcesThreads": 8,
     "largeBodySizeThreshold": 102400,
     "largeBodyPacketSize": 1048576

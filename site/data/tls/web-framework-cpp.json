@@ -1,0 +1,5 @@
+{
+  "framework": "web-framework-cpp",
+  "tls": "pass",
+  "check": "none"
+}

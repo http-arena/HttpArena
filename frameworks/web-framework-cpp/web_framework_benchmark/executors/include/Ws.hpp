@@ -3,7 +3,7 @@
 #include <Executors/StatelessExecutor.hpp>
 #include <WebSocket/WebSocketExecutor.hpp>
 
-namespace executor
+namespace executors
 {
 	class Ws : public framework::StatelessExecutor
 	{

@@ -1,5 +1,6 @@
 #include <iostream>
 #include <cstdlib>
+#include <syncstream>
 
 #include <import.hpp>
 
@@ -8,6 +9,10 @@ int main(int argc, char** argv) try
 	framework::utility::initializeWebFramework();
 
 	framework::utility::Config config("config.json");
+
+#ifdef __LINUX__
+	config.overrideConfiguration("$[]WebFramework.HTTPS.useHTTPS", true);
+#endif
 
 	if (const char* ptr = std::getenv("THREADS"))
 	{
@@ -24,7 +29,7 @@ int main(int argc, char** argv) try
 
 	framework::WebFramework server(config);
 
-	server.start(true, []() { std::cout << "Server is running..." << std::endl; });
+	server.start(true, [](uint16_t port) { std::osyncstream(std::cout) << "Server is running..." << std::endl; });
 
 	return 0;
 }

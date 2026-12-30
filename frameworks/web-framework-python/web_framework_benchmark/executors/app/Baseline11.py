@@ -20,7 +20,12 @@ class Baseline11(StatelessExecutor):
         headers = request.get_headers()
 
         if "Transfer-Encoding" in headers:
-            c = int(request.get_chunks()[0])
+            chunk = ""
+
+            for temp in request.get_chunks():
+                chunk += temp
+
+            c = int(chunk)
         else:
             c = int(request.get_body())
 

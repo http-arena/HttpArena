@@ -9,6 +9,9 @@ add_library(
 	src/JsonExecutor.cpp
 	src/Pipeline.cpp
 	src/Ws.cpp
+	src/Async.cpp
+	src/AsyncDb.cpp
+	src/Fortunes.cpp
 )
 
 target_include_directories(
@@ -22,4 +25,5 @@ target_link_libraries(
 )
 
 install(TARGETS ${PROJECT_NAME} DESTINATION .)
+install(DIRECTORY assets DESTINATION .)
 install(FILES web.json DESTINATION .)

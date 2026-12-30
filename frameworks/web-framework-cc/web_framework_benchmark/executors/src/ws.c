@@ -32,7 +32,7 @@ DEFINE_WEB_SOCKET_EXECUTOR_ON_RECEIVE(web_socket_echo_t)
 	{
 		uint16_t code = 1000;
 		const char message[] = "validate done";
-		const char data[sizeof(code) + sizeof(message)];
+		char data[sizeof(code) + sizeof(message)];
 
 		memcpy(data, &code, sizeof(code));
 		memcpy(data + sizeof(code), message, sizeof(message));

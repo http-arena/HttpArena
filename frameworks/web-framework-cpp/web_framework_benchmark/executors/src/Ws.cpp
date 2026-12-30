@@ -1,6 +1,6 @@
 #include "Ws.hpp"
 
-namespace executor
+namespace executors
 {
 	void Ws::doGet(framework::HttpRequest& request, framework::HttpResponse& response)
 	{

@@ -2,7 +2,7 @@
 
 #include <Executors/StatelessExecutor.hpp>
 
-namespace executor
+namespace executors
 {
 	class Baseline11 : public framework::StatelessExecutor
 	{
