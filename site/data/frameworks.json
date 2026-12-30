@@ -2489,6 +2489,13 @@
     "type": "emerging",
     "engine": ""
   },
+  "pot-cobolpp": {
+    "dir": "pot-cobolpp",
+    "description": "An HTCPCP coffee pot in COBOL for the December Hackathon, compiled with cobolpp: one process per CPU, each with its own SO_REUSEPORT listener and epoll loop, every system call a static CALL into the C library.",
+    "repo": "",
+    "type": "emerging",
+    "engine": ""
+  },
   "pot-ferrobol": {
     "dir": "pot-ferrobol",
     "description": "An HTCPCP coffee pot in COBOL for the December Hackathon, compiled with ferrobol: one process per CPU, each with its own SO_REUSEPORT listener and epoll loop, every system call a static CALL into the C library.",
@@ -3350,11 +3357,12 @@
   },
   "toxi": {
     "dir": "toxi",
-    "description": "Modular Rust web framework with typed request extractors and its own HTTP/1.1 codec.",
-    "repo": "https://github.com/meshackbahati/toxi",
+    "description": "Modular Rust web framework with typed request extractors and its own HTTP/1.1 codec. Toxi 4.0.0.",
+    "repo": "https://github.com/toxi-rs/toxi",
     "type": "experimental",
     "engine": "hyper",
     "mode": "standard",
+    "website": "https://rust-toxi.dev",
     "completeness": {
       "routing": true,
       "middleware": true,
