@@ -1,0 +1,13 @@
+| <!DOCTYPE html>
+html lang="en"
+  head
+    title "Fortunes"
+  body
+    table
+      tr
+        th "id"
+        th "message"
+      - for (message, id) in rows
+        tr
+          td (id)
+          td (message)

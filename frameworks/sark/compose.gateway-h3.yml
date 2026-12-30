@@ -1,0 +1,48 @@
+x-gateway-runtime: &gateway-runtime
+  network_mode: host
+  ulimits:
+    memlock: -1
+    nofile: 1048576
+  security_opt: [seccomp:unconfined]
+
+x-origins: &origins
+  - /bin/bash
+  - -ec
+  - |
+    echo 'server unix:/run/origin/server.sock max_fails=0;' > /run/origin/peers.conf
+    exec /server --listen "unix:/run/origin/server.sock$${1:+,}$$1" --ready-file /run/ready/server
+  - server
+
+services:
+  proxy:
+    <<: *gateway-runtime
+    image: nginx:1.30.8@sha256:755983e0e0e568e4c86297cc91485d7a6f9fb73e42d8a19cdba3eac9e8b8cfc9
+    cpuset: ${GATEWAY_PROXY_CPUS:-0-23,64-87}
+    command: ["nginx", "-g", "daemon off; worker_processes ${GATEWAY_PROXY_WORKERS:-48};"]
+    volumes_from: ["server:ro"]
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./gateway.conf:/etc/nginx/sark-routes.conf:ro
+      - ./origin.conf:/etc/nginx/origin.conf:ro
+      - ${CERTS_DIR:?}:/certs:ro
+      - ${DATA_DIR:?}/static:/data/static:ro
+    depends_on:
+      server: { condition: service_healthy }
+  server:
+    <<: *gateway-runtime
+    build: .
+    cpuset: ${GATEWAY_SERVER_CPUS:-24-31,88-95}
+    user: "101:101"
+    entrypoint: *origins
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /run/ready/server"]
+      start_period: 30s
+      start_interval: 1s
+    volumes:
+      - /run/origin
+      - ${DATA_DIR:?}/dataset.json:/data/dataset.json:ro
+      - ${DATA_DIR:?}/static:/data/static:ro
+      - ${CERTS_DIR:?}:/certs:ro
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      DATABASE_MAX_CONN: ${DATABASE_MAX_CONN-256}
