@@ -29,6 +29,10 @@ import neton.core.component.NetonContext
 import neton.core.config.getEnv
 import neton.core.config.readConfigFile
 import neton.core.http.HttpContext
+import neton.core.http.HandlerArgs
+import neton.core.http.HttpMethod
+import neton.core.interfaces.RouteDefinition
+import neton.core.interfaces.RouteHandler
 import neton.core.http.HttpStatus
 import neton.core.http.adapter.HttpServerConfig
 import neton.database.dbContext
@@ -130,6 +134,29 @@ fun main(args: Array<String>) {
         // one-time init on their first hit.
 
         routing {
+            get("/spec") { it.response.text("spec ok") }
+            post("/spec") { it.echoBody() }
+            get("/spec/headers") { it.echoHeaders() }
+            post("/spec/headers") { it.echoHeaders() }
+            for (verb in listOf(HttpMethod.HEAD, HttpMethod.OPTIONS)) {
+                registerRoute(RouteDefinition(
+                    pattern = "/spec",
+                    method = verb,
+                    handler = object : RouteHandler {
+                        override suspend fun invoke(context: HttpContext, args: HandlerArgs) {
+                            if (verb == HttpMethod.HEAD) {
+                                context.response.contentLength = 7L
+                                context.response.text("spec ok")
+                            } else {
+                                context.request.body()
+                                context.response.headers["Allow"] = "GET, HEAD, POST, OPTIONS"
+                                context.response.text("")
+                            }
+                        }
+                    }
+                ))
+            }
+
             get("/baseline11") { it.writeSum() }
             post("/baseline11") { it.writeSum(withBody = true) }
 
@@ -423,6 +450,18 @@ private class ArenaItems(private val source: List<SourceItem>) {
             return ArenaItems(rows)
         }
     }
+}
+
+private suspend fun HttpContext.echoHeaders() {
+    request.body()
+    val fields = request.headers
+    response.text(buildString {
+        for (name in fields.names()) {
+            for (value in fields.getAll(name)) {
+                append(name).append(": ").append(value).append('\n')
+            }
+        }
+    })
 }
 
 /** /echo: hand back exactly the bytes that arrived. */
