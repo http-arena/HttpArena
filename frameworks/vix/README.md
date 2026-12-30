@@ -18,5 +18,6 @@ vix entry for HttpArena: HTTP/1.1 and WebSocket served by `vix.viper`, built in
 - `max_concurrent` is removed: for `viper` the worker pool bounds concurrency, while
   `adapter/fast` and in-process `serve` have no core limit; graceful shutdown joins the
   tasks that own the connections.
-- The image is built with `-prod`.
+- The image is built with `-prod -d vix_openssl` and links the runtime `libssl3` package;
+  the framework default build still uses its bundled mbedTLS.
 - The app reads `ADDR`, `DATASET`, `WORKERS`, `TLS_CERT` and `TLS_KEY` from the environment.

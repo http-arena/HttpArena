@@ -2,7 +2,7 @@ FROM debian:bookworm-slim AS build
 
 RUN apt-get -qq update && \
     apt-get -qy install --no-install-recommends \
-        ca-certificates curl git make gcc libc6-dev libpq-dev pkg-config && \
+        ca-certificates curl git make gcc libc6-dev libpq-dev libssl-dev pkg-config && \
     rm -rf /var/lib/apt/lists/*
 
 ARG V_COMMIT=af32530305a7be7c1faae774b1c8d418e140f438
@@ -19,7 +19,7 @@ RUN git init -q /opt/v && cd /opt/v && \
     make local=1
 ENV PATH=/opt/v:$PATH
 
-ARG VIX_REF=c909e13840b3809c60c37df215dbdbf564f80f9b
+ARG VIX_REF=bd052c7c69d72f3d9ec86384f9f0df72a4123558
 RUN mkdir -p /var/lib/v/vmodules && \
     git init -q /var/lib/v/vmodules/vix && cd /var/lib/v/vmodules/vix && \
     git remote add origin https://github.com/nunsez/vix && \
@@ -28,9 +28,12 @@ RUN mkdir -p /var/lib/v/vmodules && \
 
 WORKDIR /app
 COPY app.v json_doc.v delay.v ./
-RUN v -cc gcc -prod -o server .
+RUN v -cc gcc -prod -d vix_openssl -o server .
 
 FROM debian:bookworm-slim
+RUN apt-get -qq update && \
+    apt-get -qy install --no-install-recommends libssl3 && \
+    rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/server /server
 ENV ADDR=0.0.0.0:8080 \
     DATASET=/data/dataset.json
