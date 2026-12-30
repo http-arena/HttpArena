@@ -7,7 +7,7 @@ repositories {
     mavenCentral()
 }
 
-val netonVersion = "1.2.0-beta.2"
+val netonVersion = "1.2.0"
 
 kotlin {
     // The arena builds linuxX64; macosArm64 is here so the endpoints can be
