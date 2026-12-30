@@ -315,6 +315,14 @@
       "response": true
     }
   },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
   "beskar-websocket": {
     "dir": "beskar-websocket",
     "description": "High-performance WebSocket echo server built with Beskar.Networking.",
@@ -367,7 +375,7 @@
   },
   "bootgly": {
     "dir": "bootgly",
-    "description": "Bootgly is a dependency-free PHP 8.5+ framework with its own non-blocking HTTP server, router, middlewares and async PostgreSQL driver, all in pure PHP.",
+    "description": "Bootgly is a dependency-free PHP 8.5+ framework with its own non-blocking HTTP/2, WebSocket and gRPC/Protobuf server, router, middlewares and async PostgreSQL driver, all in pure PHP.",
     "repo": "https://github.com/bootgly/bootgly",
     "type": "emerging",
     "engine": "Bootgly HTTP Server CLI",
