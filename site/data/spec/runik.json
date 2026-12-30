@@ -2,6 +2,14 @@
   "framework": "runik",
   "dir": "runik",
   "suites": {
+    "h1": {
+      "tool": "http11probe",
+      "version": "d91311d",
+      "passed": 170,
+      "total": 170,
+      "warnings": 10,
+      "failed": []
+    },
     "ws": {
       "tool": "autobahn-testsuite",
       "version": "25.10.1",

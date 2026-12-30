@@ -2,13 +2,14 @@
 FROM debian:trixie-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates clang curl git lld llvm-dev make openssl xz-utils
 ARG SOURCE=https://github.com/noppakorn-11417/runik.git
-ARG COMMIT=ef3c3bb7bd789acea6866880bbab14f959f10184
+# This is release v0.1.1. It is written as its commit, because a tag can move.
+ARG COMMIT=bf66e3873a39068f9c5fc6ecb299b233ce3a5be3
 WORKDIR /runik
 RUN git init -q . && git fetch -q --depth 1 "$SOURCE" "$COMMIT" && git -c advice.detachedHead=false checkout -q FETCH_HEAD
 RUN ./setup
 # The framework has this app among its examples. Only the files next to this Dockerfile are used.
-RUN rm -r arena
-COPY . arena/
+RUN rm -r apps/arena
+COPY . apps/arena/
 RUN ./release arena
 
 FROM debian:trixie-slim
