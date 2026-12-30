@@ -44,43 +44,19 @@ fn reverse(mut v jsondoc.Value, from int, to int) {
 	}
 }
 
-// JsonBody is the per-request reusable buffer the request body is read into.
-// `data` keeps its capacity between requests; `chunk` is the fixed read window.
-struct JsonBody {
-mut:
-	data  []u8
-	chunk []u8
-}
-
-fn (mut b JsonBody) reset() {
-	b.data.clear()
-	if b.chunk.len == 0 {
-		b.chunk = []u8{len: 16 * 1024}
-	}
-}
-
 // json_route_post answers `POST /json?k=<k>`: the document comes back with every
 // array reversed and rotated right by `k`. A body that is not JSON is a 400,
 // which is what the arena's strictness suite expects. The document and the
 // response buffer are reused across requests, so after the first request the
-// handler allocates nothing. It registers the per-request reusable document
-// and body buffer in the application's scratch pool before serving starts.
+// handler allocates nothing. The body is parsed directly from the request view,
+// without an intermediate reader or copy.
 fn json_route_post(mut app vix.App) vix.Handler {
 	doc_key := app.scratch[jsondoc.Doc]()
-	body_key := app.scratch[JsonBody]()
-	return fn [doc_key, body_key] (mut c vix.Ctx) ! {
+	return fn [doc_key] (mut c vix.Ctx) ! {
 		k := c.req.query_i64('k') or { 0 }
-		mut reader := c.req.body_reader()!
-		mut body_buf := c.scratch[JsonBody](body_key)
-		for {
-			n := reader.read(mut body_buf.chunk) or { break }
-			if n == 0 {
-				break
-			}
-			body_buf.data << body_buf.chunk[..n]
-		}
+		body := c.req.body_bytes()!
 		doc := c.scratch[jsondoc.Doc](doc_key)
-		doc.parse(body_buf.data) or {
+		doc.parse(body) or {
 			c.resp.status(400)
 			c.resp.text('the body is not a JSON document')
 			return

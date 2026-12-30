@@ -72,16 +72,16 @@ fn spec_options(mut c vix.Ctx) ! {
 
 // spec_post echoes the request body byte for byte.
 fn spec_post(mut c vix.Ctx) ! {
-	body := c.req.body_str()!
+	body := c.req.body_bytes()!
 	c.resp.set_header(.content_type, 'application/octet-stream')!
-	c.resp.text(body)
+	c.resp.bytes_view(body)
 }
 
 // echo_route answers the `8gbit` profile: the request body comes back byte for byte.
 fn echo_route(mut c vix.Ctx) ! {
-	body := c.req.body_str()!
+	body := c.req.body_bytes()!
 	c.resp.set_header(.content_type, 'application/octet-stream')!
-	c.resp.text(body)
+	c.resp.bytes_view(body)
 }
 
 // spec_headers echoes the request headers, one per line.
@@ -189,8 +189,9 @@ fn json_route(state &State) vix.Handler {
 
 // ws_route is the `echo-ws` family: every text frame goes back unchanged, which
 // is what gcannon's `--ws` counts. The socket runs on the hub, not on a worker.
-fn ws_route(state &State) vix.Handler {
+fn ws_route() vix.Handler {
 	return ws.new(
+		max_message: 65536
 		on_message: fn (mut w ws.Ws, msg ws.WsMessage) {
 			if msg.text {
 				w.write_text_bytes(msg.data) or {}
@@ -242,7 +243,7 @@ fn build(mut state &State, workers int) !&vix.App {
 		})!
 		r.post('/json', post_json)!
 		r.post('/echo', echo_route)!
-		r.get('/ws', ws_route(state))!
+		r.get('/ws', ws_route())!
 	})!
 	return app
 }
