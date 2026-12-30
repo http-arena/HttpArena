@@ -3350,11 +3350,12 @@
   },
   "toxi": {
     "dir": "toxi",
-    "description": "Modular Rust web framework with typed request extractors and its own HTTP/1.1 codec.",
-    "repo": "https://github.com/meshackbahati/toxi",
+    "description": "Modular Rust web framework with typed request extractors and its own HTTP/1.1 codec. Toxi 4.0.0.",
+    "repo": "https://github.com/toxi-rs/toxi",
     "type": "experimental",
     "engine": "hyper",
     "mode": "standard",
+    "website": "https://rust-toxi.dev",
     "completeness": {
       "routing": true,
       "middleware": true,
