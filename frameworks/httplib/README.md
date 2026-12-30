@@ -21,7 +21,7 @@ APIs.
 - `WS /ws` echoes text/binary frames with their original opcode.
 
 The framework is pinned in the `Dockerfile` to commit
-`3d129478f15aa082f50fc94b5e331f21b8454492`, fetched at image build time. It includes a
+`5af3793e3b821400f429b4295ae5d21cc410f283`, fetched at image build time. It includes a
 Beast-free HTTP/WebSocket stack: llhttp-based client and server parsing with a private
 message/serializer and zero-copy server request bodies, a self-written RFC 6455 WebSocket
 implementation with batched outbound writes, tagged-union body/compressor dispatch, and an
@@ -45,6 +45,9 @@ The public upstream repository currently has no published release tags. The `Doc
 pins the full commit described above; if a release tag is published later, replace
 `HTTPLIB_COMMIT` with that tag. This is the main Standard-mode policy item to review before
 submission.
+
+The `Dockerfile` also builds the entry with `-march=native -mtune=native` (C and C++ flags) and
+`-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON` (LTO).
 
 ## Build and validation
 
