@@ -601,10 +601,10 @@
   },
   "cpeak": {
     "dir": "cpeak",
-    "description": "Cpeak for Rust is an HTTP framework on hyper with one single-threaded Tokio event loop per core. Routing, path and query parameters through the Cpeak API, JSON through res.json() (sonic-rs), Cpeak's built-in compression (gzip or brotli, per request; gzip set to level 1), cpeak::sleep() for the waits and Cpeak's https option (rustls) for TLS.",
+    "description": "Cpeak for Rust is an HTTP framework with its own HTTP/1.1 engine and one single-threaded Tokio event loop per core. Routing, path and query parameters through the Cpeak API, JSON through res.json() (Cpeak's own serde serializer), POST /json parsed into cpeak::Value, Cpeak's built-in compression (gzip or brotli, per request; gzip set to level 2, with ISA-L), cpeak::sleep() for the waits and Cpeak's https option (rustls, AES-128-GCM preferred) for TLS. Built with profile-guided optimization.",
     "repo": "https://github.com/Cododev-Technology/cpeak/tree/main/rust",
     "type": "emerging",
-    "engine": "hyper",
+    "engine": "cpeak",
     "mode": "tuned",
     "completeness": {
       "routing": true,
@@ -847,6 +847,20 @@
     "repo": "https://github.com/expressjs/express",
     "type": "flagship",
     "engine": "nodehttp",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
+  "Fai Web": {
+    "dir": "fai-web",
+    "description": "Fai Web 0.2.2 on Fai 0.3.3. A native executable using Web handlers, Router, the standard HTTP/1.1 server, rustls, JsonDocument and Web's gzip middleware.",
+    "repo": "https://github.com/Krzysztof-Cieslak/fai/tree/main/packages/web",
+    "type": "experimental",
+    "engine": "Fai Http",
     "mode": "standard",
     "completeness": {
       "routing": true,
@@ -1302,7 +1316,7 @@
   },
   "hanami": {
     "dir": "hanami",
-    "description": "Hanami 2.3 actions and router on Puma, one worker per core. Routing and params through the Hanami API, JSON generated per request, gzip through Rack::Deflater.",
+    "description": "Hanami actions and router.",
     "repo": "https://github.com/hanami/hanami",
     "type": "flagship",
     "engine": "Falcon",
@@ -3382,6 +3396,13 @@
     "type": "emerging",
     "engine": "tonic",
     "mode": "tuned"
+  },
+  "TopStack": {
+    "dir": "topstack",
+    "description": "C++20 HTTP/1.1 engine. TopStack Queue distributes sockets to per-CPU epoll loops. Each loop applies readiness events with local update_all batches. GrowBuf and SlotPool hold connection state, Scratch backs yyjson. Monotonic timers for async delay.",
+    "repo": "https://github.com/sceptern/topstack",
+    "type": "engine",
+    "engine": "epoll + picohttpparser"
   },
   "toxi": {
     "dir": "toxi",
