@@ -3,7 +3,7 @@
   "language": "Kotlin",
   "engine": "netonstream",
   "type": "emerging",
-  "mode": "standard",
+  "mode": "tuned",
   "completeness": {
     "routing": true,
     "middleware": true,
