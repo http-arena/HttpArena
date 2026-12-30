@@ -1,3 +1,8 @@
+import neton.http.adapter.queryIntOrNull
+import neton.http.adapter.textIntOrNull
+import neton.http.adapter.writeIntText
+import neton.core.service.ConcurrencyPolicy
+import neton.core.messaging.MessageExecution
 import kotlin.native.runtime.GC
 import kotlin.native.runtime.NativeRuntimeApi
 import kotlinx.coroutines.CompletableDeferred
@@ -38,23 +43,15 @@ import neton.core.http.adapter.TlsSettings
 import neton.routing.*
 
 /**
- * Neton's HTTP Arena entry. Engine.kt selects the transport; business routes are
- * identical in the neton and neton-hyper entries.
+ * Neton's HTTP Arena entry uses the Kotlin/Native transport in Engine.kt.
  *
  * The arena diffs response bytes, so every handler commits through HttpResponse
  * directly. A committed response is written out verbatim — the dispatcher only
  * wraps a handler's *return value* in its {"code":0,"message":"OK","data":…}
  * envelope, and there is nothing left to wrap once the body is on the wire.
  *
- * Two listeners share one route table: :8080 for the HTTP/1.1 profiles and
- * :8082 for the h2c ones. hyper4k answers HTTP/1.1 and HTTP/2 cleartext on the
- * same socket by prior knowledge, so the second listener is a second adapter
- * over the same frozen context, not a second application.
- *
- * Not subscribed (see meta.json): the profiles that need capabilities the engine
- * does not have yet — HTTP/3, gRPC, WebSocket — and the multi-service DB profiles
- * (async-db, fortunes, production-stack). json-comp is served here: the framework
- * gzip-compresses compressible responses when the client sends Accept-Encoding.
+ * HTTP/1.1 and h2c listeners share the same route table and frozen context.
+ * Profile subscriptions are listed in meta.json.
  */
 
 /**
@@ -111,6 +108,7 @@ private val DATASET_PATH = getEnv("ARENA_DATASET") ?: "/data/dataset.json"
  */
 @OptIn(NativeRuntimeApi::class)
 private fun tuneGc() {
+    GC.pauseOnTargetHeapOverflow = false
     GC.minHeapBytes = 1L * 1024 * 1024 * 1024
     GC.targetHeapBytes = 2L * 1024 * 1024 * 1024
 }
@@ -120,6 +118,7 @@ fun main(args: Array<String>) {
     val items = ArenaItems.load(DATASET_PATH)
 
     Neton.run(args) {
+        bind(ConcurrencyPolicy::class, ConcurrencyPolicy(MessageExecution.DIRECT))
         http(::createEngine) {
             port = H1_PORT
         }
@@ -180,10 +179,10 @@ fun main(args: Array<String>) {
  * request body when there is one. Plain text, no envelope, no trailing newline.
  */
 private suspend fun HttpContext.writeSum(withBody: Boolean = false) {
-    val a = request.queryParam("a")?.toIntOrNull() ?: 0
-    val b = request.queryParam("b")?.toIntOrNull() ?: 0
-    val body = if (withBody) request.text().trim().toIntOrNull() ?: 0 else 0
-    response.text((a + b + body).toString())
+    val a = request.queryIntOrNull("a") ?: 0
+    val b = request.queryIntOrNull("b") ?: 0
+    val body = if (withBody) request.textIntOrNull() ?: 0 else 0
+    response.writeIntText(a + b + body)
 }
 
 /**
@@ -227,6 +226,7 @@ private val dbMutex = Mutex()
 private var dbReady = false
 
 /** Lazily stand up the Postgres pool on the first DB request; idempotent. */
+@OptIn(neton.core.annotations.InternalNetonApi::class)
 private suspend fun ensureDb() {
     if (dbReady) return
     dbMutex.withLock {
@@ -425,12 +425,6 @@ private class ArenaItems(private val source: List<SourceItem>) {
     }
 }
 
-/**
- * Bring up :8082 once the primary listener is confirmed listening.
- *
- * Same frozen context, so both listeners serve an identical route table and
- * hyper4k negotiates HTTP/1.1 or HTTP/2 per connection on either of them.
- */
 /** /echo: hand back exactly the bytes that arrived. */
 private suspend fun HttpContext.echoBody() {
     val body = request.body()

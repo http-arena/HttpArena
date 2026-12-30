@@ -1,16 +1,13 @@
 # neton
 
-Neton 1.0.0-beta22 with NetonStream (Kotlin/Native io/http/tls with OpenSSL).
+The Kotlin/Native entry uses Neton's default HTTP adapter. Handlers start
+on the connection reactor with DIRECT execution. The sum handler reads
+integer parameters and a decimal request body through the public HTTP
+helpers and writes the result as plain text.
 
-The engine is selected explicitly, alongside the framework core, logging, HTTP and routing:
-
-```kotlin
-implementation("com.netonstream:neton-http-netonstream:1.0.0-beta22")
-```
-
-Both entries build entirely from Maven Central. Main.kt, compiler, GC and request
-admission settings are identical; only Engine.kt and the engine dependency differ.
-No local repository, composite build or benchmark-only business fast path is used.
+The entry selects parallel marking (PMCS) at link time. The heap settings
+are local to this executable. Measure both throughput and tail latency when
+comparing collectors, as marking may pause the application.
 
 ## Ports
 
@@ -32,10 +29,3 @@ machine, point `ARENA_DATASET` somewhere writable:
 ./gradlew linkReleaseExecutableMacosArm64
 ARENA_DATASET=../../data/dataset.json ./build/bin/macosArm64/releaseExecutable/neton-httparena.kexe
 ```
-
-## Comparison
-
-Run neton and neton-hyper baseline separately on the same runner, repeating in
-alternating order. Do not run both servers at once. Existing profile subscriptions
-are retained, but the first requested comparison is baseline; new-engine
-high-load results are not yet known.
