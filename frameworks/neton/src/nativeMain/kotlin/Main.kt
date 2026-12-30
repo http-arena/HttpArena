@@ -68,7 +68,7 @@ import neton.routing.*
  * have to occupy the harness ports. The harness sets neither.
  */
 private const val H1_PORT = 8080
-private val H2C_PORT = getEnv("ARENA_H2C_PORT")?.toIntOrNull() ?: 8082
+internal val H2C_PORT = getEnv("ARENA_H2C_PORT")?.toIntOrNull() ?: 8082
 // TLS listeners. 8081 serves the HTTP/1.1 + TLS profiles (json-tls, static-tls,
 // 8gbit, tls); 8443 serves the HTTP/2 + TLS ones (baseline-h2, static-h2) via
 // ALPN. Certificates are mounted read-only at /certs by the harness. Overridable
