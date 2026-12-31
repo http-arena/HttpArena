@@ -1,0 +1,110 @@
+[features]
+waf = "off"
+cache_l1 = "off"
+cache_l2_nvme = "off"
+origin_shield = "off"
+auto_tls = "off"
+
+[[certificates]]
+id = "main"
+subjects = ["*"]
+cert_path = "/certs/server.crt"
+key_path = "/certs/server.key"
+
+[[certificates]]
+id = "tls-check"
+subjects = ["*"]
+cert_path = "/certs-tls/server.crt"
+key_path = "/certs-tls/server.key"
+
+[[listeners]]
+id = "http"
+bind_addr = "0.0.0.0"
+port = 8080
+protocol = "http"
+
+[[listeners]]
+id = "h1-tls"
+bind_addr = "0.0.0.0"
+port = 8081
+protocol = "https"
+cert_ids = ["main"]
+alpn_protocols = ["http/1.1"]
+
+[[listeners]]
+id = "h2-tls"
+bind_addr = "0.0.0.0"
+port = 8443
+protocol = "https"
+cert_ids = ["main"]
+alpn_protocols = ["h2", "http/1.1"]
+
+[[listeners]]
+id = "h3"
+bind_addr = "::"
+port = 8443
+protocol = "h3"
+cert_ids = ["main"]
+alpn_protocols = ["h3"]
+
+[[listeners]]
+id = "tls-check"
+bind_addr = "0.0.0.0"
+port = 9000
+protocol = "https"
+cert_ids = ["tls-check"]
+alpn_protocols = ["http/1.1"]
+
+
+[[http_routes]]
+id = "baseline11"
+site_id = "httparena"
+module = "httparena"
+[[http_routes.matches]]
+path = { type = "Exact", value = "/baseline11" }
+
+[[http_routes]]
+id = "baseline2"
+site_id = "httparena"
+module = "httparena"
+[[http_routes.matches]]
+path = { type = "Exact", value = "/baseline2" }
+
+[[http_routes]]
+id = "pipeline"
+site_id = "httparena"
+module = "httparena"
+[[http_routes.matches]]
+path = { type = "Exact", value = "/pipeline" }
+
+[[http_routes]]
+id = "spec"
+site_id = "httparena"
+module = "httparena"
+[[http_routes.matches]]
+path = { type = "Exact", value = "/spec" }
+
+[[http_routes]]
+id = "spec-headers"
+site_id = "httparena"
+module = "httparena_headers"
+[[http_routes.matches]]
+path = { type = "Exact", value = "/spec/headers" }
+
+[[http_routes]]
+id = "json"
+site_id = "httparena"
+module = "httparena_json"
+[[http_routes.matches]]
+path = { type = "PathPrefix", value = "/json" }
+
+[[http_routes]]
+id = "static"
+site_id = "httparena"
+[http_routes.static_dir]
+root = "/data/static"
+strip_prefix = "/static"
+precompressed = true
+revalidate_interval_ms = 1000
+[[http_routes.matches]]
+path = { type = "PathPrefix", value = "/static" }

@@ -1,0 +1,139 @@
+[package]
+name = "nozdormu-httparena"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+bytes = "1.12"
+clap = { version = "4.6", features = ["derive"] }
+mimalloc = "0.1.52"
+nozdormu-edge = { path = "/src/crates/nozdormu-edge" }
+tokio = { version = "1.54", features = ["macros", "rt-multi-thread", "signal"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+strip = "symbols"
+panic = "abort"
+
+[profile.release.package.dredge-ng]
+opt-level = 0
+
+[profile.release.package.nozdormu-edge-rules]
+opt-level = 0
+
+[profile.release.package.redb]
+opt-level = 0
+
+[profile.release.package.nozdormu-edge-cache]
+opt-level = 0
+
+[profile.release.package.nozdormu-gateway-k8s]
+opt-level = 0
+
+[profile.release.package.nozdormu-k8s-client]
+opt-level = 0
+
+[profile.release.package.nozdormu-edge-acme]
+opt-level = 0
+
+[profile.release.package.lers-acme]
+opt-level = 0
+
+[profile.release.package.nozdormu-mesh-te]
+opt-level = 0
+
+[profile.release.package.brotli]
+opt-level = 0
+
+[profile.release.package.reqwest]
+opt-level = 0
+
+[profile.release.package.hickory-proto]
+opt-level = 0
+
+[profile.release.package.hickory-resolver]
+opt-level = 0
+
+[profile.release.package.hickory-net]
+opt-level = 0
+
+[profile.release.package.icu_normalizer]
+opt-level = 0
+
+[profile.release.package.icu_properties]
+opt-level = 0
+
+[profile.release.package.icu_collections]
+opt-level = 0
+
+[profile.release.package.icu_provider]
+opt-level = 0
+
+[profile.release.package.icu_locale_core]
+opt-level = 0
+
+[profile.release.package.rcgen]
+opt-level = 0
+
+[profile.release.package.instant-acme]
+opt-level = 0
+
+[profile.release.package.x509-parser]
+opt-level = 0
+
+[profile.release.package.der-parser]
+opt-level = 0
+
+[profile.release.package.yasna]
+opt-level = 0
+
+[profile.release.package.h3]
+opt-level = 0
+
+[profile.release.package.h3-quinn]
+opt-level = 0
+
+[profile.release.package.nozdormu-httparena]
+codegen-units = 1
+
+[profile.release.package.nozdormu-edge-proxy]
+codegen-units = 1
+
+[profile.release.package.nozdormu-edge-static]
+codegen-units = 1
+
+[profile.release.package.nozdormu-edge-h3]
+codegen-units = 1
+
+[profile.release.package.nozdormu-gateway-l4]
+codegen-units = 1
+
+[profile.release.package.quinn-proto]
+codegen-units = 1
+
+[profile.release.package.nozdormu-edge-tls]
+codegen-units = 1
+
+[profile.release.package.nozdormu-edge-upstream]
+codegen-units = 1
+
+[profile.release.package.tokio]
+codegen-units = 1
+
+[profile.release.package.tokio-rustls]
+codegen-units = 1
+
+[profile.release.package.rustls]
+codegen-units = 1
+
+[profile.release.package.quinn-udp]
+codegen-units = 1
+
+[profile.release.package.bytes]
+codegen-units = 1
+
+[profile.release.package.memchr]
+codegen-units = 1

@@ -1,0 +1,17 @@
+mode = "file-watch"
+reuse_port = true
+listeners_per_addr = 0
+gateway_file = "/etc/nozdormu/gateway.toml"
+log_level = "warn"
+h3_congestion = "new-reno"
+tcp_notsent_lowat_bytes = 32768
+
+[features]
+waf = "off"
+cache_l1 = "off"
+cache_l2_nvme = "off"
+origin_shield = "off"
+auto_tls = "off"
+
+[cache]
+enabled = false

@@ -1,0 +1,27 @@
+{
+  "display_name": "nozdormu",
+  "language": "Rust",
+  "type": "infrastructure",
+  "engine": "nozdormu-edge",
+  "description": "Nozdormu pure-Rust edge gateway (tokio, hyper, rustls, aws-lc-rs, quinn, h3) with per-core SO_REUSEPORT workers, direct HTTP/1.1 + TLS ingress, native bounded revalidating static file serving (/static/* with .br/.gz sidecars and traversal defense), and in-process EdgeModule handlers (/baseline11, /baseline2, /json/{count}, /spec, /spec/headers) across HTTP/1.1, HTTP/2, and HTTP/3.",
+  "repo": "https://github.com/NozdormuCDN/nozdormu",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "json-tls",
+    "static-tls",
+    "baseline-h2",
+    "static-h2",
+    "baseline-h3",
+    "static-h3"
+  ],
+  "spec": [
+    "h1",
+    "h2",
+    "h3"
+  ],
+  "resilience": true,
+  "tls_check": true,
+  "maintainers": ["Jormungendr"]
+}
