@@ -34,10 +34,11 @@ public static class Project
                         .Add("json", ServiceResource.From<Json>().Serializers(JsonSerialization()).Add(CompressedContent.Default()))
                         .Add("delay", new DelayBuilder());
 
-        // async-db requires a configured Postgres (DATABASE_URL).
+        // async-db and fortunes require a configured Postgres (DATABASE_URL).
         if (Postgres.Enabled)
         {
-            app = app.AddService<AsyncDatabase>("async-db", serializers: JsonSerialization());
+            app = app.AddService<AsyncDatabase>("async-db", serializers: JsonSerialization())
+                     .AddService<Fortunes>("fortunes");
         }
 
         return app.AddStaticFiles()

@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Razor">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -6,6 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <Features>runtime-async=on</Features>
+    <!-- Compiles the templates, required by RazorSlices -->
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
   </PropertyGroup>
 
   <!-- Native AOT: https://genhttp.org/documentation/hosting/native-aot/ -->
@@ -33,6 +35,7 @@
     <PackageReference Include="GenHTTP.Modules.Layouting" Version="11.5.0" />
     <PackageReference Include="GenHTTP.Modules.Webservices" Version="11.5.0" />
     <PackageReference Include="GenHTTP.Modules.Websockets" Version="11.5.0" />
+    <PackageReference Include="RazorSlices" Version="0.12.2" />
   </ItemGroup>
 
   <!-- The ioxide version GenHTTP.Engine.Ioxide is built against, update them together -->

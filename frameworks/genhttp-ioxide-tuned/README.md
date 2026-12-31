@@ -9,6 +9,10 @@ The endpoints are the ones of `genhttp-ioxide`, see its README for the routes an
 implemented. Native AOT has no reflection based serialization, so the JSON types are listed in a
 `JsonSerializerContext` (`Model.cs`), and `/async-db` returns a named type instead of an anonymous one.
 
+`/fortunes` is only served by this entry. The page is a Razor template (`Templates/FortunesPage.cshtml`),
+compiled at build time by [RazorSlices](https://github.com/DamianEdwards/RazorSlices), which works with
+Native AOT, and rendered straight into the response buffer.
+
 ## Settings other than the defaults
 
 | Setting | Why |

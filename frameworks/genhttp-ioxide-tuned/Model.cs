@@ -28,6 +28,8 @@ public sealed class ProcessedItem
     public long Total { get; set; }
 }
 
+public sealed record Fortune(int Id, string Message);
+
 public sealed class RatingInfo
 {
     public int Score { get; set; }

@@ -35,6 +35,7 @@
     "baseline-h3",
     "8gbit",
     "async-db",
+    "fortunes",
     "echo-ws",
     "echo-ws-pipeline",
     "echo-ws-limited"
