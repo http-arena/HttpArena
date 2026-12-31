@@ -12,6 +12,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 
 MENU = [
@@ -181,6 +182,25 @@ def main():
                 _, carry = recv_resp(s, carry)
                 idx += 1
             s.close()
+        # Exercise concurrent varied keep-alive connections so PGO profiles
+        # multi-CQE batch draining in the event loop alongside sequential traffic.
+        def conc_worker(tid):
+            w_idx = tid * 17
+            for r_i in range(12):
+                n_req = conn_lens[(r_i + tid) % len(conn_lens)]
+                cs = socket.create_connection(("127.0.0.1", 8080), 5.0)
+                cs.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                c_carry = b""
+                for _ in range(n_req):
+                    cs.sendall(reqs[w_idx % len(reqs)])
+                    _, c_carry = recv_resp(cs, c_carry)
+                    w_idx += 1
+                cs.close()
+        threads = [threading.Thread(target=conc_worker, args=(t,)) for t in range(16)]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
         # Exercise pipelined requests
         s = socket.create_connection(("127.0.0.1", 8080), 5.0)
         s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
