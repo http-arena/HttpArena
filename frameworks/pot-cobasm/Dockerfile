@@ -1,1 +1,1 @@
-FROM ghcr.io/cobolverse/pot-cobasm@sha256:d3a0d51e735d0eb00b0563812d853b13d669d0e4ff3659305f9a2f74e4760381
+FROM ghcr.io/cobolverse/pot-cobasm@sha256:6d3a10ed57d3dc7d9d2778f26edec1201dc81b063e6003381de06db587534805
