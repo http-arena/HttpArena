@@ -1,0 +1,45 @@
+{
+  "display_name": "genhttp-ioxide-tuned",
+  "language": "C#",
+  "type": "emerging",
+  "mode": "tuned",
+  "completeness": {
+    "routing": true,
+    "middleware": true,
+    "request": true,
+    "response": true
+  },
+  "engine": "ioxide",
+  "description": "GenHTTP, the modular C# web server, on its ioxide engine (io_uring, thread per core), compiled ahead of time with .NET Native AOT for x86-64-v3 and with the garbage collector set up for throughput. The application is the one of the genhttp-ioxide entry.",
+  "repo": "https://github.com/Kaliumhexacyanoferrat/GenHTTP",
+  "website": "https://genhttp.org/documentation/server/engines/ioxide/",
+  "enabled": true,
+  "spec": ["h1", "h2", "h3", "ws"],
+  "tests": [
+    "baseline",
+    "async",
+    "latency-1m",
+    "connections-1m",
+    "latency-10k",
+    "limited-conn",
+    "uneven-con",
+    "json",
+    "json-comp",
+    "json-tls",
+    "static-tls",
+    "baseline-h2c",
+    "json-h2c",
+    "baseline-h2",
+    "static-h2",
+    "static-h3",
+    "baseline-h3",
+    "8gbit",
+    "async-db",
+    "echo-ws",
+    "echo-ws-pipeline",
+    "echo-ws-limited"
+  ],
+  "maintainers": [
+    "MDA2AV"
+  ]
+}
