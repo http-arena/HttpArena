@@ -10,6 +10,8 @@ public class AsyncDatabase
     [ResourceMethod]
     public async Task<ListWithCount<object>> Compute(int min = 10, int max = 50, int limit = 50)
     {
+        limit = Math.Clamp(limit, 1, 50);
+
         var pool = Postgres.Pool;
 
         if (pool == null)

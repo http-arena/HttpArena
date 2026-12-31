@@ -15,6 +15,8 @@ public class AsyncDatabase
     [ResourceMethod]
     public async Task<ListWithCount<object>> Compute(int min = 10, int max = 50, int limit = 50)
     {
+        limit = Math.Clamp(limit, 1, 50);
+
         var items = new List<object>(limit);
 
         // min/max/limit are int-typed (query-bound), so inline interpolation is injection-safe and
