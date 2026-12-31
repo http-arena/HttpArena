@@ -477,7 +477,10 @@ int main() {
     bh_http::ServerConfig config;
     config.host = "0.0.0.0";
     config.port = 8080;
-    // Standard mode uses framework defaults for I/O buffers and coroutine queues.
+    // Deployment sizing for the entry: bound initial connection memory and
+    // provide worker coroutine capacity for concurrent requests.
+    config.initialReadBufferBytes = 512;
+    config.coroutinesPerWorker = 2048;
     config.tlsBackend = bh_net::TlsBackend::OpenSSL;
 
     if (!pin.io.empty()) {

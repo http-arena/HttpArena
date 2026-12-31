@@ -22,8 +22,10 @@ This is the Standard entry. A separate Tuned entry may be submitted later.
 - `CompressionConfig::level = 5` (the addon default; ISA-L level 1) for the
   `json-comp` middleware.
 - Framework and application use Release LTO/IPO, without PGO or the framework's
-  optional tuned ISA feature. I/O buffer and coroutine queue sizes retain their
-  framework defaults.
+  optional tuned ISA feature. The application sets `initialReadBufferBytes = 512`
+  and `coroutinesPerWorker = 2048` as deployment sizing for the workload.
+  Both are explicit non-default settings, retained for operational viability;
+  Standard classification of these settings is for maintainers to confirm.
 - One HTTP I/O thread per allowed logical CPU (`CpuPinPlan` in `main.cpp`),
   all HTTP/1.1 routes on `Dispatch::Inline`,
   JSON `Layout::Http` header-reserved responses and `/echo` via
@@ -103,7 +105,9 @@ Vcpkg itself is pinned to release tag `2026.10.16` via `VCPKG_REF`.
   `/echo` uses `Response::setOwnedBody(req.shareBody())`: a detached parser
   body owner is transferred to the response without copying, while small or
   chunked bodies fall back to a pooled snapshot.
-- **Coroutine queue sizing:** the framework default is retained.
+- **Coroutine capacity:** `ServerConfig::coroutinesPerWorker = 2048` (framework
+  default: 4) provides capacity for concurrent work rather than rejecting
+  requests when worker-dispatched routes are busy.
 - **All-inline dispatch:** every H1 route is registered with the documented
   `Dispatch::Inline` option — `/baseline11` GET/POST, `/json/{count}`
   (including the compression middleware), `POST /json`, `/echo`, and the async
@@ -136,8 +140,10 @@ Vcpkg itself is pinned to release tag `2026.10.16` via `VCPKG_REF`.
     this beat the previous "I/O primary + Worker SMT sibling" mirror plan on
     both profiles: `baseline` 470K vs 301–351K req/s (+34–56%) and `json-comp`
     47–54K vs 37.5–39.9K req/s (+25–44%).
-- Body limits, socket options and initial read buffer sizes use framework defaults.
-  Thread counts follow the CPU plan above when topology information is available.
+- Body limits and socket options use framework defaults. The initial read buffer
+  is explicitly set to 512 bytes (framework default: 1024 bytes including the
+  reserved prefix) for memory sizing under high connection counts. Thread counts
+  follow the CPU plan above when topology information is available.
 
 ## Not subscribed yet
 
