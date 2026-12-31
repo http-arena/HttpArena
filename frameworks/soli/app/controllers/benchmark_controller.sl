@@ -80,22 +80,21 @@ class BenchmarkController < Controller
     }
   end
 
+  # Reverses every array of the document, then rotates it right by k places.
   def _reorder(node, k)
-    if type(node) == "array"
-      if node.length < 2
-        return node.map { |child| @_reorder(child, k) }
+    if node.is_a?("hash")
+      return node.transform_values do |child|
+        child.is_a?("hash") || child.is_a?("array") ? @_reorder(child, k) : child
       end
-
-      reversed = node.reverse.map { |child| @_reorder(child, k) }
-      shift = k % node.length
-      return reversed if shift == 0
-
-      return reversed.drop(node.length - shift) + reversed.take(node.length - shift)
-    end
-    if type(node) == "hash"
-      return node.transform_values { |child| @_reorder(child, k) }
     end
 
-    node
+    return node unless node.is_a?("array")
+
+    items = node.map do |child|
+      child.is_a?("hash") || child.is_a?("array") ? @_reorder(child, k) : child
+    end
+    return items if items.length < 2
+
+    items.reverse.rotate(-(k % items.length))
   end
 end
