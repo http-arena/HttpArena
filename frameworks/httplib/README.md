@@ -21,24 +21,23 @@ APIs.
 - `WS /ws` echoes text/binary frames with their original opcode.
 
 The framework is pinned in the `Dockerfile` to commit
-`8fb91a7b7d5a16e25845e1f207e0c8c49f8babf2`, fetched at image build time. It includes a
-Beast-free HTTP/WebSocket stack: llhttp-based client and server parsing with a private
-message/serializer and zero-copy server request bodies, a self-written RFC 6455 WebSocket
-implementation with batched outbound writes, tagged-union body/compressor dispatch, and an
-accept topology unified across platforms as one listener per worker core with each core
-accepting on its own thread (Linux uses `SO_REUSEPORT` with per-core CPU pinning).
-Request/response objects are reused
-per connection, header values stream directly into arena-backed field entries with static
-standard header names, the read buffer is borrowed on demand and released while idle, and the
-timeout wheel is single-threaded per core with lock-free session lists. The pinned tree also
-includes runtime-config snapshots, vector-backed query parameters, and lazy decoded path
-segments, plus compile-time table lookup for standard header/status/method names, in-place
-header overwrite, zero-allocation routing misses with reused path-parameter containers, and
-removal of Boost string-algorithm dependencies from the hot path. This revision also includes
-the protocol-exchange layer refactor separating HTTP/1 protocol handling from the
-protocol-agnostic server and client layers. `boost-beast` is not
-installed by the `Dockerfile`, verifying that the pinned
-framework builds without Boost.Beast. Dependencies are pinned through vcpkg commit
+`8e28e39a8aaf4bce5c9d3c87d63116be6d31419d`, fetched at image build time. It includes a
+Beast-free HTTP/WebSocket stack: picohttpparser-based client and server head parsing with a
+private chunked decoder, message/serializer and zero-copy server request bodies, a self-written
+RFC 6455 WebSocket implementation with batched outbound writes, tagged-union body/compressor
+dispatch, and an accept topology unified across platforms as one listener per worker core with
+each core accepting on its own thread (Linux uses `SO_REUSEPORT` with per-core CPU pinning).
+Request/response objects are reused per connection, headers are stored as owned arena-backed
+field entries with static standard header names (header values no longer borrow from the read
+buffer), the read buffer is released while idle, and the timeout wheel is single-threaded per
+core with lock-free session lists. The pinned tree also includes runtime-config snapshots,
+vector-backed query parameters, and lazy decoded path segments, plus compile-time table lookup
+for standard header/status/method names, in-place header overwrite, zero-allocation routing
+misses with reused path-parameter containers, and removal of Boost string-algorithm
+dependencies from the hot path. This revision also includes the protocol-exchange layer refactor
+separating HTTP/1 protocol handling from the protocol-agnostic server and client layers.
+`boost-beast` is not installed by the `Dockerfile`, verifying that the pinned framework builds
+without Boost.Beast. Dependencies are pinned through vcpkg commit
 `84bab45d415d22042bd0b9081aea57f362da3f35`.
 
 ## Standard-mode note

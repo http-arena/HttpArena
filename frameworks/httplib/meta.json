@@ -9,8 +9,8 @@
     "request": true,
     "response": true
   },
-  "engine": "Boost.Asio / llhttp",
-  "description": "C++23 coroutine HTTP/1.1 and WebSocket server on Boost.Asio/llhttp, with Boost.JSON serialization, OpenSSL TLS, and built-in gzip/Brotli response compression.",
+  "engine": "Boost.Asio / picohttpparser",
+  "description": "C++23 coroutine HTTP/1.1 and WebSocket server on Boost.Asio/picohttpparser, with Boost.JSON serialization, OpenSSL TLS, and built-in gzip/Brotli response compression.",
   "repo": "https://github.com/yansong1221/httplib",
   "enabled": true,
   "tests": [
