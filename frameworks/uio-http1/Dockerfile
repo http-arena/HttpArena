@@ -3,7 +3,7 @@ WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
 COPY main.go fortunes_templ.go ./
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o server .
+RUN CGO_ENABLED=0 GOOS=linux GOAMD64=v3 go build -trimpath -ldflags="-s -w" -o server .
 
 FROM scratch
 COPY --from=build /app/server /server

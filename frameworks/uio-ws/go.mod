@@ -1,8 +1,8 @@
 module httparena/uio-ws
 
-go 1.26.0
+go 1.27.0
 
-require github.com/urpc/uio v1.11.1
+require github.com/urpc/uio v1.12.0
 
 require (
 	github.com/klauspost/compress v1.20.5 // indirect

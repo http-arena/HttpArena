@@ -11,11 +11,10 @@ import (
 	"crypto/tls"
 	"encoding/binary"
 	"encoding/json"
-	"encoding/json/jsontext"
-	jsonv2 "encoding/json/v2"
 	"errors"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -36,6 +35,7 @@ import (
 	"github.com/urpc/uio"
 	"github.com/urpc/uio/uhttp"
 	"github.com/urpc/uio/uhttp/middleware"
+	"github.com/urpc/uio/uhttp/ujson"
 	"github.com/urpc/uio/utls"
 )
 
@@ -116,6 +116,7 @@ func newHandler() *uhttp.ServeMux {
 	mux.HandleFunc("GET /pipeline", pipeline)
 	mux.HandleFunc("POST /echo", echoBody)
 	mux.HandleFunc("GET /delay/{ms}", delay)
+	mux.HandleFunc("POST /json", jsonDynamic)
 	mux.Handle("GET /json/{count}", compressJSON(uhttp.HandlerFunc(jsonItems)))
 	mux.HandleFunc("GET /static/{name}", staticFile)
 	mux.HandleFunc("GET /async-db", asyncDb)
@@ -130,15 +131,8 @@ func newHandler() *uhttp.ServeMux {
 	mux.HandleFunc("GET /spec/headers", specHeaders)
 	mux.HandleFunc("POST /spec/headers", specHeaders)
 
-	// RFC 9112 §3.2.4 asterisk-form ("OPTIONS *") is not an origin-form path;
-	// ServeMux skips path canonicalization for it and delegates to NotFound.
-	mux.NotFound = uhttp.HandlerFunc(func(w uhttp.ResponseWriter, r *uhttp.Request) {
-		if r.Method == uhttp.MethodOptions && string(r.URI.Path) == "*" {
-			specOptions(w, r)
-			return
-		}
-		w.WriteHeader(uhttp.StatusNotFound)
-	})
+	// RFC 9112 §3.2.4 asterisk-form ("OPTIONS *") route for /spec Allow check.
+	mux.HandleFunc("OPTIONS *", specOptions)
 
 	return mux
 }
@@ -205,13 +199,47 @@ func writeSum(w uhttp.ResponseWriter, sum int, head bool) {
 	sumBufPool.Put(bp)
 }
 
+func parseTrimmedInt(b []byte) (int, bool) {
+	for len(b) > 0 && (b[0] == ' ' || b[0] == '\t' || b[0] == '\r' || b[0] == '\n') {
+		b = b[1:]
+	}
+	for len(b) > 0 && (b[len(b)-1] == ' ' || b[len(b)-1] == '\t' || b[len(b)-1] == '\r' || b[len(b)-1] == '\n') {
+		b = b[:len(b)-1]
+	}
+	if len(b) == 0 {
+		return 0, false
+	}
+	neg := false
+	if b[0] == '-' || b[0] == '+' {
+		neg = b[0] == '-'
+		b = b[1:]
+		if len(b) == 0 {
+			return 0, false
+		}
+	}
+	if len(b) > 18 {
+		return 0, false
+	}
+	var n int
+	for _, c := range b {
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		n = n*10 + int(c-'0')
+	}
+	if neg {
+		n = -n
+	}
+	return n, true
+}
+
 func baseline11(w uhttp.ResponseWriter, r *uhttp.Request) {
 	sum := atoiQuery(r, "a") + atoiQuery(r, "b")
 	if r.Method == uhttp.MethodPost {
 		bp := bodyBufs.Get().(*[]byte)
 		body, err := readAllInto((*bp)[:0], r.Body)
 		if err == nil && len(body) > 0 {
-			if n, aerr := strconv.Atoi(strings.TrimSpace(string(body))); aerr == nil {
+			if n, ok := parseTrimmedInt(body); ok {
 				sum += n
 			}
 		}
@@ -273,32 +301,79 @@ func delay(w uhttp.ResponseWriter, r *uhttp.Request) {
 		writeSum(w, 0, head)
 		return
 	}
+	dur := time.Duration(ms) * time.Millisecond
 	if !r.Chunked && r.ContentLength <= 0 {
 		if d, err := uhttp.Defer(w); err == nil {
-			time.AfterFunc(time.Duration(ms)*time.Millisecond, func() {
+			if d.AfterFunc(dur, func() {
 				writeSum(w, ms, head)
 				d.Complete()
-			})
+			}) {
+				return
+			}
+			time.Sleep(dur)
+			writeSum(w, ms, head)
+			d.Complete()
 			return
 		}
 	}
-	time.Sleep(time.Duration(ms) * time.Millisecond)
+	time.Sleep(dur)
 	writeSum(w, ms, head)
 }
 
-// ---------- json-comp and json-tls ----------
+// ---------- json, json-comp, and json-tls ----------
+
+func parseNonNegInt64(s string) (int64, bool) {
+	if len(s) == 0 || len(s) > 18 {
+		return 0, false
+	}
+	var n int64
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		n = n*10 + int64(c-'0')
+	}
+	return n, true
+}
+
+func jsonDynamic(w uhttp.ResponseWriter, r *uhttp.Request) {
+	k, ok := parseNonNegInt64(r.QueryValue("k"))
+	if !ok {
+		w.Header().Set("Connection", "close")
+		w.WriteHeader(uhttp.StatusBadRequest)
+		return
+	}
+	doc := ujson.Acquire()
+	defer ujson.Release(doc)
+	if err := ujson.Read(r, doc); err != nil {
+		if errors.Is(err, uhttp.ErrBodyTooLarge) || errors.Is(err, uhttp.ErrHeaderTooLarge) || errors.Is(err, uhttp.ErrBodyTimeout) {
+			writeBodyError(w, err)
+			return
+		}
+		w.WriteHeader(uhttp.StatusBadRequest)
+		return
+	}
+	doc.WalkArrays(func(elems []ujson.NodeID) {
+		if n := len(elems); n >= 2 {
+			rot := int(k % int64(n))
+			slices.Reverse(elems[:rot])
+			slices.Reverse(elems[rot:])
+		}
+	})
+	if err := ujson.Write(w, uhttp.StatusOK, doc); err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+	}
+}
 
 type jsonScratch struct {
 	seeded bool
 	items  [50]ProcessedItem
 	resp   ProcessResponse
-	buf    bytes.Buffer
 }
 
 var jsonScratchPool = sync.Pool{New: func() any {
-	s := &jsonScratch{}
-	s.buf.Grow(12 << 10)
-	return s
+	return &jsonScratch{}
 }}
 
 func jsonItems(w uhttp.ResponseWriter, r *uhttp.Request) {
@@ -345,22 +420,9 @@ func jsonItems(w uhttp.ResponseWriter, r *uhttp.Request) {
 
 	s.resp.Items = items
 	s.resp.Count = count
-	s.buf.Reset()
-	// MarshalWrite writes directly into the pre-grown *bytes.Buffer via
-	// jsontext's bytesBufferEncoderPool, avoiding encoding/json.Encoder's
-	// bufferedEncoderPool 4-strike evictions across rotating response sizes.
-	_ = jsonv2.MarshalWrite(&s.buf, &s.resp)
-	body := s.buf.Bytes()
-
-	h := w.Header()
-	h.Set("Content-Type", "application/json")
-	h.Set("Content-Length", strconv.Itoa(len(body)))
-	_, _ = w.Write(body)
-
+	_ = ujson.Write(w, uhttp.StatusOK, &s.resp)
 	s.resp.Items = nil
-	if s.buf.Cap() <= 64<<10 {
-		jsonScratchPool.Put(s)
-	}
+	jsonScratchPool.Put(s)
 }
 
 // ---------- static-tls ----------
@@ -675,14 +737,14 @@ var (
 )
 
 type dbItem struct {
-	ID       int            `json:"id"`
-	Name     string         `json:"name"`
-	Category string         `json:"category"`
-	Price    int            `json:"price"`
-	Quantity int            `json:"quantity"`
-	Active   bool           `json:"active"`
-	Tags     jsontext.Value `json:"tags"`
-	Rating   Rating         `json:"rating"`
+	ID       int             `json:"id"`
+	Name     string          `json:"name"`
+	Category string          `json:"category"`
+	Price    int             `json:"price"`
+	Quantity int             `json:"quantity"`
+	Active   bool            `json:"active"`
+	Tags     json.RawMessage `json:"tags"`
+	Rating   Rating          `json:"rating"`
 }
 
 type dbQueryScratch struct {
@@ -690,19 +752,16 @@ type dbQueryScratch struct {
 	arena     []byte
 	itemsResp itemsResponse
 	listResp  crudListResponse
-	buf       bytes.Buffer
 }
 
 var (
-	emptyTagsJSON = jsontext.Value("[]")
+	emptyTagsJSON = json.RawMessage("[]")
 	nullJSONBytes = []byte("null")
 	dbItemsPool   = sync.Pool{New: func() any {
-		sc := &dbQueryScratch{
+		return &dbQueryScratch{
 			items: make([]dbItem, 0, 64),
 			arena: make([]byte, 0, 16<<10),
 		}
-		sc.buf.Grow(16 << 10)
-		return sc
 	}}
 )
 
@@ -720,9 +779,7 @@ func putDBQueryScratch(sc *dbQueryScratch) {
 	} else {
 		sc.arena = sc.arena[:0]
 	}
-	if sc.buf.Cap() <= 256<<10 {
-		dbItemsPool.Put(sc)
-	}
+	dbItemsPool.Put(sc)
 }
 
 const (
@@ -956,36 +1013,13 @@ func clamp(v, lo, hi int) int {
 }
 
 func writeJSON(w uhttp.ResponseWriter, status int, v any) {
-	body, err := json.Marshal(v)
-	if err != nil {
+	if err := ujson.Write(w, status, v); err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
-		return
 	}
-	h := w.Header()
-	h.Set("Content-Type", "application/json")
-	h.Set("Content-Length", strconv.Itoa(len(body)))
-	w.WriteHeader(status)
-	_, _ = w.Write(body)
 }
 
 func dbContext() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), dbTimeout)
-}
-
-func writeScratchJSON(w uhttp.ResponseWriter, status int, sc *dbQueryScratch, v any) {
-	sc.buf.Reset()
-	if err := jsonv2.MarshalWrite(&sc.buf, v); err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-	body := sc.buf.Bytes()
-	h := w.Header()
-	h.Set("Content-Type", "application/json")
-	h.Set("Content-Length", strconv.Itoa(len(body)))
-	if status != http.StatusOK {
-		w.WriteHeader(status)
-	}
-	_, _ = w.Write(body)
 }
 
 type itemsResponse struct {
@@ -993,13 +1027,15 @@ type itemsResponse struct {
 	Count int      `json:"count"`
 }
 
-const emptyItems = `{"items":[],"count":0}`
+var emptyItemsResp = &itemsResponse{Items: []dbItem{}, Count: 0}
 
 func writeEmptyItems(w uhttp.ResponseWriter) {
-	h := w.Header()
-	h.Set("Content-Type", "application/json")
-	h.Set("Content-Length", strconv.Itoa(len(emptyItems)))
-	_, _ = w.WriteString(emptyItems)
+	writeJSON(w, http.StatusOK, emptyItemsResp)
+}
+
+func isDBUnreachable(err error) bool {
+	var opErr *net.OpError
+	return errors.As(err, &opErr) && opErr.Op == "dial"
 }
 
 func asyncDb(w uhttp.ResponseWriter, r *uhttp.Request) {
@@ -1031,11 +1067,15 @@ func serveAsyncDb(w uhttp.ResponseWriter, ctx context.Context, p *pgxpool.Pool, 
 		minPrice, maxPrice, limit)
 	if err != nil {
 		putDBQueryScratch(sc)
-		writeEmptyItems(w)
+		if isDBUnreachable(err) {
+			writeEmptyItems(w)
+		} else {
+			dbQueryFailed(w)
+		}
 		return
 	}
 	sc.itemsResp = itemsResponse{Items: items, Count: len(items)}
-	writeScratchJSON(w, http.StatusOK, sc, &sc.itemsResp)
+	writeJSON(w, http.StatusOK, &sc.itemsResp)
 	putDBQueryScratch(sc)
 }
 
@@ -1201,12 +1241,23 @@ type crudUpdateResponse struct {
 	Quantity int    `json:"quantity"`
 }
 
+type jsonErrorResponse struct {
+	Error string `json:"error"`
+}
+
+var (
+	errDBUnavailable = &jsonErrorResponse{Error: "DB not available"}
+	errQueryFailed   = &jsonErrorResponse{Error: "query failed"}
+	errInsertFailed  = &jsonErrorResponse{Error: "insert failed"}
+	errUpdateFailed  = &jsonErrorResponse{Error: "update failed"}
+)
+
 func dbUnavailable(w uhttp.ResponseWriter) {
-	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "DB not available"})
+	writeJSON(w, http.StatusInternalServerError, errDBUnavailable)
 }
 
 func dbQueryFailed(w uhttp.ResponseWriter) {
-	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "query failed"})
+	writeJSON(w, http.StatusInternalServerError, errQueryFailed)
 }
 
 func crudList(w uhttp.ResponseWriter, r *uhttp.Request) {
@@ -1236,7 +1287,7 @@ func crudList(w uhttp.ResponseWriter, r *uhttp.Request) {
 		return
 	}
 	sc.listResp = crudListResponse{Items: items, Total: len(items), Page: page, Limit: limit}
-	writeScratchJSON(w, http.StatusOK, sc, &sc.listResp)
+	writeJSON(w, http.StatusOK, &sc.listResp)
 	putDBQueryScratch(sc)
 }
 
@@ -1250,11 +1301,7 @@ type crudBody struct {
 
 func readCrudBody(r *uhttp.Request) (crudBody, error) {
 	var b crudBody
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		return b, err
-	}
-	err = json.Unmarshal(body, &b)
+	err := ujson.Read(r, &b)
 	return b, err
 }
 
@@ -1266,7 +1313,7 @@ func crudCreate(w uhttp.ResponseWriter, r *uhttp.Request) {
 	}
 	b, err := readCrudBody(r)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "insert failed"})
+		writeJSON(w, http.StatusInternalServerError, errInsertFailed)
 		return
 	}
 	if b.Name == "" {
@@ -1284,13 +1331,13 @@ func crudCreate(w uhttp.ResponseWriter, r *uhttp.Request) {
 		 ON CONFLICT (id) DO UPDATE SET name = $2, price = $4, quantity = $5 RETURNING id`,
 		b.ID, b.Name, b.Category, b.Price, b.Quantity).Scan(&id)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "insert failed"})
+		writeJSON(w, http.StatusInternalServerError, errInsertFailed)
 		return
 	}
 	if rdb != nil {
 		rdb.Del(ctx, "crud:"+strconv.Itoa(id))
 	}
-	writeJSON(w, http.StatusCreated, crudItemResponse{
+	writeJSON(w, http.StatusCreated, &crudItemResponse{
 		ID: id, Name: b.Name, Category: b.Category, Price: b.Price, Quantity: b.Quantity,
 	})
 }
@@ -1331,15 +1378,19 @@ func crudRead(w uhttp.ResponseWriter, r *uhttp.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
-	body, err := json.Marshal(items[0])
+	if rdb == nil {
+		w.Header().Set("X-Cache", "MISS")
+		writeJSON(w, http.StatusOK, &items[0])
+		putDBQueryScratch(sc)
+		return
+	}
+	body, err := json.Marshal(&items[0])
 	putDBQueryScratch(sc)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	if rdb != nil {
-		rdb.Set(ctx, key, body, crudTTL)
-	}
+	rdb.Set(ctx, key, body, crudTTL)
 	h := w.Header()
 	h.Set("Content-Type", "application/json")
 	h.Set("Content-Length", strconv.Itoa(len(body)))
@@ -1360,7 +1411,7 @@ func crudUpdate(w uhttp.ResponseWriter, r *uhttp.Request) {
 	}
 	b, err := readCrudBody(r)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "update failed"})
+		writeJSON(w, http.StatusInternalServerError, errUpdateFailed)
 		return
 	}
 	if b.Name == "" {
@@ -1372,7 +1423,7 @@ func crudUpdate(w uhttp.ResponseWriter, r *uhttp.Request) {
 		"UPDATE items SET name = $1, price = $2, quantity = $3 WHERE id = $4",
 		b.Name, b.Price, b.Quantity, id)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "update failed"})
+		writeJSON(w, http.StatusInternalServerError, errUpdateFailed)
 		return
 	}
 	if tag.RowsAffected() == 0 {
@@ -1382,7 +1433,7 @@ func crudUpdate(w uhttp.ResponseWriter, r *uhttp.Request) {
 	if rdb != nil {
 		rdb.Del(ctx, "crud:"+strconv.Itoa(id))
 	}
-	writeJSON(w, http.StatusOK, crudUpdateResponse{ID: id, Name: b.Name, Price: b.Price, Quantity: b.Quantity})
+	writeJSON(w, http.StatusOK, &crudUpdateResponse{ID: id, Name: b.Name, Price: b.Price, Quantity: b.Quantity})
 }
 
 // ---------- TLS configuration and live certificate rotation ----------
