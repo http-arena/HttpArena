@@ -60,6 +60,14 @@
       <artifactId>protobuf-java</artifactId>
       <version>${version.protobuf}</version>
     </dependency>
+    <!-- TLS provider: BoringSSL-backed JSSE, registered at startup by Main so the
+         framework's SSLContext.getInstance("TLS") resolves to it. Entry-side only;
+         the wastnet framework itself stays zero-dependency. -->
+    <dependency>
+      <groupId>org.conscrypt</groupId>
+      <artifactId>conscrypt-openjdk-uber</artifactId>
+      <version>2.10.0</version>
+    </dependency>
   </dependencies>
 
   <build>

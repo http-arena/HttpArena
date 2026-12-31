@@ -10,8 +10,10 @@ import io.github.wycst.wastnet.http.HttpOptions;
 import io.github.wycst.wastnet.http.annotation.AnnotationRouterHandler;
 import io.github.wycst.wastnet.http.h2.grpc.Marshaller;
 import io.github.wycst.wastnet.http.handler.HttpResourceRoute;
-import io.github.wycst.wastnet.socket.conf.SocketOptions;
 import io.github.wycst.wastnet.socket.tcp.NioConfig;
+import org.conscrypt.Conscrypt;
+
+import java.security.Security;
 
 /**
  * HttpArena entry point.
@@ -27,17 +29,26 @@ import io.github.wycst.wastnet.socket.tcp.NioConfig;
  * Each listener gets its own {@link NioConfig}: the application-protocol list lives on
  * the config, so a shared instance would let the last listener's ALPN overwrite the
  * others'. Only one port carries load at a time, so each one keeps a full worker pool.
+ * <p>
+ * Every listener enables SO_REUSEPORT: each worker thread owns its own listening socket
+ * and accepts inline, so the kernel spreads connections across workers with no
+ * cross-thread accept handoff (see README). TLS runs through Conscrypt, a BoringSSL-backed
+ * JSSE provider registered at startup (entry-side dependency only; the framework's own
+ * source and dependency list are unchanged; falls back to the JDK provider when the
+ * platform lacks a matching native library).
  */
 public final class Main {
- 
+
     // Just triggering Docker rebuild for each modification (pulling remote snapshots in real-time)
-    static final String version = "6";
+    static final String version = "7";
 
     private static final String CERT_FILE = "/certs/server.crt";
     private static final String KEY_FILE = "/certs/server.key";
     private static final String STATIC_DIR = "/data/static";
 
     public static void main(String[] args) {
+        enableConscrypt();
+
         AnnotationRouterHandler router = new AnnotationRouterHandler()
                 .messageConverter(new JsonMessageConverter())
                 .grpcEnabled(true)
@@ -94,7 +105,21 @@ public final class Main {
         };
     }
 
+    /**
+     * TLS runs on Conscrypt, a BoringSSL-backed JSSE provider registered at the highest
+     * priority so the framework's SSLContext.getInstance("TLS") resolves to it; if the
+     * platform cannot load its native library, the JDK provider is used instead.
+     */
+    private static void enableConscrypt() {
+        try {
+            Security.insertProviderAt(Conscrypt.newProvider(), 1);
+        } catch (Throwable e) {
+            System.err.println("Conscrypt unavailable, falling back to the JDK TLS provider: " + e);
+        }
+    }
+
     private static NioConfig config() {
+        // SO_REUSEPORT: every worker owns a listening socket and accepts inline, no cross-worker handoff.
         return new NioConfig().testMode().soReusePort(true); // testMode includes HTTP/1.1 pipelining
     }
 }
