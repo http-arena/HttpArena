@@ -1,0 +1,17 @@
+{
+  "display_name": "paura",
+  "language": "Blood",
+  "type": "experimental",
+  "mode": "tuned",
+  "engine": "epoll",
+  "completeness": { "routing": true, "middleware": true, "request": true, "response": true },
+  "description": "HTTP/1.1 framework written in Blood, with ideas from uWebSockets: one epoll loop per CPU, answers sent in batches, its own JSON and compression, TLS by OpenSSL. When the load is low the connections go to few workers.",
+  "repo": "https://github.com/nigrosimone/paura",
+  "enabled": true,
+  "tests": [
+    "baseline", "limited-conn", "async", "connections-1m",
+    "latency-10k", "latency-1m",
+    "json", "json-comp", "json-tls", "8gbit"
+  ],
+  "maintainers": ["nigrosimone"]
+}
