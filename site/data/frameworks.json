@@ -315,6 +315,14 @@
       "response": true
     }
   },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
   "beskar-websocket": {
     "dir": "beskar-websocket",
     "description": "High-performance WebSocket echo server built with Beskar.Networking.",
@@ -322,6 +330,20 @@
     "type": "emerging",
     "engine": "beskar",
     "mode": "standard"
+  },
+  "bh-http": {
+    "dir": "bh-http",
+    "description": "bh-http C++20 coroutine HTTP framework entry (HTTP/1.1, WebSocket) with a bundled trantor transport, per-logical-CPU SO_REUSEPORT I/O threads, all-inline H1 dispatch, yyjson JSON with header-reserved serialization, OpenSSL TLS, Intel ISA-L gzip, and production Release builds with IPO/LTO (no PGO).",
+    "repo": "https://github.com/myinter/bh-http",
+    "type": "experimental",
+    "engine": "trantor",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
   },
   "bjoern": {
     "dir": "bjoern",
