@@ -1,0 +1,15 @@
+namespace arena
+
+pub fn main() {
+    provide { std.sys.Host, paura.Kernel, std.tasks.PoolTasks } {
+        let set = paura.Settings { port: 8080 }
+        // TLS on 8081 when the certificate is mounted.
+        if (std.sys.Fs.read("/certs/server.crt") catch { _ => [] }).len() != 0 {
+            set.tls_port = 8081
+            set.cert = "/certs/server.crt"
+            set.key = "/certs/server.key"
+        }
+        let items = load("/data/dataset.json")
+        paura.run(set) { build(items) }
+    }
+}

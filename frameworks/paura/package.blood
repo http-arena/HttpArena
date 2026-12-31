@@ -1,0 +1,14 @@
+/// The HttpArena entry on `paura`: routes and handlers only.
+Package {
+    name: "arena"
+    version: "0.1.0"
+    src: "src"
+    entry: "arena.main"
+    toolchain: "0.0.28"
+    deps: [Dep {
+        name: "paura"
+        source: .Git { url: "https://github.com/nigrosimone/paura.git", rev: "f6881f015cbbf2397d723986d957171003cf747d" }
+        caps: [.Clock, .Net, .Process, .Scheduler, .Stdio]
+        allow_ffi: true
+    }]
+}

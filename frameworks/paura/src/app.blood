@@ -1,0 +1,76 @@
+/// The endpoints, on paura.
+namespace arena
+
+@derive(std.Json, paura.ToJson) struct Rating { score: i64, count: i64 }
+@derive(std.Json, paura.ToJson) struct Item {
+    id: i64, name: str, category: str, price: i64, quantity: i64, active: bool, tags: Vec<str>, rating: Rating, total: i64 = 0,
+}
+@derive(paura.ToJson) struct Page { items: [Item], count: u64 }
+
+/// Each worker has its own rows, so a request writes its totals in them.
+priv struct State { items: Vec<Item>, doc: paura.Doc, later: paura.Later }
+
+/// The sum of `a`, `b` and the body's number.
+@overflow(wrap)
+priv fn baseline(mut c: paura.Ctx, mut _s: State) {
+    let sum = (c.query_int("a") ?? 0) + (c.query_int("b") ?? 0)
+    if c.method() == paura.Method.Post { sum += c.body_int() ?? 0 }
+    c.write_int(sum)
+}
+
+/// The first `count` items, each with its total.
+@overflow(wrap)
+priv fn page(mut c: paura.Ctx, mut s: State) {
+    let n = c.param_int(0) ?? 0i64 - 1
+    if n < 0 { c.status(400); return }
+    let m = c.query_int("m") ?? 1
+    let count = if n.to_u64() < s.items.len() { n.to_u64() } else { s.items.len() }
+    for i in 0..count { s.items[i].total = s.items[i].price * s.items[i].quantity * m }
+    c.json(Page { items: s.items[0..count], count })
+}
+
+/// Sends the document back with every list reversed and then turned right by `k` places: the same
+/// as its first `k` items and the others, each part reversed where it is.
+@overflow(wrap)
+priv fn turn(mut c: paura.Ctx, mut s: State) {
+    if !c.read_json(mut s.doc) { c.status(400); c.write("not JSON"); return }
+    let k = (c.query_int("k") ?? 0).to_u64()
+    for i in 0..s.doc.lists() {
+        let n = s.doc.list_len(i)
+        let first = if k < n { k } else { (k.to_u32() % n.to_u32()).to_u64() }
+        s.doc.reverse(i, 0, first)
+        s.doc.reverse(i, first, n)
+    }
+    c.write_json(s.doc)
+}
+
+/// Answers with the number in the path, that many milliseconds later.
+priv fn delay(mut c: paura.Ctx, mut s: State) {
+    let ms = c.param_int(0) ?? 0i64 - 1
+    if ms < 0 { c.status(400); return }
+    c.wait(ms, s.later, ms)
+}
+priv fn delayed(mut c: paura.Ctx, mut _s: State, ms: i64) { c.write_int(ms) }
+
+priv fn echo(mut c: paura.Ctx, mut _s: State) {
+    c.content(paura.Kind.Bytes)
+    c.write_body()
+}
+
+priv fn load(path: str) -> Vec<Item> needs { std.sys.Fs } {
+    let raw: Vec<u8> = std.sys.Fs.read(path) catch { _ => return [] }
+    std.json.decode_bytes<Vec<Item>>(raw) catch { _ => [] }
+}
+
+priv fn build(items: Vec<Item>) -> (paura.App<State>, State) {
+    let app: paura.App<State> = paura.App.new<State>()
+    app.get("/baseline11", baseline)
+    app.post("/baseline11", baseline)
+    app.get("/json/{count}", page)
+    app.post("/json", turn)
+    app.get("/delay/{ms}", delay)
+    app.post("/echo", echo)
+    let later = app.later(delayed)
+    app.use_after(paura.compress)
+    (move app, State { items: items.clone(), doc: paura.Doc.new(), later })
+}
