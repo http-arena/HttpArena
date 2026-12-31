@@ -3,52 +3,41 @@
 Entry for [bh-http](https://github.com/myinter/bh-http), a C++20 coroutine
 HTTP framework. The benchmark service is the small application in `main.cpp`;
 the framework source and its vcpkg overlay ports are fetched from a pinned
-commit and built in the Dockerfile with two-stage PGO + LTO.
+release and overlay commit. The Dockerfile builds it in Release mode with LTO,
+without benchmark-trained PGO.
 
 ## Stack
 
 - **Language:** C++20
 - **Framework:** bh-http 0.1.52 (`ebf073cf9eb2d771097ae3b641cac5eaf9b7c332`)
 - **Engine:** trantor, bundled inside bh-http as its transport
-- **Build:** vcpkg installs the pinned overlay dependencies (`openssl`,
-  `isal`, `yyjson`, `zlib`, `bhcpphptoolkit`); bh-http is built from the pinned
-  source in two passes: an instrumented `-fprofile-generate` build trained by
-  `pgo_train.py`, then a final `-fprofile-use` + LTO release build with
-  `-march=x86-64-v3`. `vcpkg.json` records the entry manifest.
+- **Build:** vcpkg installs dependencies (`openssl`, `isal`, `yyjson`,
+  `zlib`, `bhcpphptoolkit`) using the pinned overlay for BHCppHPToolKit; the
+  published bh-http source is built directly from its released commit.
+  `vcpkg.json` records the framework features.
 
 ## Configuration and build settings
 
-This is the single merged entry: the tuned-style configuration is used as the
-default profile for the application, because the general framework default
-thread plan targets mixed Internet services while this entry is all-inline.
+This is the Standard entry. A separate Tuned entry may be submitted later.
 - `CompressionConfig::level = 5` (the addon default; ISA-L level 1) for the
   `json-comp` middleware.
-- Framework release build uses `-march=x86-64-v3`, LTO and PGO
-  (`BH_HTTP_ENABLE_PGO=ON`, `BH_HTTP_PGO_PROFILE=/pgo`); the application
-  target also uses `-march=x86-64-v3`, LTO/IPO and `-fprofile-use=/pgo` when
-  the profile directory is present (`CMakeLists.txt`). `pgo_train.py` trains
-  plain HTTP, TLS, JSON/gzip, echo and WebSocket routes during the Docker build.
+- Framework and application use Release LTO/IPO, without PGO or the framework's
+  optional tuned ISA feature. I/O buffer and coroutine queue sizes retain their
+  framework defaults.
 - One HTTP I/O thread per allowed logical CPU (`CpuPinPlan` in `main.cpp`),
-  all HTTP/1.1 routes on `Dispatch::Inline`, `initialReadBufferBytes = 512`,
+  all HTTP/1.1 routes on `Dispatch::Inline`,
   JSON `Layout::Http` header-reserved responses and `/echo` via
   `Response::setOwnedBody(req.shareBody())`.
 
 ## Updating bh-http
 
-The version is pinned in one place: `ARG BH_HTTP_REF` in the `Dockerfile`,
-which is the bh-http repo commit whose `ports/` directory supplies vcpkg's
-overlay ports. It currently points at `1cb2a0666b3566fb91e877f9b2ac53fccc5fca8e`
-("Update vcpkg overlay for bh-http 0.1.52"), whose
-`ports/bh-http/portfile.cmake` pins the framework commit
-`ebf073cf9eb2d771097ae3b641cac5eaf9b7c332` (tag `v0.1.52`); its
-`ports/bhcpphptoolkit` pins BHCppHPToolKit 0.2.45
-(`169c3de492e65927ad05934b814adaeca00409df`).
-
-To upgrade bh-http, bump `BH_HTTP_REF` to the newer "Update vcpkg overlay"
-commit on the bh-http repo (each release is followed by one such commit). The
-framework source and overlay ports are fetched at that exact commit during the
-Docker build and are not copied into the entry. vcpkg itself is pinned to
-release tag `2026.10.16` via `VCPKG_REF`.
+The Dockerfile pins the published bh-http release with `BH_HTTP_REF`
+(`ebf073cf9eb2d771097ae3b641cac5eaf9b7c332`, v0.1.52) and its corresponding
+vcpkg overlay with `BH_HTTP_OVERLAY_REF`
+(`1cb2a0666b3566fb91e877f9b2ac53fccc5fca8e`), which pins BHCppHPToolKit
+0.2.45 (`169c3de492e65927ad05934b814adaeca00409df`).
+To upgrade, update both pins to the next released source and its matching overlay.
+Vcpkg itself is pinned to release tag `2026.10.16` via `VCPKG_REF`.
 
 ## Endpoints
 
@@ -75,12 +64,9 @@ release tag `2026.10.16` via `VCPKG_REF`.
 - **TLS listener:** when `/certs/server.crt` and `/certs/server.key` are
   mounted, an extra listener on `:8081` is added to the same `Server` with
   `Server::listen(HttpListenerConfig)`, sharing the runtime's I/O, worker
-  and blocking thread pools. v0.1.52 defaults are kept: `tlsBackend =
-  bh_net::TlsBackend::Auto` prefers picotls TLS 1.3 (libcrypto) on static POSIX
-  listeners with OpenSSL TLS 1.2 fallback, and `tlsEnableKtls = true` requests
-  kTLS only after the accepted flow confirms NIC TLS offload in both directions
-  (otherwise userspace TLS is used; local OrbStack has no TLS ULP).
-  `tlsEnableSessionTickets = true`.
+  and blocking thread pools. This entry builds with `BH_NET_ENABLE_PICOTLS=OFF`
+  and explicitly sets `tlsBackend = bh_net::TlsBackend::OpenSSL` for TLS 1.2
+  and 1.3. The framework defaults for session tickets and adaptive kTLS remain.
 - **Compression:** `json-comp` is gzip-compressed by bh-http-web-ext's
   `makeCompressionMiddleware` on the GET and POST JSON route group, shipped in the same bh-http repository and
   enabled with the `web-ext` vcpkg feature. The `gzip-isal` feature selects
@@ -117,10 +103,7 @@ release tag `2026.10.16` via `VCPKG_REF`.
   `/echo` uses `Response::setOwnedBody(req.shareBody())`: a detached parser
   body owner is transferred to the response without copying, while small or
   chunked bodies fall back to a pooled snapshot.
-- **Coroutine queue sizing:** `ServerConfig::coroutinesPerWorker` is raised
-  from the default 4 to 2048 so a burst on held connections is queued instead
-  of rejected with `503 Server busy` if a route does go through the pool
-  (e.g. `/static/*`).
+- **Coroutine queue sizing:** the framework default is retained.
 - **All-inline dispatch:** every H1 route is registered with the documented
   `Dispatch::Inline` option — `/baseline11` GET/POST, `/json/{count}`
   (including the compression middleware), `POST /json`, `/echo`, and the async
@@ -153,9 +136,8 @@ release tag `2026.10.16` via `VCPKG_REF`.
     this beat the previous "I/O primary + Worker SMT sibling" mirror plan on
     both profiles: `baseline` 470K vs 301–351K req/s (+34–56%) and `json-comp`
     47–54K vs 37.5–39.9K req/s (+25–44%).
-- Body limits and socket options use framework defaults. Both entries set
-  `initialReadBufferBytes = 512` to reduce idle connection memory. Thread
-  counts follow the CPU plan above when topology information is available.
+- Body limits, socket options and initial read buffer sizes use framework defaults.
+  Thread counts follow the CPU plan above when topology information is available.
 
 ## Not subscribed yet
 

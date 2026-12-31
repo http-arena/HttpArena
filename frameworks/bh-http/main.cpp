@@ -477,10 +477,8 @@ int main() {
     bh_http::ServerConfig config;
     config.host = "0.0.0.0";
     config.port = 8080;
-    // Smaller lazy initial read buffer: fewer resident bytes per held connection.
-    config.initialReadBufferBytes = 512;
-    // Only worker-dispatched routes such as static files use this queue.
-    config.coroutinesPerWorker = 2048;
+    // Standard mode uses framework defaults for I/O buffers and coroutine queues.
+    config.tlsBackend = bh_net::TlsBackend::OpenSSL;
 
     if (!pin.io.empty()) {
         config.ioThreads = static_cast<unsigned>(pin.io.size());

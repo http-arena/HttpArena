@@ -8,8 +8,7 @@
       "features": [
         "json",
         "web-ext",
-        "gzip-isal",
-        "tuned"
+        "gzip-isal"
       ]
     }
   ]
