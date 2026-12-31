@@ -35,7 +35,5 @@ minimum version to TLS 1.3 and needs the Linux `tls` module on the host
 
 ## Build
 
-The entry targets .NET 11. The Dockerfile builds GenHTTP from source at a pinned commit
-(`GENHTTP_COMMIT`), so the entry can run engine changes before they are released. The `ioxide.pg`
-and `ioxide.timer` packages must match the ioxide version that this GenHTTP commit pins, so
-update them together.
+The entry targets .NET 11 and uses the released GenHTTP packages. The `ioxide.pg` and `ioxide.timer`
+packages must match the ioxide version `GenHTTP.Engine.Ioxide` depends on, so update them together.
