@@ -18,6 +18,7 @@ implemented. Native AOT has no reflection based serialization, so the JSON types
 | `ServerGarbageCollection`, `GarbageCollectionAdaptationMode=0` | Server GC without DATAS, which trades throughput for a smaller heap |
 | `ConcurrentGarbageCollection=false` | No background collections, whose threads compete with the reactors |
 | `InvariantGlobalization` | No ICU: nothing here depends on a culture |
+| `Features=runtime-async=on` | The runtime suspends and resumes async methods itself, instead of compiler generated state machines |
 | `TxKernelTls` | TLS records are encrypted by the kernel when sending, if its `tls` module is loaded on the host, in userspace otherwise. The server prints which at startup. TLS 1.3 only |
 | `ReadTimeoutMs`, `SendTimeoutMs` = 10 s | Lets go of clients that send nothing or stop reading |
 | `Rebalance`, every 750 ms | Busy reactors hand connections to idle ones within seconds rather than a minute |
