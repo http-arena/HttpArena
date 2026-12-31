@@ -10,6 +10,12 @@
         "web-ext",
         "gzip-isal"
       ]
+    },
+    {
+      "name": "mimalloc",
+      "features": [
+        "override"
+      ]
     }
   ]
 }

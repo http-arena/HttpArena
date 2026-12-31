@@ -22,8 +22,8 @@ ENV VCPKG_ROOT=/opt/vcpkg \
     VCPKG_DISABLE_METRICS=1
 
 # Pin the released framework source separately from its dependency overlay.
-ARG BH_HTTP_OVERLAY_REF=1cb2a0666b3566fb91e877f9b2ac53fccc5fca8e
-ARG BH_HTTP_REF=ebf073cf9eb2d771097ae3b641cac5eaf9b7c332
+ARG BH_HTTP_OVERLAY_REF=78c5f63bc7fede8982ec64f7bc817809262e8c76
+ARG BH_HTTP_REF=d7079575cad5dc1e5b6be805e4e827b60cc30503
 RUN git init /src/bh-http \
     && cd /src/bh-http \
     && git remote add origin https://github.com/myinter/bh-http.git \
@@ -39,7 +39,7 @@ WORKDIR /app
 RUN VCPKG_OVERLAY_PORTS=/opt/bh-http-ports \
     ${VCPKG_ROOT}/vcpkg install --triplet x64-linux \
         --x-install-root=/app/vcpkg_deps \
-        openssl isal yyjson zlib bhcpphptoolkit
+        openssl isal yyjson zlib bhcpphptoolkit 'mimalloc[override]'
 
 COPY vcpkg.json CMakeLists.txt main.cpp ./
 
@@ -71,6 +71,17 @@ RUN cmake -S /src/bh-http -B /app/fw-build -G Ninja \
         -DVCPKG_MANIFEST_MODE=OFF \
         -Dbh-http_DIR=/app/fw-install/share/bh-http \
     && cmake --build /app/build
+
+# Fail the build if the allocation overrides were not linked into the executable.
+# The pinned GNU/Linux mimalloc Release build aliases these symbols directly.
+RUN nm --defined-only build/server > /tmp/server-symbols \
+    && for pair in malloc:mi_malloc free:mi_free calloc:mi_calloc realloc:mi_realloc _Znwm:mi_new _ZdlPv:mi_free; do \
+        name=${pair%:*}; impl=${pair#*:}; \
+        addr=$(awk -v name="$name" '$3 == name {print $1}' /tmp/server-symbols); \
+        target=$(awk -v name="$impl" '$3 == name {print $1}' /tmp/server-symbols); \
+        test -n "$addr" && test "$addr" = "$target" || exit 1; \
+    done \
+    && echo 'mimalloc malloc/free and C++ new/delete overrides verified'
 
 # Collect the binary and any shared libraries vcpkg built for it.
 RUN mkdir -p /out/lib \

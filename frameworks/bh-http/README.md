@@ -9,12 +9,18 @@ without benchmark-trained PGO.
 ## Stack
 
 - **Language:** C++20
-- **Framework:** bh-http 0.1.52 (`ebf073cf9eb2d771097ae3b641cac5eaf9b7c332`)
+- **Framework:** bh-http 0.1.54 (`d7079575cad5dc1e5b6be805e4e827b60cc30503`)
 - **Engine:** trantor, bundled inside bh-http as its transport
 - **Build:** vcpkg installs dependencies (`openssl`, `isal`, `yyjson`,
-  `zlib`, `bhcpphptoolkit`) using the pinned overlay for BHCppHPToolKit; the
+  `zlib`, `bhcpphptoolkit`, `mimalloc[override]`) using the pinned overlay for BHCppHPToolKit; the
   published bh-http source is built directly from its released commit.
-  `vcpkg.json` records the framework features.
+  `vcpkg.json` records the framework features and allocator.
+- **Allocator:** mimalloc 3.5.3 from the pinned vcpkg release, with standard
+  malloc/free and C++ new/delete overrides, using default production options.
+  The Docker build checks that those symbols alias the mimalloc implementations.
+- **Memory pools:** the published bh-http 0.1.54 and BHCppHPToolKit 0.2.47
+  register pinned threads with a topology-aware shard context for BlockMemPool
+  and SegmentedObjectPool. The benchmark application does not patch either library.
 
 ## Configuration and build settings
 
@@ -34,10 +40,10 @@ This is the Standard entry. A separate Tuned entry may be submitted later.
 ## Updating bh-http
 
 The Dockerfile pins the published bh-http release with `BH_HTTP_REF`
-(`ebf073cf9eb2d771097ae3b641cac5eaf9b7c332`, v0.1.52) and its corresponding
+(`d7079575cad5dc1e5b6be805e4e827b60cc30503`, v0.1.54) and its corresponding
 vcpkg overlay with `BH_HTTP_OVERLAY_REF`
-(`1cb2a0666b3566fb91e877f9b2ac53fccc5fca8e`), which pins BHCppHPToolKit
-0.2.45 (`169c3de492e65927ad05934b814adaeca00409df`).
+(`78c5f63bc7fede8982ec64f7bc817809262e8c76`), which pins BHCppHPToolKit
+0.2.47 (`63a810fd15eb99aa6d286e60a7dc852b1d7c5137`).
 To upgrade, update both pins to the next released source and its matching overlay.
 Vcpkg itself is pinned to release tag `2026.10.16` via `VCPKG_REF`.
 
