@@ -1,0 +1,90 @@
+{
+  "framework": "akhal",
+  "dir": "akhal",
+  "suites": {
+    "h1": {
+      "tool": "http11probe",
+      "version": "d91311d",
+      "passed": 170,
+      "total": 170,
+      "warnings": 9,
+      "failed": []
+    },
+    "h2": {
+      "tool": "h2spec",
+      "version": "2.6.0",
+      "passed": 144,
+      "total": 145,
+      "failed": [
+        {
+          "id": "http2/3.5/2",
+          "test": "Sends invalid connection preface",
+          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+          "got": "Error: unexpected EOF"
+        }
+      ],
+      "listeners": {
+        "tls": {
+          "passed": 144,
+          "total": 145,
+          "failed": [
+            {
+              "id": "http2/3.5/2",
+              "test": "Sends invalid connection preface",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "Error: unexpected EOF"
+            }
+          ]
+        },
+        "h2c": {
+          "passed": 144,
+          "total": 145,
+          "failed": [
+            {
+              "id": "http2/3.5/2",
+              "test": "Sends invalid connection preface",
+              "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
+              "got": "Error: unexpected EOF"
+            }
+          ]
+        }
+      }
+    },
+    "h3": {
+      "tool": "h3spec",
+      "version": "v0.1.15",
+      "passed": 76,
+      "total": 81,
+      "failed": [
+        {
+          "id": "HTTP/3 servers treats a repeated setting identifier as an error whatever its value [HTTP/3 7.2.4]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST send H3_ID_ERROR if CANCEL_PUSH names a push ID not allowed [HTTP/3 7.2.3]",
+          "got": "predicate failed on expected exception: QUICException / ApplicationProtocolErrorIsReceived (ApplicationProtocolError 261) \"\""
+        },
+        {
+          "id": "HTTP/3 servers MUST send H3_ID_ERROR if MAX_PUSH_ID goes down [HTTP/3 7.2.7]",
+          "got": "predicate failed on expected exception: QUICException / ApplicationProtocolErrorIsReceived (ApplicationProtocolError 262) \"\""
+        },
+        {
+          "id": "HTTP/3 servers MUST send H3_FRAME_ERROR if MAX_PUSH_ID has octets after its push ID [HTTP/3 7.1]",
+          "got": "did not get expected exception: QUICException"
+        },
+        {
+          "id": "HTTP/3 servers MUST NOT buffer an over-long frame on a control stream [HTTP/3 7.1]",
+          "got": "did not get expected exception: QUICException"
+        }
+      ]
+    },
+    "ws": {
+      "tool": "autobahn-testsuite",
+      "version": "25.10.1",
+      "passed": 244,
+      "total": 244,
+      "non_strict": 4,
+      "failed": []
+    }
+  }
+}

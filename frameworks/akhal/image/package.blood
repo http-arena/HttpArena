@@ -1,0 +1,23 @@
+/// The HttpArena entry as the image builds it, against a published commit of Akhal.
+Package {
+    name: "arena"
+    src: "src"
+    toolchain: "0.0.26"
+    deps: [Dep {
+        name: "akhal"
+        source: .Git { url: "https://github.com/atomsprout/akhal.git", rev: "94db02a86bd9fab92cd267cc2c80c1316f52b187" }
+        allow_ffi: true
+        caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler]
+    }
+    Dep {
+        name: "akhal_h3"
+        source: .Git { url: "https://github.com/atomsprout/akhal.git", rev: "94db02a86bd9fab92cd267cc2c80c1316f52b187", path: "h3" }
+        allow_ffi: true
+    }]
+    grants: [
+        Grant { via: ["akhal", "http"], caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Grant { via: ["akhal", "http", "schedule"], caps: [.Clock] }
+        Grant { via: ["akhal", "http", "tls"], caps: [.Fs] }
+        Grant { via: ["akhal", "http", "tls.io"], caps: [.Fs, .Net] }
+    ]
+}

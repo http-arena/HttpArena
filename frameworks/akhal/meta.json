@@ -1,0 +1,50 @@
+{
+  "display_name": "akhal",
+  "language": "Blood",
+  "engine": "akhal",
+  "type": "experimental",
+  "mode": "tuned",
+  "completeness": {
+    "routing": true,
+    "middleware": true,
+    "request": true,
+    "response": true
+  },
+  "description": "Express-style framework for Blood: one process per CPU, io_uring for plain and, with OpenSSL, for TLS connections. HTTP/3 through ngtcp2 and nghttp3. JSON through Blood's standard library, gzip through the framework's compression middleware. mimalloc as the allocator.",
+  "repo": "https://github.com/atomsprout/akhal",
+  "website": "https://akhal.dev",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "async",
+    "connections-1m",
+    "latency-1m",
+    "latency-10k",
+    "json",
+    "json-comp",
+    "json-tls",
+    "8gbit",
+    "echo-ws",
+    "echo-ws-pipeline",
+    "echo-ws-limited",
+    "baseline-h2",
+    "baseline-h2c",
+    "json-h2c",
+    "static-tls",
+    "static-h2",
+    "unary-grpc",
+    "unary-grpc-tls",
+    "baseline-h3",
+    "static-h3"
+  ],
+  "spec": [
+    "h1",
+    "h2",
+    "h3",
+    "ws"
+  ],
+  "tls_check": true,
+  "resilience": true,
+  "maintainers": ["everettjf"]
+}
