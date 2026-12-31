@@ -1,0 +1,26 @@
+{
+  "framework": "genhttp-ioxide-tuned",
+  "results": {
+    "async-32000": {
+      "framework": "genhttp-ioxide-tuned",
+      "language": "C#",
+      "rps": 2263361,
+      "avg_latency": "14.14ms",
+      "p99_latency": "19.70ms",
+      "max_latency": "",
+      "cpu": "6243.7%",
+      "memory": "7.7GiB",
+      "connections": 32000,
+      "threads": 64,
+      "duration": "5s",
+      "pipeline": 1,
+      "bandwidth": "274.07MB/s",
+      "input_bw": "103.61MB/s",
+      "reconnects": 0,
+      "status_2xx": 22633615,
+      "status_3xx": 0,
+      "status_4xx": 0,
+      "status_5xx": 0
+    }
+  }
+}
