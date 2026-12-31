@@ -1,5 +1,5 @@
 # Multi-stage: PHP 8.6 NTS runtime (native Io\Poll event loop + OPcache JIT) + Bootgly kit (framework, Console & Web platforms, zz-bootgly*.ini)
-ARG BOOTGLY_KIT=bootgly/bootgly.kit:1.7.0-beta.1
+ARG BOOTGLY_KIT=bootgly/bootgly.kit:1.7.0-beta.2
 FROM ${BOOTGLY_KIT} AS kit
 
 FROM php:8.6-nts-bookworm
