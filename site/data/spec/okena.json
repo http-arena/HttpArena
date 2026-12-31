@@ -4,10 +4,10 @@
   "suites": {
     "h1": {
       "tool": "http11probe",
-      "version": "d50d818",
-      "passed": 159,
-      "total": 159,
-      "warnings": 13,
+      "version": "d91311d",
+      "passed": 170,
+      "total": 170,
+      "warnings": 10,
       "failed": []
     },
     "h2": {
@@ -34,6 +34,14 @@
       "version": "v0.1.15",
       "passed": 85,
       "total": 85,
+      "failed": []
+    },
+    "ws": {
+      "tool": "autobahn-testsuite",
+      "version": "25.10.1",
+      "passed": 244,
+      "total": 244,
+      "non_strict": 4,
       "failed": []
     }
   }
