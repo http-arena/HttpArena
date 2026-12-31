@@ -1,16 +1,21 @@
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/app/app.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
 SO_REUSEPORT ENABLED: multi-listener on port 8080 with 64 io workers
-  [36mwastnet/1.0.4-SNAPSHOT[0m started in 164 ms
+  [36mwastnet/1.0.4-SNAPSHOT[0m started in 147 ms
   >>  Local:   http://localhost:8080
   >>  Network: http://192.168.1.105:8080
 SO_REUSEPORT ENABLED: multi-listener on port 8081 with 64 io workers
-  [36mwastnet/1.0.4-SNAPSHOT[0m started in 32 ms
+  [36mwastnet/1.0.4-SNAPSHOT[0m started in 18 ms
   >>  Local:   https://localhost:8081
   >>  Network: https://192.168.1.105:8081
 SO_REUSEPORT ENABLED: multi-listener on port 8082 with 64 io workers
-  [36mwastnet/1.0.4-SNAPSHOT[0m started in 22 ms
+  [36mwastnet/1.0.4-SNAPSHOT[0m started in 30 ms
   >>  Local:   http://localhost:8082
   >>  Network: http://192.168.1.105:8082
 SO_REUSEPORT ENABLED: multi-listener on port 8443 with 64 io workers
-  [36mwastnet/1.0.4-SNAPSHOT[0m started in 9 ms
+  [36mwastnet/1.0.4-SNAPSHOT[0m started in 8 ms
   >>  Local:   https://localhost:8443
   >>  Network: https://192.168.1.105:8443
