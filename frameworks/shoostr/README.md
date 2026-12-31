@@ -44,5 +44,11 @@ One Shoostr application per port, all of them registering the same endpoints:
 - `setCompression(true)`: the documented gzip option, at its default level.
 - `setMaxResponseBytes(2 MiB)`, from 1 MiB: `POST /json` accepts documents of up to 1 MiB, and the
   same numbers can take a few more characters in the answer.
+- The thread pool's job queue is a
+  [`RingBlockingQueue`](https://github.com/SuppieRK/ring-blocking-queue) instead of Jetty's
+  `BlockingArrayQueue`, set through `modifyServer(...)`. Jetty takes the queue only when a pool is
+  created, so `JobQueue` adds a connector with its own pool on the application's port. Shoostr's
+  original connector stays open but idle on a free loopback port.
 
-There are no JVM flags, and thread pools, selectors, socket options and HTTP/2 limits are untouched.
+There are no JVM flags, and thread pool sizes, selectors, socket options and HTTP/2 limits are
+untouched.

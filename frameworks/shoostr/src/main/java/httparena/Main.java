@@ -21,13 +21,17 @@ public final class Main {
     var dataset = List.of(codec.read(Files.readAllBytes(DATASET), Item[].class));
     var endpoints = new Endpoints(codec, dataset);
 
-    endpoints.register(new Shoostr(options(8080, false))).start();
-    endpoints.register(new Shoostr(options(8082, true))).start();
+    endpoints.register(application(options(8080, false))).start();
+    endpoints.register(application(options(8082, true))).start();
 
     if (Certificate.isMounted()) {
-      endpoints.register(new Shoostr(options(8081, false)).tls(Certificate::configure)).start();
-      endpoints.register(new Shoostr(options(8443, true)).tls(Certificate::configure)).start();
+      endpoints.register(application(options(8081, false)).tls(Certificate::configure)).start();
+      endpoints.register(application(options(8443, true)).tls(Certificate::configure)).start();
     }
+  }
+
+  private static Shoostr application(Options options) {
+    return new Shoostr(options).modifyServer(JobQueue::useRing);
   }
 
   private static Options options(int port, boolean http2) {

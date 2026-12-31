@@ -13,6 +13,7 @@
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <shoostr.version>2026.12.25.1</shoostr.version>
+    <ring-blocking-queue.version>0.1.0</ring-blocking-queue.version>
     <jackson.version>2.23.1</jackson.version>
     <slf4j.version>2.0.20</slf4j.version>
   </properties>
@@ -22,6 +23,11 @@
       <groupId>io.github.suppierk</groupId>
       <artifactId>shoostr-core</artifactId>
       <version>${shoostr.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.github.suppierk</groupId>
+      <artifactId>ring-blocking-queue</artifactId>
+      <version>${ring-blocking-queue.version}</version>
     </dependency>
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>

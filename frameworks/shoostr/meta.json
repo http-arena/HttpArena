@@ -2,7 +2,7 @@
   "display_name": "shoostr",
   "language": "Java",
   "type": "experimental",
-  "mode": "standard",
+  "mode": "tuned",
   "completeness": {
     "routing": true,
     "middleware": true,
@@ -10,7 +10,7 @@
     "response": true
   },
   "engine": "jetty",
-  "description": "Shoostr on Jetty 12.1 and Java 25, with fluent routes and no annotations. Default options and platform threads, virtual threads for the delay endpoint only, JSON through a Jackson codec, built-in gzip, pre-compressed static files, HTTP/2 and managed WebSockets.",
+  "description": "Shoostr on Jetty 12.1 and Java 25, with fluent routes and no annotations. Platform threads with a RingBlockingQueue as the job queue, virtual threads for the delay endpoint only, JSON through a Jackson codec, built-in gzip, pre-compressed static files, HTTP/2 and managed WebSockets.",
   "repo": "https://github.com/SuppieRK/Shoostr",
   "website": "https://suppierk.github.io/Shoostr/",
   "enabled": true,
