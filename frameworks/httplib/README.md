@@ -21,7 +21,7 @@ APIs.
 - `WS /ws` echoes text/binary frames with their original opcode.
 
 The framework is pinned in the `Dockerfile` to commit
-`5af3793e3b821400f429b4295ae5d21cc410f283`, fetched at image build time. It includes a
+`d1876e61fb3ef99bcaa1e3ecd131a06bd794c857`, fetched at image build time. It includes a
 Beast-free HTTP/WebSocket stack: llhttp-based client and server parsing with a private
 message/serializer and zero-copy server request bodies, a self-written RFC 6455 WebSocket
 implementation with batched outbound writes, tagged-union body/compressor dispatch, and an
@@ -34,7 +34,9 @@ timeout wheel is single-threaded per core with lock-free session lists. The pinn
 includes runtime-config snapshots, vector-backed query parameters, and lazy decoded path
 segments, plus compile-time table lookup for standard header/status/method names, in-place
 header overwrite, zero-allocation routing misses with reused path-parameter containers, and
-removal of Boost string-algorithm dependencies from the hot path. `boost-beast` is not
+removal of Boost string-algorithm dependencies from the hot path. This revision also includes
+the protocol-exchange layer refactor separating HTTP/1 protocol handling from the
+protocol-agnostic server and client layers. `boost-beast` is not
 installed by the `Dockerfile`, verifying that the pinned
 framework builds without Boost.Beast. Dependencies are pinned through vcpkg commit
 `84bab45d415d22042bd0b9081aea57f362da3f35`.
