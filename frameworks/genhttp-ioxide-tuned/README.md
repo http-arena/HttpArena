@@ -1,6 +1,6 @@
 # genhttp-ioxide-tuned
 
-The [`genhttp-ioxide`](../genhttp-ioxide) entry - [GenHTTP](https://github.com/Kaliumhexacyanoferrat/GenHTTP)
+The [`genhttp-ioxide`](../genhttp-ioxide) entry - [GenHTTP](https://github.com/genhttp/genhttp)
 on its [ioxide](https://github.com/MDA2AV/ioxide) engine - compiled with
 [Native AOT](https://genhttp.org/documentation/hosting/native-aot/). It uses the released GenHTTP 11.5
 packages.
@@ -23,6 +23,8 @@ implemented. Native AOT has no reflection based serialization, so the JSON types
 | `ReadTimeoutMs`, `SendTimeoutMs` = 10 s | Lets go of clients that send nothing or stop reading |
 | `Rebalance`, every 750 ms | Busy reactors hand connections to idle ones within seconds rather than a minute |
 | `WriteSlabSize` | Sized above the largest static file, so a file goes out in one flush |
+| `MaxFrameSize` = 64 KiB (websocket) | Accepts frames of up to 64 KiB, the default is 16 KiB |
+| `DoNotAllocateFrameData` (websocket) | Frames are read from the receive buffer, without a copy for each of them |
 
 ## Trade-off
 

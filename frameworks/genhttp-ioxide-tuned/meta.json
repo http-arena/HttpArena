@@ -11,7 +11,7 @@
   },
   "engine": "ioxide",
   "description": "GenHTTP, the modular C# web server, on its ioxide engine (io_uring, thread per core), compiled ahead of time with .NET Native AOT for x86-64-v3 and with the garbage collector set up for throughput. The application is the one of the genhttp-ioxide entry.",
-  "repo": "https://github.com/Kaliumhexacyanoferrat/GenHTTP",
+  "repo": "https://github.com/genhttp/genhttp",
   "website": "https://genhttp.org/documentation/server/engines/ioxide/",
   "enabled": true,
   "spec": ["h1", "h2", "h3", "ws"],
