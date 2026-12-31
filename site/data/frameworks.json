@@ -285,6 +285,32 @@
       "response": true
     }
   },
+  "barejs": {
+    "dir": "barejs",
+    "description": "JIT-specialized web framework for Bun with built-in compression middleware, static file handler, and native WebSocket routing.",
+    "repo": "https://github.com/xarhang/bareJS",
+    "type": "experimental",
+    "engine": "bun",
+    "mode": "standard",
+    "website": "https://xarhang.github.io/bareJS/",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    },
+    "variants": [
+      {
+        "dir": "barejs-grpc",
+        "description": "BareJS zero-dependency gRPC server (barejs/grpc) running on Bun with its built-in HTTP/2 and Proto3 codec: h2c on 8080 and h2+TLS (ALPN h2) on 8443.",
+        "repo": "https://github.com/xarhang/bareJS",
+        "type": "experimental",
+        "engine": "bun",
+        "mode": "standard",
+        "website": "https://xarhang.github.io/bareJS/"
+      }
+    ]
+  },
   "barejs-uws": {
     "dir": "barejs-uws",
     "description": "BareJS web framework running on Node.js with its built-in uWebSockets.js driver, built-in compression middleware, static file handler, and native WebSocket routing.",
@@ -300,20 +326,133 @@
       "response": true
     }
   },
-  "barejs": {
-    "dir": "barejs",
-    "description": "JIT-specialized web framework for Bun with built-in compression middleware, static file handler, and native WebSocket routing.",
-    "repo": "https://github.com/xarhang/bareJS",
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
     "type": "experimental",
-    "engine": "bun",
-    "mode": "standard",
-    "website": "https://xarhang.github.io/bareJS/",
-    "completeness": {
-      "routing": true,
-      "middleware": true,
-      "request": true,
-      "response": true
-    }
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
   },
   "beast-baseline": {
     "dir": "beast-baseline",
@@ -474,6 +613,13 @@
     "type": "engine",
     "engine": "managed sockets"
   },
+  "cafecito-cobol": {
+    "dir": "cafecito-cobol",
+    "description": "Hand-written pure COBOL HTCPCP coffee pot compiled with GnuCOBOL 3.2. Listens on 0.0.0.0:8080 with one pinned process per allowed CPU, SO_REUSEPORT, and an epoll loop. Every response is computed at runtime from its request.",
+    "repo": "",
+    "type": "emerging",
+    "engine": ""
+  },
   "caph": {
     "dir": "caph",
     "description": "Caph reverse proxy, load balancer, and static file server written in Rust on three runtime crates (tokio, rustls, aws-lc-rs). Thread per core SO_REUSEPORT TCP and UDP workers serve /static/* natively through serveFiles with ready packed .br and .gz sidecars and a bounded per worker file cache, while zero external dependency in process Rust modules (httparena, httparena_json) registered via ModuleRegistry answer /baseline11, /baseline2, /pipeline, /spec, and per request /json/{count} behind the same parsers across HTTP/1.1, HTTP/2, and HTTP/3 (QUIC with UDP_SEGMENT GSO and RFC 8899 DPLPMTUD). Built with two stage Rust PGO covering all eight scored infrastructure profiles. Listeners: HTTP/1.1 on :8080, HTTP/1.1 TLS on :8081, HTTP/2 and HTTP/3 on :8443, and live reloading TLS on :9000.",
@@ -545,6 +691,13 @@
     "type": "engine",
     "engine": "cnetmod"
   },
+  "cobrew": {
+    "dir": "cobrew",
+    "description": "An HTCPCP coffee pot in COBOL (GnuCOBOL 3.2): one process per CPU, each pinned to its CPU with its own SO_REUSEPORT listener and epoll loop; every system call is a CALL into the C library.",
+    "repo": "",
+    "type": "emerging",
+    "engine": ""
+  },
   "codebehind": {
     "dir": "codebehind",
     "description": "CodeBehind 4.8.2 on ASP.NET Core and Kestrel. Routes via CodeBehind controller classes under wwwroot/*/Default.aspx, JSON through System.Text.Json with web defaults, gzip and brotli through ResponseCompression at level 1, json-tls on 8081, static files on 8081, dataset loaded once at startup.",
@@ -576,10 +729,10 @@
   },
   "cpeak": {
     "dir": "cpeak",
-    "description": "Cpeak for Rust is an HTTP framework on hyper with one single-threaded Tokio event loop per core. Routing, path and query parameters through the Cpeak API, JSON through res.json() (sonic-rs), Cpeak's built-in compression (gzip or brotli, per request; gzip set to level 1), cpeak::sleep() for the waits and Cpeak's https option (rustls) for TLS.",
+    "description": "Cpeak for Rust is an HTTP framework with its own HTTP/1.1 engine and one single-threaded Tokio event loop per core. Routing, path and query parameters through the Cpeak API, JSON through res.json() (Cpeak's own serde serializer), POST /json parsed into cpeak::Value, Cpeak's built-in compression (gzip or brotli, per request; gzip set to level 2, with ISA-L), cpeak::sleep() for the waits and Cpeak's https option (rustls, AES-128-GCM preferred) for TLS. Built with profile-guided optimization.",
     "repo": "https://github.com/Cododev-Technology/cpeak/tree/main/rust",
     "type": "emerging",
-    "engine": "hyper",
+    "engine": "cpeak",
     "mode": "tuned",
     "completeness": {
       "routing": true,
@@ -822,6 +975,20 @@
     "repo": "https://github.com/expressjs/express",
     "type": "flagship",
     "engine": "nodehttp",
+    "mode": "standard",
+    "completeness": {
+      "routing": true,
+      "middleware": true,
+      "request": true,
+      "response": true
+    }
+  },
+  "Fai Web": {
+    "dir": "fai-web",
+    "description": "Fai Web 0.2.2 on Fai 0.3.3. A native executable using Web handlers, Router, the standard HTTP/1.1 server, rustls, JsonDocument and Web's gzip middleware.",
+    "repo": "https://github.com/Krzysztof-Cieslak/fai/tree/main/packages/web",
+    "type": "experimental",
+    "engine": "Fai Http",
     "mode": "standard",
     "completeness": {
       "routing": true,
@@ -1277,7 +1444,7 @@
   },
   "hanami": {
     "dir": "hanami",
-    "description": "Hanami 2.3 actions and router on Puma, one worker per core. Routing and params through the Hanami API, JSON generated per request, gzip through Rack::Deflater.",
+    "description": "Hanami actions and router.",
     "repo": "https://github.com/hanami/hanami",
     "type": "flagship",
     "engine": "Falcon",
@@ -2042,7 +2209,7 @@
   },
   "muro-http-cobol": {
     "dir": "muro-http-cobol",
-    "description": "HTCPCP coffee pot whose RFC 2324 decisions are a Muro book emitted to COBOL. GnuCOBOL 3.2 listens on 0.0.0.0:8080 with one process per CPU, SO_REUSEPORT, and an epoll loop. Each response is computed from that request.",
+    "description": "HTCPCP coffee pot whose RFC 2324 protocol handling runs in COBOL emitted by Muro from muro/htcpcp.muro, paired with a hand-written COBOL socket, epoll/poll, and generic HTTP/1.1 framing host. Compiled with GnuCOBOL 3.2; listens on 0.0.0.0:8080 with one pinned worker per allowed CPU and SO_REUSEPORT.",
     "repo": "",
     "type": "emerging",
     "engine": ""
@@ -2345,6 +2512,13 @@
       "response": true
     }
   },
+  "PACE": {
+    "dir": "pace",
+    "description": "C++20 HTTP engine using PACE http::app, HTTP/1 connection rebalancing, io_uring with epoll fallback, and native TLS and QUIC. Uses yyjson, ISA-L gzip and Protobuf Lite.",
+    "repo": "https://github.com/TabNahida/PACE",
+    "type": "engine",
+    "engine": "PACE"
+  },
   "paozhu": {
     "dir": "paozhu",
     "description": "Paozhu C++20 web framework on standalone Asio, built from the upstream mini_project.sh clean scaffold. Annotated controller routes answer /baseline11, /baseline2, /pipeline, /echo, /json/{count}?m={multiplier}, /delay/{ms}, /async-db?min=&max=&limit= and /fortunes; the dataset is decoded once at startup and every response serialized per request with paozhu's JSON reflection (json_decode / json_encode generated by paozhu_cli), /echo returns the raw request body byte-for-byte, and the DB routes use paozhu's own async Postgres driver and its row decoder. /static/* is served by the framework's native static path from the mounted /data/static (wwwpath=/data) with an on-disk compression cache pre-warmed at startup. Two server instances share the image: plaintext HTTP/1.1 on :8080 and ALPN h2 on :8443, plus a second instance whose TLS listener on :8081 advertises only http/1.1 for json-tls, 8gbit and static-tls and whose cleartext :8082 listener serves h2c prior-knowledge for baseline-h2c and json-h2c.",
@@ -2443,6 +2617,13 @@
       "response": true
     }
   },
+  "pot-cobasm": {
+    "dir": "pot-cobasm",
+    "description": "An HTCPCP coffee pot in COBOL for the December Hackathon, compiled with cobasm (COBOL straight to x86-64 assembly, then as and ld): one static binary with no C library, one process per CPU, each with its own SO_REUSEPORT listener and epoll loop, every system call compiled to a raw Linux syscall.",
+    "repo": "",
+    "type": "emerging",
+    "engine": ""
+  },
   "pot-cobol": {
     "dir": "pot-cobol",
     "description": "An HTCPCP coffee pot in COBOL (GnuCOBOL 3.2) for the December Hackathon: one process per CPU, each with its own SO_REUSEPORT listener and epoll loop, every system call CALLed from COBOL into the C library.",
@@ -2450,9 +2631,37 @@
     "type": "emerging",
     "engine": ""
   },
+  "pot-cobol2rust": {
+    "dir": "pot-cobol2rust",
+    "description": "An HTCPCP coffee pot in COBOL for the December Hackathon, compiled with cobol2rust: one process per CPU, each with its own SO_REUSEPORT listener and epoll loop, every system call a static CALL into the C library.",
+    "repo": "",
+    "type": "emerging",
+    "engine": ""
+  },
+  "pot-cobolpp": {
+    "dir": "pot-cobolpp",
+    "description": "An HTCPCP coffee pot in COBOL for the December Hackathon, compiled with cobolpp: one process per CPU, each with its own SO_REUSEPORT listener and epoll loop, every system call a static CALL into the C library.",
+    "repo": "",
+    "type": "emerging",
+    "engine": ""
+  },
+  "pot-ferrobol": {
+    "dir": "pot-ferrobol",
+    "description": "An HTCPCP coffee pot in COBOL for the December Hackathon, compiled with ferrobol: one process per CPU, each with its own SO_REUSEPORT listener and epoll loop, every system call a static CALL into the C library.",
+    "repo": "",
+    "type": "emerging",
+    "engine": ""
+  },
   "pot-gcobol": {
     "dir": "pot-gcobol",
     "description": "An HTCPCP coffee pot in COBOL for the December Hackathon, compiled with gcobol: one process per CPU, each with its own SO_REUSEPORT listener and an io_uring loop (epoll where io_uring is not allowed), every system call a static CALL into the C library.",
+    "repo": "",
+    "type": "emerging",
+    "engine": ""
+  },
+  "pot-ourobol": {
+    "dir": "pot-ourobol",
+    "description": "An HTCPCP coffee pot in COBOL for the December Hackathon, compiled with ourobol: one process per CPU, each with its own SO_REUSEPORT listener and epoll loop, every system call a static CALL into the C library.",
     "repo": "",
     "type": "emerging",
     "engine": ""
@@ -2690,7 +2899,7 @@
   },
   "roadrunner": {
     "dir": "roadrunner",
-    "description": "Roadrunner: pure-Erlang HTTP/1.1 + HTTP/2 + HTTP/3 + WebSocket server from the Arizona framework.",
+    "description": "Roadrunner: pure-Erlang HTTP/1.1 + HTTP/2 + WebSocket + gRPC server from the Arizona framework.",
     "repo": "https://github.com/arizona-framework/roadrunner",
     "type": "emerging",
     "engine": "roadrunner",
@@ -2717,6 +2926,13 @@
         }
       }
     ]
+  },
+  "roadrunner-h3": {
+    "dir": "roadrunner-h3",
+    "description": "HTTP/3 from Roadrunner, the pure-Erlang HTTP server of the Arizona framework, on its own QUIC: packets, streams, loss recovery and the TLS 1.3 handshake are written in Erlang, the ciphers come from Erlang/OTP's crypto. The roadrunner framework entry runs the other protocols.",
+    "repo": "https://github.com/arizona-framework/roadrunner",
+    "type": "engine",
+    "engine": "roadrunner"
   },
   "robyn": {
     "dir": "robyn",
@@ -2944,6 +3160,13 @@
       "request": true,
       "response": true
     }
+  },
+  "siphon-pot": {
+    "dir": "siphon-pot",
+    "description": "HTCPCP in GnuCOBOL with a stream parser, stable ranked additions and Linux epoll.",
+    "repo": "",
+    "type": "emerging",
+    "engine": ""
   },
   "sisk": {
     "dir": "sisk",
@@ -3208,6 +3431,13 @@
       }
     ]
   },
+  "taut": {
+    "dir": "taut",
+    "description": "Taut pure-Taut formally verified HTTP/1.1 zero-allocation wire engine (`std.net.http.http_serve_sharded_wire`) with Linux SO_REUSEPORT per-core epoll reactors, strict RFC 9112 smuggling validation, Perceus RC zero-GC memory management, and per-worker non-blocking monotonic timer wheels.",
+    "repo": "https://github.com/taut-lang/taut",
+    "type": "engine",
+    "engine": "std.net.http"
+  },
   "terrane": {
     "dir": "terrane",
     "description": "Self-hosted, Z3-verified Terrane native AOT HTTP/1.1 engine (std/http + ext/http/server epoll/SO_REUSEPORT worker pool with container-aware cpuset/cgroup worker sizing and zero C runtime dependencies). Parses /data/dataset.json into typed values at startup and dynamically serializes every item via std/json/builder with on-the-fly pure-Terrane gzip and Brotli compression, traversal-safe fresh static file serving with pre-compressed .br/.gz negotiation, scoped 4 MiB streaming /spec compliance, and per-worker prepared PostgreSQL queries (ext/postgres, respecting DATABASE_MAX_CONN) for async-db and fortunes.",
@@ -3288,13 +3518,21 @@
     "engine": "tonic",
     "mode": "tuned"
   },
+  "TopStack": {
+    "dir": "topstack",
+    "description": "C++20 HTTP/1.1 engine. TopStack Queue distributes sockets to per-CPU epoll loops. Each loop applies readiness events with local update_all batches. GrowBuf and SlotPool hold connection state, Scratch backs yyjson. Monotonic timers for async delay.",
+    "repo": "https://github.com/sceptern/topstack",
+    "type": "engine",
+    "engine": "epoll + picohttpparser"
+  },
   "toxi": {
     "dir": "toxi",
-    "description": "Modular Rust web framework with typed request extractors and its own HTTP/1.1 codec.",
-    "repo": "https://github.com/meshackbahati/toxi",
+    "description": "Modular Rust web framework with typed request extractors and its own HTTP/1.1 codec. Toxi 4.0.0.",
+    "repo": "https://github.com/toxi-rs/toxi",
     "type": "experimental",
     "engine": "hyper",
     "mode": "standard",
+    "website": "https://rust-toxi.dev",
     "completeness": {
       "routing": true,
       "middleware": true,
@@ -3610,7 +3848,7 @@
   },
   "vix": {
     "dir": "vix",
-    "description": "V web framework on its own viper HTTP/1.1 transport: trie router, middleware, hub WebSocket plugin, gzip, reusable response buffers and the vix.jsondoc JSON module. Tuned for json-comp, json, fortunes, async and held connections.",
+    "description": "V web framework on its own viper HTTP/1.1 transport: trie router, middleware, hub WebSocket plugin, gzip, reusable response buffers and the vix.jsondoc JSON module. Tuned for json-comp, json, json-tls, 8gbit, async and held connections.",
     "repo": "https://github.com/nunsez/vix",
     "type": "experimental",
     "engine": "viper",
