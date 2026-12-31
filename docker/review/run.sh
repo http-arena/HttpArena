@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Review the bundle in a container. Usage: run.sh <bundle directory> <result file>
-# Environment: HETZNER_INFERENCE_TOKEN, PR_NUMBER; optional REVIEW_MODEL, REVIEW_EFFORT, REVIEW_TIMEOUT.
+# Environment: HETZNER_INFERENCE_TOKEN, PR_NUMBER; optional REVIEW_MODEL, REVIEW_EFFORT, REVIEW_READING (when
+# the agent has to stop reading and write), REVIEW_TIMEOUT (when it is stopped).
 set -euo pipefail
 
 bundle=$(realpath "$1")
@@ -42,5 +43,6 @@ timeout --kill-after=30s "${REVIEW_TIMEOUT:-50m}" \
     --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 --memory 4g \
     -e ANTHROPIC_BASE_URL=http://proxy:8080 -e ANTHROPIC_AUTH_TOKEN=placeholder \
     -e PR_NUMBER -e REVIEW_MODEL="${REVIEW_MODEL:-Qwen/Qwen4-35B-A3B}" -e REVIEW_EFFORT="${REVIEW_EFFORT:-low}" \
+    -e REVIEW_READING="${REVIEW_READING:-35m}" \
     -v "$bundle:/review:ro" \
     arena-review | python3 -I "$here/progress.py" "$result"

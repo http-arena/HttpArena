@@ -636,7 +636,8 @@ public sealed class ReviewTools(Rulebook rulebook)
         }
 
         text.Append("## Checks (").Append(bound.Count).Append(")\n\n")
-            .Append("Answer every one: pass, fail, open or not applicable, with the file and line that shows it. The rule a check tests is in brackets; read it with rule(id) before you call a fail a violation.\n\n");
+            .Append("Answer every one: pass, fail, open or not applicable, with the file and line that shows it. The rule a check tests is in brackets; read it with rule(id) before you call a fail a violation.")
+            .Append(bound.Any(c => c.Scope == "standard") ? " One marked \"standard only\" does not bind a tuned entry: what fails it and is fine in tuned mode is a Reclassify, not a Violation.\n\n" : "\n\n");
 
         foreach (var group in bound.GroupBy(c => c.Group))
         {
@@ -644,7 +645,7 @@ public sealed class ReviewTools(Rulebook rulebook)
 
             foreach (var check in group)
             {
-                text.Append("- `").Append(check.Id).Append("`: ").Append(check.Text).Append(" (`").Append(check.Rule).Append("`)\n");
+                text.Append("- `").Append(check.Id).Append("`: ").Append(check.Text).Append(" (`").Append(check.Rule).Append(check.Scope == "standard" ? "`, standard only)\n" : "`)\n");
             }
 
             text.Append('\n');

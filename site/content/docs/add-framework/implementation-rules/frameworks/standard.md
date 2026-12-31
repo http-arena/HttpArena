@@ -67,11 +67,15 @@ The framework is built the way it is released: no patches to its source, no fork
 
 [Tuned](../tuned/#what-tuned-relaxes) entries may use pre-release versions and unreleased commits, still without patches.
 
+**Experimental entries**, in either mode, are not bound to releases of the framework they measure, as new work may have none yet. The framework, and the server named as its `engine`, may be a pre-release or any commit in the project's own repository, on a branch whose pull request is still open as well. It is pinned like everything else, by its version, tag or full commit hash, and it is neither patched nor taken from a fork. The runtime and the other libraries follow the rules of the entry's mode.
+
 ## Use standard libraries and drivers
 
 If the ecosystem has a well-established, production-grade library for a task (database driver, JSON serializer, template engine, TLS stack), use it: nothing hand-rolled in its place, no zero-copy JSON document, no ORM, and a library of the framework's own authors only if it is well-established on its own terms. Experimental or hand-rolled alternatives solely for benchmark performance are not permitted.
 
 A library is well-established when it is the language's standard library, the one the language's major frameworks use by default, or one with a record of production use well beyond this framework and this entry: projects that depend on it, releases that predate the entry, and maintainers of its own.
+
+The rule is about the libraries that do such a task for the entry. A library that does none of them, such as the memory pool or the utilities a framework is built on, is part of the framework, also when its authors publish it separately.
 
 Two tasks are decided here rather than by the exception below. JSON is serialized by the framework's own default serializer, the language's main one, or another well-established library the framework documents, and the whole body goes through it. A JSON document parsed from a request holds its own copy of every key and string: a zero-copy document, whose keys and strings are views of the request's bytes, saves the allocations the profile measures, and does not count as the document. Postgres is reached through an established driver - one written by the framework's authors counts only if it is established beyond the framework - with raw SQL: no ORM, even where the framework's documentation shows one - this overrides [Use framework-level APIs](#use-framework-level-apis). A client set up to pipeline queries beyond its defaults makes the entry tuned.
 

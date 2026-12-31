@@ -31,7 +31,7 @@
   descriptions say when to call them: `review_guide` answers `add-framework/reviewing/`;
   `entry_rules` takes a `meta.json`, and whether the entry is new, and answers the checklist - the
   problems in it, the checks of `add-framework/review-checks/` that bind the entry, each with the id
-  of its rule, every rule that binds the entry and that no check tests as a line under its page's
+  of its rule and marked where it does not bind a tuned entry, every rule that binds the entry and that no check tests as a line under its page's
   link, then its line of each subscribed profile's box, never another mode's, and a verdict
   template. Every rule id in it is one `rule` answers. A `meta.json` whose tests list `htcpcp` gets
   the address of the hackathon's rules instead; `profile` answers a profile's rules, contract and validation checks by name, without
