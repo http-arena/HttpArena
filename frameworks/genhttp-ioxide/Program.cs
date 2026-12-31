@@ -36,13 +36,21 @@ if (Directory.Exists(staticRoot))
 }
 
 // The harness mounts a certificate pair; without it only the plaintext listeners come up.
-// kTLS derives its keys from one TLS 1.3 ciphersuite, so it pins the floor to 1.3 as well.
-var kernelTls = true;
-var tlsFloor = kernelTls ? SslProtocols.Tls13 : SslProtocols.Tls12 | SslProtocols.Tls13;
+// kTLS is TLS 1.3 only, so the floor is 1.3 - with or without it, to serve the same protocol everywhere.
+var tlsFloor = SslProtocols.Tls13;
 
 var certPath = Environment.GetEnvironmentVariable("TLS_CERT") ?? "/certs/server.crt";
 var keyPath = Environment.GetEnvironmentVariable("TLS_KEY") ?? "/certs/server.key";
 var hasCert = File.Exists(certPath) && File.Exists(keyPath);
+
+// Kernel TLS for sending needs the kernel's tls module, which a container cannot load itself, and the
+// engine does not start without it. Where it is missing, BoringSSL encrypts in userspace.
+var kernelTls = KernelTls.IsAvailable();
+
+if (hasCert)
+{
+    Console.WriteLine(kernelTls ? "TLS: kernel (kTLS TX)" : "TLS: userspace, as the kernel's tls module is not loaded");
+}
 
 var options = new EngineOptions
 {
@@ -67,10 +75,7 @@ var options = new EngineOptions
 
         // Kernel TLS on the way out, which is what this entry measured before the engine made it
         // opt-in: ioxide.tls used to default it on, so json-tls has always been kTLS TX with
-        // OpenSSL still decrypting inbound. It needs the Linux tls module - without it every
-        // handshake on a secure port fails - so IOXIDE_KTLS=0 turns it off.
-        //
-        //     cat /proc/sys/net/ipv4/tcp_available_ulp   # wanted: tls
+        // OpenSSL still decrypting inbound.
         TxKernelTls = kernelTls,
 
         // A client that sends nothing for 10 s, between requests or within one, is let go, and so is one that
@@ -109,4 +114,5 @@ if (hasCert)
     host.Bind(IPAddress.Any, 8443, certificate, sslProtocols: tlsFloor, httpProtocols: HttpProtocols.All);
 }
 
-await host.RunAsync();
+// Not zero if the server failed to start
+return await host.RunAsync();

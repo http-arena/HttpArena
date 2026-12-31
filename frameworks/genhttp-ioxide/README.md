@@ -29,9 +29,9 @@ Handlers get that reactor's pool from `IoxideReactor.Current`, so the engine its
 depend on Postgres. The database routes are mounted only when `DATABASE_URL` is set. The TLS
 listeners come up only when a certificate pair is mounted.
 
-TLS is terminated by the engine in OpenSSL, with kernel TLS (kTLS) for sending. kTLS pins the
-minimum version to TLS 1.3 and needs the Linux `tls` module on the host
-(`/proc/sys/net/ipv4/tcp_available_ulp` should list `tls`).
+TLS is terminated by the engine in OpenSSL, with kernel TLS (kTLS) for sending if the
+host has the Linux `tls` module loaded, and in userspace otherwise. The server prints which at
+startup. It serves TLS 1.3 only.
 
 ## Build
 
