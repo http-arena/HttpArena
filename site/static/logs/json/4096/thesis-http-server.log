@@ -1,0 +1,14 @@
+start.sh: line 16:    23 Segmentation fault      php -d memory_limit=1G -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php
+start.sh: line 9:    37 Segmentation fault      php -d memory_limit=1G -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php
+start.sh: line 9:    52 Segmentation fault      php -d memory_limit=1G -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php
+start.sh: line 9:    67 Segmentation fault      php -d memory_limit=1G -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php
+start.sh: line 9:    16 Segmentation fault      (core dumped) php -d memory_limit=1G -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php
+start.sh: line 9:    26 Segmentation fault      (core dumped) php -d memory_limit=1G -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php
+start.sh: line 9:    27 Segmentation fault      (core dumped) php -d memory_limit=1G -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php
+start.sh: line 9:    46 Segmentation fault      (core dumped) php -d memory_limit=1G -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php
+start.sh: line 9:    47 Segmentation fault      (core dumped) php -d memory_limit=1G -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php
+start.sh: line 9:    49 Segmentation fault      (core dumped) php -d memory_limit=1G -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php
+start.sh: line 9:    72 Segmentation fault      (core dumped) php -d memory_limit=1G -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php
+start.sh: line 9:    39 Segmentation fault      (core dumped) php -d memory_limit=1G -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php
+start.sh: line 9:    57 Segmentation fault      (core dumped) php -d memory_limit=1G -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php
+start.sh: line 9:    70 Segmentation fault      (core dumped) php -d memory_limit=1G -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php
