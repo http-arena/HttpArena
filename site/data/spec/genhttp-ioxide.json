@@ -4,53 +4,104 @@
   "suites": {
     "h1": {
       "tool": "http11probe",
-      "version": "d50d818",
-      "passed": 157,
-      "total": 159,
-      "warnings": 10,
+      "version": "d91311d",
+      "passed": 164,
+      "total": 170,
+      "warnings": 16,
       "failed": [
         {
           "id": "COMP-OPTIONS-STAR",
-          "test": "OPTIONS * is the only valid asterisk-form request",
-          "expected": "2xx or 405; close/timeout = warn",
+          "test": "OPTIONS * is the only valid asterisk-form request; supporting OPTIONS is optional",
+          "expected": "2xx, 405 or 501 (pass); 400/404, close or timeout (warn)",
           "got": "308, connection left open",
           "rfc": "RFC 9112 \u00a73.2.4",
+          "level": "May"
+        },
+        {
+          "id": "COMP-ABSOLUTE-FORM",
+          "test": "Absolute-form request-target must be accepted",
+          "expected": "2xx from /echo (pass); static 2xx or 3xx (warn); 404 or any refusal (fail)",
+          "got": "404, connection left open",
+          "rfc": "RFC 9112 \u00a73.2.2",
           "level": "Must"
         },
         {
-          "id": "SMUG-CHUNK-EXT-INVALID-TOKEN",
-          "test": "Chunk extension with invalid token character must be rejected",
-          "expected": "400 or close",
-          "got": "200, connection left open",
-          "rfc": "RFC 9112 \u00a77.1.1",
+          "id": "COMP-POST-NO-CL-NO-TE",
+          "test": "POST with neither Content-Length nor Transfer-Encoding \u2014 implicit zero-length body",
+          "expected": "2xx or close (pass), 411 (warn)",
+          "got": "400, connection left open",
+          "rfc": "RFC 9112 \u00a76.3",
           "level": "Must"
+        },
+        {
+          "id": "COMP-POST-CL-UNDERSEND",
+          "test": "POST with Content-Length: 10 but only 5 bytes sent \u2014 incomplete body",
+          "expected": "400/close/timeout",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a76.2",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-CHUNKED-NO-FINAL",
+          "test": "Chunked body without zero terminator \u2014 incomplete transfer",
+          "expected": "400/close/timeout",
+          "got": "200, connection left open",
+          "rfc": "RFC 9112 \u00a77.1",
+          "level": "Must"
+        },
+        {
+          "id": "COMP-EXPECT-100-NO-WAIT",
+          "test": "With Expect: 100-continue, the server must answer (100 or a final status) without waiting for the body",
+          "expected": "100 Continue or a final status before the body is sent",
+          "got": "no response, timed out",
+          "rfc": "RFC 9110 \u00a710.1.1",
+          "level": "Must",
+          "note": "No response while the body was withheld \u2014 server waited for the content"
         }
       ]
     },
     "h2": {
       "tool": "h2spec",
       "version": "2.6.0",
-      "passed": 144,
+      "passed": 143,
       "total": 146,
       "failed": [
         {
-          "id": "http2/3.5/2",
-          "test": "Sends invalid connection preface",
-          "expected": "GOAWAY Frame (Error Code: PROTOCOL_ERROR) or Connection closed",
-          "got": "Error: unexpected EOF"
+          "id": "http2/5.1/8",
+          "test": "closed: Sends a DATA frame after sending RST_STREAM frame",
+          "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+          "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
         },
         {
           "id": "http2/5.1/9",
           "test": "closed: Sends a HEADERS frame after sending RST_STREAM frame",
           "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
           "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+        },
+        {
+          "id": "http2/6.9.1/3",
+          "test": "Sends multiple WINDOW_UPDATE frames increasing the flow control window to above 2^31-1 on a stream",
+          "expected": "RST_STREAM Frame (Error Code: FLOW_CONTROL_ERROR)",
+          "got": "RST_STREAM Frame (length:4, flags:0x00, stream_id:1)"
         }
       ],
       "listeners": {
         "tls": {
-          "passed": 145,
+          "passed": 143,
           "total": 146,
           "failed": [
+            {
+              "id": "http2/5.1/8",
+              "test": "closed: Sends a DATA frame after sending RST_STREAM frame",
+              "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+            },
+            {
+              "id": "http2/5.1/9",
+              "test": "closed: Sends a HEADERS frame after sending RST_STREAM frame",
+              "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
+              "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
+            },
             {
               "id": "http2/6.9.1/3",
               "test": "Sends multiple WINDOW_UPDATE frames increasing the flow control window to above 2^31-1 on a stream",
@@ -70,8 +121,8 @@
               "got": "Error: unexpected EOF"
             },
             {
-              "id": "http2/5.1/9",
-              "test": "closed: Sends a HEADERS frame after sending RST_STREAM frame",
+              "id": "http2/5.1/8",
+              "test": "closed: Sends a DATA frame after sending RST_STREAM frame",
               "expected": "GOAWAY Frame (Error Code: STREAM_CLOSED) or RST_STREAM Frame (Error Code: STREAM_CLOSED) or Connection closed",
               "got": "DATA Frame (length:7, flags:0x01, stream_id:1)"
             }
