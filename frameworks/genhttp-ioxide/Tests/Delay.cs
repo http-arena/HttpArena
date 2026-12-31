@@ -6,7 +6,7 @@ using GenHTTP.Api.Ioxide;
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Engine.Ioxide;
-using StringContent = GenHTTP.Modules.IO.Strings.StringContent;
+using GenHTTP.Modules.IO.Formattable;
 
 using ioxide.timer;
 
@@ -38,11 +38,6 @@ public sealed class Delay : IHandler
     [ThreadStatic]
     private static Stack<RingTimer>? _timers;
 
-    // The body echoes the delay back, which is how the profile checks the wait tracked the
-    // parameter rather than being a constant sleep. The values it asks for are small and repeat,
-    // so they are rendered once rather than per request.
-    private static readonly StringContent[] Bodies = BuildBodies();
-
     public ValueTask PrepareAsync(IServer server) => default;
 
     public async ValueTask<IResponse?> HandleAsync(IRequest request)
@@ -66,8 +61,10 @@ public sealed class Delay : IHandler
             Return(timer);
         }
 
+        // Formats the number straight into the response buffer, without a string in between. The
+        // content object is pooled by GenHTTP: cleared and returned once the response is written.
         return request.Respond()
-                      .Content(ms < Bodies.Length ? Bodies[ms] : new StringContent(ms.ToString()))
+                      .Content(FormattableContent<int>.Rent(ms))
                       .Build();
     }
 
@@ -84,20 +81,6 @@ public sealed class Delay : IHandler
         {
             pool.Push(timer);
         }
-    }
-
-    // The profile asks for a flat 10ms and validation draws from 10..90, so this covers every
-    // value either of them uses without a lookup miss.
-    private static StringContent[] BuildBodies()
-    {
-        var bodies = new StringContent[1024];
-
-        for (var i = 0; i < bodies.Length; i++)
-        {
-            bodies[i] = new StringContent(i.ToString());
-        }
-
-        return bodies;
     }
 }
 
