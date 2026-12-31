@@ -10,6 +10,15 @@
 - TLS is OpenSSL 3.5, with kernel TLS for sending when the `tls` module is loaded.
 - JSON is parsed and written, and responses are compressed, by the framework, for every request. Nothing is kept from one request to another.
 
+## Completeness
+
+All four are in the framework, and its README shows them:
+
+- Routing: method and path, with parameters, as in `/json/{count}`.
+- Middleware: `use_before` and `use_after`, in order. The first can stop a request with its own answer. Here `paura.compress` is one.
+- Request: parameters of the path and of the query, headers, and the whole body, as bytes, JSON or a form.
+- Response: status, headers and body in one call with `respond`, JSON written from a struct, and a file as a body.
+
 ## Tuned settings
 
 All the settings of the framework stay at the default. What makes it tuned is the build:

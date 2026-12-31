@@ -22,7 +22,7 @@ priv fn baseline(mut c: paura.Ctx, mut _s: State) {
 @overflow(wrap)
 priv fn page(mut c: paura.Ctx, mut s: State) {
     let n = c.param_int(0) ?? 0i64 - 1
-    if n < 0 { c.status(400); return }
+    if n < 0 { c.respond(400, [], .Text("not a number")); return }
     let m = c.query_int("m") ?? 1
     let count = if n.to_u64() < s.items.len() { n.to_u64() } else { s.items.len() }
     for i in 0..count { s.items[i].total = s.items[i].price * s.items[i].quantity * m }
@@ -33,7 +33,7 @@ priv fn page(mut c: paura.Ctx, mut s: State) {
 /// as its first `k` items and the others, each part reversed where it is.
 @overflow(wrap)
 priv fn turn(mut c: paura.Ctx, mut s: State) {
-    if !c.read_json(mut s.doc) { c.status(400); c.write("not JSON"); return }
+    if !c.read_json(mut s.doc) { c.respond(400, [], .Text("not JSON")); return }
     let k = (c.query_int("k") ?? 0).to_u64()
     for i in 0..s.doc.lists() {
         let n = s.doc.list_len(i)
@@ -47,7 +47,7 @@ priv fn turn(mut c: paura.Ctx, mut s: State) {
 /// Answers with the number in the path, that many milliseconds later.
 priv fn delay(mut c: paura.Ctx, mut s: State) {
     let ms = c.param_int(0) ?? 0i64 - 1
-    if ms < 0 { c.status(400); return }
+    if ms < 0 { c.respond(400, [], .Text("not a number")); return }
     c.wait(ms, s.later, ms)
 }
 priv fn delayed(mut c: paura.Ctx, mut _s: State, ms: i64) { c.write_int(ms) }

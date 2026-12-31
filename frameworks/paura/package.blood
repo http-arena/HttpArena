@@ -7,7 +7,7 @@ Package {
     toolchain: "0.0.28"
     deps: [Dep {
         name: "paura"
-        source: .Git { url: "https://github.com/nigrosimone/paura.git", rev: "f6881f015cbbf2397d723986d957171003cf747d" }
+        source: .Git { url: "https://github.com/nigrosimone/paura.git", rev: "a06db8d636f50103d80d8bd11e4b7a27e0b0fdeb" }
         caps: [.Clock, .Net, .Process, .Scheduler, .Stdio]
         allow_ffi: true
     }]
