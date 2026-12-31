@@ -45,8 +45,7 @@ var hasCert = File.Exists(certPath) && File.Exists(keyPath);
 
 // Kernel TLS for sending needs the kernel's tls module, which a container cannot load itself, and the
 // engine does not start without it. Where it is missing, BoringSSL encrypts in userspace.
-const string ulpFile = "/proc/sys/net/ipv4/tcp_available_ulp";
-var kernelTls = File.Exists(ulpFile) && File.ReadAllText(ulpFile).Split((char[]?)null).Contains("tls");
+var kernelTls = KernelTls.IsAvailable();
 
 if (hasCert)
 {
