@@ -4,6 +4,20 @@ wastnet on its own zero-dependency Java NIO engine: four listeners (8080 / 8081 
 8443 TLS) share one `AnnotationRouterHandler`. The framework's own source stays exactly as
 released — everything below is entry-side configuration.
 
+## Non-default settings
+
+Everything that departs from the framework or JDK defaults, per listener:
+
+- **SO_REUSEPORT** (`NioConfig.soReusePort(true)`) on all four listeners — see below.
+- **GZIP** (`HttpOptions.GZIP`) on :8080 only — the json-comp profile needs response compression.
+- **`watchEnabled(true)`** on the `/static` resource route — static files are served via
+  `HttpResourceRoute` with a WatchService instead of per-request stat calls.
+- **Conscrypt TLS provider** — see below.
+
+The execution model needs no configuration: handlers run inline on the worker thread and deferred
+tasks are dispatched on the worker by the framework's defaults (the same IO-thread model as Netty,
+Vert.x and Undertow core, where blocking work must go through the async API).
+
 ## SO_REUSEPORT
 
 Every listener enables `SO_REUSEPORT` (`NioConfig.soReusePort(true)`): each worker thread owns its
@@ -24,8 +38,9 @@ architecture or libc), the entry logs a warning and continues on the JDK TLS pro
 refusing to start.
 
 Motivation: on low-core arm64 hardware the JDK record layer costs several times more CPU per byte
-than BoringSSL. The 8gbit profile's rules explicitly allow tuning "the TLS provider and its
-settings"; certificates still come from the `/certs` mount in every mode.
+than BoringSSL. The json-tls Standard rules list BoringSSL among the expected stacks, and other
+standard Java entries ship the same class of native TLS via netty-tcnative; certificates still
+come from the `/certs` mount in every mode.
 
 ## Running
 

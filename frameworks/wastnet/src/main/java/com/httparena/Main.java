@@ -120,6 +120,6 @@ public final class Main {
 
     private static NioConfig config() {
         // SO_REUSEPORT: every worker owns a listening socket and accepts inline, no cross-worker handoff.
-        return new NioConfig().testMode().soReusePort(true); // testMode includes HTTP/1.1 pipelining
+        return new NioConfig().soReusePort(true);
     }
 }
