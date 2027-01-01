@@ -21,7 +21,7 @@ APIs.
 - `WS /ws` echoes text/binary frames with their original opcode.
 
 The framework is pinned in the `Dockerfile` to commit
-`5af3793e3b821400f429b4295ae5d21cc410f283`, fetched at image build time. It includes a
+`3da07510c30a97bee85c3b26eae10f0b02d7f133`, fetched at image build time. It includes a
 Beast-free HTTP/WebSocket stack: llhttp-based client and server parsing with a private
 message/serializer and zero-copy server request bodies, a self-written RFC 6455 WebSocket
 implementation with batched outbound writes, tagged-union body/compressor dispatch, and an
@@ -47,7 +47,9 @@ pins the full commit described above; if a release tag is published later, repla
 submission.
 
 The `Dockerfile` also builds the entry with `-march=native -mtune=native` (C and C++ flags) and
-`-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON` (LTO).
+`-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON` (LTO). This benchmark branch additionally enables
+`-DHTTPLIB_ENABLED_IO_URING=ON -DHTTPLIB_ENABLED_IO_URING_SOCKETS=ON` so Boost.Asio sockets and timers
+use the io_uring backend (`liburing-dev` at build time, `liburing2` at runtime).
 
 ## Build and validation
 

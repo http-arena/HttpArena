@@ -3,7 +3,7 @@ FROM ubuntu:24.04 AS build
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential gcc-14 g++-14 ca-certificates cmake curl git ninja-build pkg-config \
-        zip unzip tar bison flex autoconf automake libtool perl file \
+        liburing-dev zip unzip tar bison flex autoconf automake libtool perl file \
     && rm -rf /var/lib/apt/lists/*
 ENV CC=gcc-14 CXX=g++-14
 
@@ -47,7 +47,7 @@ RUN ok=0; \
     [ "$ok" = 1 ]
 
 # The framework is fetched from a full commit, never from a moving branch.
-ARG HTTPLIB_COMMIT=5af3793e3b821400f429b4295ae5d21cc410f283
+ARG HTTPLIB_COMMIT=3da07510c30a97bee85c3b26eae10f0b02d7f133
 RUN mkdir -p /src/httplib \
     && curl -fsSL --retry 5 --retry-all-errors \
         "https://github.com/yansong1221/httplib/archive/${HTTPLIB_COMMIT}.tar.gz" \
@@ -67,10 +67,12 @@ RUN cmake -S . -B build -G Ninja \
         -DVCPKG_TARGET_TRIPLET=x64-linux-static \
         -DVCPKG_OVERLAY_TRIPLETS=/opt/triplets \
         -DHTTPLIB_SOURCE_DIR=/src/httplib \
+        -DHTTPLIB_ENABLED_IO_URING=ON \
+        -DHTTPLIB_ENABLED_IO_URING_SOCKETS=ON \
     && cmake --build build -j"$(nproc)"
 
 FROM ubuntu:24.04
-RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 liburing2 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/build/server /server
