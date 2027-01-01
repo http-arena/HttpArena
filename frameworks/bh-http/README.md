@@ -32,7 +32,7 @@ This is the Standard entry. A separate Tuned entry may be submitted later.
   and `coroutinesPerWorker = 2048` as deployment sizing for the workload.
   Both are explicit non-default settings, retained for operational viability;
   Standard classification of these settings is for maintainers to confirm.
-- One HTTP I/O thread per allowed logical CPU (`CpuPinPlan` in `main.cpp`),
+- One HTTP I/O thread per allowed physical core (`CpuPinPlan` in `main.cpp`),
   all HTTP/1.1 routes on `Dispatch::Inline`,
   JSON `Layout::Http` header-reserved responses and `/echo` via
   `Response::setOwnedBody(req.shareBody())`.
@@ -130,10 +130,9 @@ Vcpkg itself is pinned to release tag `2026.10.16` via `VCPKG_REF`.
   `0-31,64-95` = CCX 0–7 (**32 physical cores / 64 logical threads**); the
   other 32 physical cores (CCX 8–15, `32-63,96-127`) run the load generator.
   Within that server cpuset:
-  - **one HTTP I/O thread on every logical CPU** (`ioThreads` = 2 x physical
-    cores = 64: the 32 primary logical CPUs plus their 32 SMT siblings), so
-    inline routes — light or heavy — can use every physical core and its SMT
-    sibling;
+  - **one HTTP I/O thread per physical core** (`ioThreads` = 32, on the
+    primary logical CPU of each core); SMT siblings remain allocated to
+    the unchanged Worker/BlockingIo plan;
   - **Worker** threads (one per physical core, on the SMT siblings) remain to
     satisfy the per-CCX pool and BlockingIo validation and are parked for the
     subscribed routes; `BlockingIo` gets one helper per CCX, sharing the
@@ -143,9 +142,10 @@ Vcpkg itself is pinned to release tag `2026.10.16` via `VCPKG_REF`.
     the container's allowed CPUs at startup, never hard-coded, and the plan
     degrades to one I/O + one Worker on the same CPU on non-SMT hosts.
   - On the 12-thread dev VM (isolated cpusets, 3 physical cores per side)
-    this beat the previous "I/O primary + Worker SMT sibling" mirror plan on
+    the earlier per-logical-CPU plan beat this mirror affinity plan on
     both profiles: `baseline` 470K vs 301–351K req/s (+34–56%) and `json-comp`
-    47–54K vs 37.5–39.9K req/s (+25–44%).
+    47–54K vs 37.5–39.9K req/s (+25–44%). These are historical local results;
+    the current v0.1.58 comparison measures this physical-core plan first.
 - Body limits and socket options use framework defaults. The initial read buffer
   is explicitly set to 512 bytes (framework default: 1024 bytes including the
   reserved prefix) for memory sizing under high connection counts. Thread counts
