@@ -333,7 +333,7 @@
   },
   "bh-http": {
     "dir": "bh-http",
-    "description": "bh-http C++20 coroutine HTTP framework entry (HTTP/1.1, WebSocket) with a bundled trantor transport, per-physical-core SO_REUSEPORT I/O threads, all-inline H1 dispatch, yyjson JSON with header-reserved serialization, OpenSSL TLS, Intel ISA-L gzip, topology-aware memory pools, mimalloc, and production Release builds with IPO/LTO (no PGO).",
+    "description": "bh-http C++20 coroutine HTTP framework entry (HTTP/1.1, WebSocket) with a bundled trantor transport, per-logical-CPU SO_REUSEPORT I/O threads, all-inline H1 dispatch, yyjson JSON with header-reserved serialization, OpenSSL TLS, Intel ISA-L gzip, topology-aware memory pools, mimalloc, and production Release builds with IPO/LTO (no PGO).",
     "repo": "https://github.com/myinter/bh-http",
     "type": "experimental",
     "engine": "trantor",
