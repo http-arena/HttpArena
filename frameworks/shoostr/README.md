@@ -1,6 +1,6 @@
 # shoostr
 
-[Shoostr](https://github.com/SuppieRK/Shoostr) 2026.12.25.1 on Jetty 12.1 and Java 25.
+[Shoostr](https://github.com/SuppieRK/Shoostr) 2027.1.1.0 on Jetty 12.1 and Java 25.
 
 ## Listeners
 
@@ -25,6 +25,9 @@ One Shoostr application per port, all of them registering the same endpoints:
 | `/echo` | POST | Returns the body |
 | `/static/{name}` | GET, HEAD | Files from `/data/static`, pre-compressed where the client accepts it |
 | `/ws` | GET | WebSocket echo |
+| `/spec` | GET, HEAD, OPTIONS, POST | Compliance route: fixed text, `Allow`, or the body back |
+| `/spec/headers` | GET, POST | The request headers, one per line |
+| `/parse` | POST | Parses a JSON, form or multipart body, for the resilience suite |
 
 ## Notes
 
@@ -38,6 +41,9 @@ One Shoostr application per port, all of them registering the same endpoints:
   or `.gz` file next to the original when the client accepts it. Shoostr's `staticFiles` mount does
   not look for those files, so the handler picks one from `Accept-Encoding`.
 - WebSockets use the managed API, which assembles messages and controls demand.
+- `/spec` and `/parse` are ordinary routes of the same applications, with Shoostr's default limits:
+  1 MiB for a body, 8 KiB for the headers, 1000 form parameters and 100 multipart parts.
+- Shoostr does not decompress request bodies, so `/parse` reads a compressed one as it arrived.
 
 ## Settings other than the defaults
 

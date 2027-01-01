@@ -12,7 +12,7 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <shoostr.version>2026.12.25.1</shoostr.version>
+    <shoostr.version>2027.1.1.0</shoostr.version>
     <jackson.version>2.23.1</jackson.version>
     <slf4j.version>2.0.20</slf4j.version>
   </properties>

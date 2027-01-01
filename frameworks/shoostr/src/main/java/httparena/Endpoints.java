@@ -8,6 +8,7 @@ import io.github.suppierk.shoostr.Shoostr;
 import io.github.suppierk.shoostr.WebSocketConnection;
 import io.github.suppierk.shoostr.http.MediaType;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -41,6 +42,13 @@ final class Endpoints {
             .post("/echo", Endpoints::echo)
             .get("/static/{name}", StaticFiles::serve)
             .head("/static/{name}", StaticFiles::serve)
+            .get("/spec", Endpoints::spec)
+            .head("/spec", Endpoints::spec)
+            .options("/spec", Endpoints::specOptions)
+            .post("/spec", Endpoints::echo)
+            .get("/spec/headers", Endpoints::specHeaders)
+            .post("/spec/headers", Endpoints::specHeaders)
+            .post("/parse", this::parse)
             .websocket("/ws", socket -> socket
                 .onText(WebSocketConnection::send)
                 .onBinary(WebSocketConnection::send)));
@@ -74,6 +82,42 @@ final class Endpoints {
 
   private static void echo(Request request, Response response) throws Exception {
     response.body(MediaType.APPLICATION_OCTET_STREAM, request.bodyBytes());
+  }
+
+  private static void spec(Request request, Response response) {
+    response.text("spec ok");
+  }
+
+  private static void specOptions(Request request, Response response) throws Exception {
+    request.bodyBytes();
+    response.setHeader("Allow", "GET, HEAD, POST, OPTIONS").text("");
+  }
+
+  /** Lists the request headers, one line for each value. */
+  private static void specHeaders(Request request, Response response) throws Exception {
+    request.bodyBytes();
+
+    var lines = new StringBuilder();
+    request.headerMap().forEach((name, values) -> values.forEach(
+        value -> lines.append(name).append(": ").append(value).append('\n')));
+    response.text(lines.toString());
+  }
+
+  /** Parses the body by its media type, for the resilience suite. */
+  private void parse(Request request, Response response) throws Exception {
+    var type = request.header("Content-Type").orElse("").toLowerCase(Locale.ROOT);
+    if (type.startsWith("application/json")) {
+      codec.read(request.bodyBytes(), JsonNode.class);
+    } else if (type.startsWith("application/x-www-form-urlencoded")) {
+      request.formParamMap();
+    } else if (type.startsWith("multipart/form-data")) {
+      request.formParamMap();
+      request.files();
+    } else {
+      request.bodyBytes();
+    }
+
+    response.text("ok");
   }
 
   private void items(Request.Typed request, Response.Typed response) throws Exception {
