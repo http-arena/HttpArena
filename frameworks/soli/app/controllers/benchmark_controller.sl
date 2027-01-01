@@ -2,7 +2,7 @@ const DATASET = JSON.parse(Trusted.read("/data/dataset.json"))
 const ITEMS_SQL = "SELECT id, name, category, price, quantity, active, tags, rating_score, rating_count FROM items WHERE price BETWEEN $1 AND $2 LIMIT $3"
 
 class BenchmarkController < Controller
-  # GET|POST /baseline11?a=13&b=42
+  # GET|POST /baseline11?a=13&b=42, GET /baseline2 over HTTP/2
   def baseline
     query = req["query"]
     total = query["a"].to_i + query["b"].to_i

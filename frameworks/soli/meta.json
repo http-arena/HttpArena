@@ -8,6 +8,6 @@
   "description": "Soli, a Ruby-like language with an MVC web framework: bytecode VM and HTTP server in Rust, hyper underneath.",
   "repo": "https://github.com/solisoft/soli_lang",
   "enabled": true,
-  "tests": ["baseline", "limited-conn", "async", "latency-1m", "latency-10k", "connections-1m", "json", "json-comp", "json-tls", "8gbit", "async-db", "fortunes", "echo-ws", "echo-ws-pipeline", "echo-ws-limited"],
+  "tests": ["baseline", "limited-conn", "async", "latency-1m", "latency-10k", "connections-1m", "json", "json-comp", "json-tls", "8gbit", "async-db", "fortunes", "echo-ws", "echo-ws-pipeline", "echo-ws-limited", "baseline-h2", "baseline-h2c", "json-h2c"],
   "maintainers": ["solisoft"]
 }

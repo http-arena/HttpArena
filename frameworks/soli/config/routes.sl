@@ -1,5 +1,6 @@
 get("/baseline11", "benchmark#baseline")
 post("/baseline11", "benchmark#baseline")
+get("/baseline2", "benchmark#baseline")
 get("/delay/:ms", "benchmark#delay")
 get("/json/:count", "benchmark#json_items")
 post("/json", "benchmark#json_reorder")

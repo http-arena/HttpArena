@@ -9,7 +9,7 @@
 - `/async-db` and `/fortunes` run raw SQL with bound parameters through `Model.find_by_sql`, Soli's documented call for raw SQL. Its rows are plain hashes, not records. The driver is the [`postgres`](https://crates.io/crates/postgres) crate.
 - `/fortunes` renders `app/views/fortunes/index.html.slv` with Soli's template engine, which escapes by default.
 - `app/controllers/echo_controller.sl` answers the WebSocket messages.
-- TLS on port 8081 is `soli serve`'s own listener, with the mounted certificate.
+- TLS on ports 8081 and 8443 is `soli serve`'s own listener, with the mounted certificate. HTTP/2 without TLS is on port 8082.
 
 ## No kept responses
 
@@ -29,4 +29,5 @@ Soli keeps the HTML of a view rendered again with identical plain data. The view
 | `SOLI_BODY_BUDGET_PER_IP_BYTES` | `0` | by default one address may hold 32 MiB of request bodies at once, below what 4,096 connections from one address send; the cap on the total stays at its default, 128 MiB |
 | `SOLI_WS_MAX_CONNECTIONS`, `SOLI_WS_MAX_CONNECTIONS_PER_IP` | `0` | the default caps are 10,000, and 64 for one address |
 | `SOLI_WS_MAX_MESSAGES_PER_SEC` | `0` | by default a socket that sustains over 100 messages a second is closed |
-| `SOLI_TLS_CERT`, `SOLI_TLS_KEY`, `SOLI_TLS_PORT` | the mounted pair, `8081` | the HTTPS listener |
+| `SOLI_TLS_CERT`, `SOLI_TLS_KEY`, `SOLI_TLS_PORT` | the mounted pair, `8081,8443` | the HTTPS listeners |
+| `SOLI_HTTP_PORTS` | `8082` | the port of the HTTP/2 tests without TLS |
