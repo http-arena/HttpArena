@@ -1,0 +1,14 @@
+{
+  "display_name": "enzy",
+  "language": "Rul",
+  "type": "engine",
+  "engine": "enzy",
+  "description": "HTTP/1.1 server written in Rul on Enzy 0.2.1: one single-threaded process per CPU, each with its own SO_REUSEPORT listener and an io_uring loop (epoll where io_uring is not available). Enzy carries one declared patch, described in the README.",
+  "repo": "https://github.com/creditbird/enzy",
+  "enabled": true,
+  "tests": [
+    "baseline", "limited-conn",
+    "latency-1m", "latency-10k"
+  ],
+  "maintainers": ["tymon5368"]
+}

@@ -1,0 +1,15 @@
+--- a/src/reactor/enzy_reactor.rul
++++ b/src/reactor/enzy_reactor.rul
+@@ -3094,8 +3094,10 @@
+ # ctx = _ctx(s)
+ $f50_xsh = Shl %s 8
+ %ctx = Add 1024 $f50_xsh
+-# r = enzy_wire::fresh(ctx, n): S_RX is 0 so any promotion leaves S_RX/S_FILL intact.
+-%r = Call enzy_wire::fresh(%ctx, %n)
++# Patched: reset + feed instead of enzy_wire::fresh, which keeps the parsed fields of a request
++# that repeats the one before it byte for byte. Every request is parsed from its own bytes.
++_ = Call enzy_wire::reset(%ctx, 0)
++%r = Call enzy_wire::feed(%ctx, %n)
+ # Clean single-read complete request fast path when general slots are not saturated.
+ # Before _state(), G_NGEN has not been incremented yet, so G_NGEN < 126 matches
+ # (G_NGEN + 1) <= 126 identically.
