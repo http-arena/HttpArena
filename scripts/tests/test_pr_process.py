@@ -298,6 +298,15 @@ class ProgressTests(unittest.TestCase):
     def test_without_an_answer_there_is_no_result(self):
         self.assertIsNone(self.run_with("claude: failed")[1])
 
+    def test_the_answer_of_the_resumed_session_counts_and_the_transcript_has_both(self):
+        stopped = {"type": "result", "subtype": "error_during_execution", "is_error": True}
+        answer = {"type": "result", "subtype": "success", "structured_output": review()}
+        with tempfile.TemporaryDirectory() as tmp:
+            sent = "\n".join([json.dumps(stopped), "The time for reading is up.", json.dumps(answer)]).encode()
+            subprocess.run([sys.executable, "-I", str(ROOT / "docker/review/progress.py"), str(Path(tmp) / "result.json")], input=sent, capture_output=True, check=True)
+            self.assertEqual(json.loads((Path(tmp) / "result.json").read_text(encoding="utf-8")), answer)
+            self.assertEqual((Path(tmp) / "transcript.jsonl").read_bytes(), sent)
+
 
 class SubmitCommentTests(Repository):
     def test_the_sponsors_are_linked_on_the_first_submission_only(self):

@@ -113,6 +113,12 @@ await check("rule answers every id a checklist prints, whatever the entry", asyn
     return answers.filter((a) => a.error || !a.text.trim()).map((a) => `${a.id}: ${a.error ?? "empty"}`).join("; ") || null;
 });
 
+await check("entry_rules marks the checks that do not bind a tuned entry, and a tuned entry gets none of them", async () => {
+    const standard = await call("entry_rules", { meta });
+    const tuned = await call("entry_rules", { meta: JSON.stringify({ ...JSON.parse(meta), mode: "tuned" }) });
+    return standard.error ?? tuned.error ?? has(standard.text, "(`standard#settings-must-be-production-documented`, standard only)\n") ?? hasNot(tuned.text, "standard only");
+});
+
 await check("entry_rules leaves the tuned rules out of a standard entry", async () => {
     const { text } = await call("entry_rules", { meta });
     return hasNot(text, "#what-tuned-relaxes", "frameworks/tuned/");

@@ -108,7 +108,9 @@ jobs:
         if: always()
         with:
           name: review-result
-          path: ${{ runner.temp }}/review/result.json
+          path: |
+            ${{ runner.temp }}/review/result.json
+            ${{ runner.temp }}/review/transcript.jsonl
           if-no-files-found: ignore
           retention-days: 30
 

@@ -97,6 +97,14 @@ class RulebookTests(unittest.TestCase):
         self.assertEqual([c["id"] for c in checks if len(c["text"]) > 420], [])
         self.assertTrue(all(c["group"] and "Rule: [" not in c["text"] for c in checks))
 
+    def test_an_experimental_entry_may_pin_its_framework_to_an_unreleased_version(self):
+        # the rule, both modes' checks and Tuned say the same, so that no review reads one without the other
+        rules = {r["id"]: r["markdown"] for p in self.book["pages"] for r in p["rules"]}
+        checks = {c["id"]: c["text"] for c in self.book["checks"]}
+        for text in (rules["standard#released-versions-used-as-released"], rules["tuned#what-tuned-relaxes"], rules["frameworks#tiers"],
+                     checks["stable-versions"], checks["project-commits"]):
+            self.assertIn("xperimental", text)
+
     def test_a_check_that_binds_nobody_or_cites_nothing_ends_the_run(self):
         url = self.book["pages"][0]["rules"][0]["url"]
         for line in ("- **x** (everyone): T. Rule: [r](%s)" % url, "- **x** (framework on `nope`): T. Rule: [r](%s)" % url,

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Shows in the log what the agent is doing, and keeps its answer. Usage: agent | progress.py <result file>
 
-Reads Claude Code's stream-json, one event per line. The last one, of type "result", is the answer.
+Reads Claude Code's stream-json, one event per line. The last one, of type "result", is the answer. All of
+them go to transcript.jsonl beside the result, which shows what a review that failed was doing.
 
 What it prints was influenced by the pull request, and the runner takes some lines of a log as commands
 ("::error::", "##[...]"). So everything stays on one line behind a time, and run.sh has the runner
@@ -11,6 +12,7 @@ ignore commands meanwhile.
 import json
 import sys
 import time
+from pathlib import Path
 
 # the argument that says what a tool call is about
 ABOUT = ("command", "file_path", "pattern", "url", "id", "name", "query")
@@ -54,7 +56,10 @@ def describe(event: dict) -> list[str]:
 
 def main(result: str) -> None:
     start = time.monotonic()
+    transcript = open(Path(result).with_name("transcript.jsonl"), "wb")
     for raw in sys.stdin.buffer:
+        transcript.write(raw)
+        transcript.flush()
         text = raw.decode("utf-8", "replace")
         # nothing in the log is worth losing a review for
         try:

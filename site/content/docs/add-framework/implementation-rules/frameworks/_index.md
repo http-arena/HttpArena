@@ -48,7 +48,7 @@ The tier grades **how proven the entry is in production**, on evidence the pull 
 
 - **Flagship** - a reference framework of its language or technology: real applications are built on it and run in production by people beyond its authors, and it is actively maintained.
 - **Emerging** - a released, documented framework with some production use beyond its authors, short of being a reference.
-- **Experimental** - new or unproven work: no production use to point to yet, or an established framework running on a server - its `engine` in `meta.json` - that is itself experimental. Ranked alongside frameworks, but hidden by default on the leaderboard (opt-in via the type filter).
+- **Experimental** - new or unproven work: no production use to point to yet, or an established framework running on a server - its `engine` in `meta.json` - that is itself experimental. Its framework may be [pinned to an unreleased version](standard/#released-versions-used-as-released), in either mode. Ranked alongside frameworks, but hidden by default on the leaderboard (opt-in via the type filter).
 
 All three are scored in the same framework normalization pool and can be combined on the leaderboard.
 
