@@ -21,15 +21,15 @@ APIs.
 - `WS /ws` echoes text/binary frames with their original opcode.
 
 The framework is pinned in the `Dockerfile` to commit
-`35d7350274c2233f8549c289aecaa096e24c65eb`, fetched at image build time. It includes a
+`ede8fa6fb026d18896b21fcbb25ebad0dd7cbf06`, fetched at image build time. It includes a
 Beast-free HTTP/WebSocket stack: picohttpparser-based client and server head parsing with a
 private chunked decoder, message/serializer and zero-copy server request bodies, a self-written
 RFC 6455 WebSocket implementation with batched outbound writes, tagged-union body/compressor
 dispatch, and an accept topology unified across platforms as one listener per worker core with
 each core accepting on its own thread (Linux uses `SO_REUSEPORT` with per-core CPU pinning).
-Request/response objects are reused per connection; server request heads are copied once into a
-per-request block with read-only field views (materialized only on mutation), standard header names
-use static literals, the read buffer is released while idle, and the timeout wheel is single-threaded per
+Request/response objects are reused per connection, headers are stored as owned arena-backed
+field entries with static standard header names (header values no longer borrow from the read
+buffer), the read buffer is released while idle, and the timeout wheel is single-threaded per
 core with lock-free session lists. The pinned tree also includes runtime-config snapshots,
 vector-backed query parameters, and lazy decoded path segments, plus compile-time table lookup
 for standard header/status/method names, in-place header overwrite, zero-allocation routing
