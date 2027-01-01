@@ -1539,7 +1539,7 @@
   },
   "httplib": {
     "dir": "httplib",
-    "description": "C++23 coroutine HTTP/1.1 and WebSocket server on Boost.Asio/picohttpparser, with Boost.JSON serialization, OpenSSL TLS, and built-in gzip/Brotli response compression.",
+    "description": "C++23 coroutine HTTP/1.1, HTTP/2 (h2c prior-knowledge and TLS ALPN h2), and WebSocket server on Boost.Asio/nghttp2/picohttpparser, with Boost.JSON serialization, OpenSSL TLS, and built-in gzip/Brotli response compression.",
     "repo": "https://github.com/yansong1221/httplib",
     "type": "experimental",
     "engine": "Boost.Asio / picohttpparser",
