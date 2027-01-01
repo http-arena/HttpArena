@@ -179,13 +179,13 @@ namespace
 
         router.set_http_handler<httplib::http::method::get>(
             "/baseline11",
-            [](server::request& req, server::response& resp) {
+            [](server::request& req, server::response& resp) -> asio::awaitable<void> {
                 auto a = req.query_params().try_at<std::int64_t>("a");
                 auto b = req.query_params().try_at<std::int64_t>("b");
                 if (!a || !b)
                 {
                     resp.set_error_content(httplib::http::status::bad_request);
-                    return;
+                    co_return;
                 }
                 resp.set_string_content(std::to_string(*a + *b), "text/plain");
             });
@@ -270,7 +270,7 @@ namespace
 
         router.set_http_handler<httplib::http::method::get>(
             "/json/:count",
-            [dataset](server::request& req, server::response& resp) {
+            [dataset](server::request& req, server::response& resp) -> asio::awaitable<void> {
                 std::int64_t count = 0;
                 try
                 {
@@ -279,12 +279,12 @@ namespace
                 catch (std::exception const&)
                 {
                     resp.set_error_content(httplib::http::status::bad_request);
-                    return;
+                    co_return;
                 }
                 if (count < 1 || !dataset || static_cast<std::size_t>(count) > dataset->size())
                 {
                     resp.set_error_content(httplib::http::status::bad_request);
-                    return;
+                    co_return;
                 }
 
                 auto const m_value = req.query_params().try_at<std::int64_t>("m");
@@ -292,7 +292,7 @@ namespace
                 if (multiplier < 0)
                 {
                     resp.set_error_content(httplib::http::status::bad_request);
-                    return;
+                    co_return;
                 }
 
                 auto body = make_dataset_items(*dataset, count, multiplier);
