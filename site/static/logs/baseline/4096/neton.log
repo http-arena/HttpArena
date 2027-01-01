@@ -3,14 +3,14 @@
 ░█░█░█▀▀░░█░░█░█░█░█
 ░▀░▀░▀▀▀░░▀░░▀▀▀░▀░▀░
 
-Neton 1.2.1
+Neton 1.2.2
 Kotlin/Native Runtime
 
 Adapter     : NetonStream
 Environment : dev
 Port        : 8080
 PID         : 1
-Cold Start  : 81 ms
+Cold Start  : 80 ms
 
 Ready → http://localhost:8080
 
