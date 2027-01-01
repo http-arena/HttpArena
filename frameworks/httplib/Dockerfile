@@ -36,10 +36,15 @@ RUN mkdir -p /opt/triplets \
         > /opt/triplets/x64-linux-static.cmake
 ENV VCPKG_OVERLAY_TRIPLETS=/opt/triplets
 
+# The pinned vcpkg commit predates the ngtcp2/nghttp3 releases required by the
+# HTTP/3 frontend, so overlay just those ports (plus their sfparse dependency)
+# from a newer vcpkg tree without moving the rest of the dependency set.
+COPY ports /opt/overlay-ports
 RUN ok=0; \
     for i in 1 2 3 4 5 6 7 8; do \
         if /opt/vcpkg/vcpkg install --triplet x64-linux-static \
             --overlay-triplets=/opt/triplets \
+            --overlay-ports=/opt/overlay-ports \
             boost-asio boost-json boost-url boost-uuid boost-iostreams \
             spdlog fmt openssl brotli nghttp2 nghttp3 'ngtcp2[openssl]'; then ok=1; break; fi; \
         echo "vcpkg install attempt $i failed, retrying"; sleep 5; \

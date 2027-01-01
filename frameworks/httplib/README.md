@@ -54,7 +54,9 @@ parallel HTTP/2 and HTTP/3 server and client frontends supporting h2c prior-know
 `http3`).
 `boost-beast` is not installed by the `Dockerfile`, verifying that the pinned framework builds
 without Boost.Beast. Dependencies are pinned through vcpkg commit
-`84bab45d415d22042bd0b9081aea57f362da3f35`.
+`84bab45d415d22042bd0b9081aea57f362da3f35`; because that commit predates the
+`ngtcp2`/`nghttp3` releases required by the HTTP/3 frontend, `ports/` overlays only `ngtcp2`
+1.27.1, `nghttp3` 1.20.0, and their `sfparse` dependency from a newer vcpkg tree.
 
 ## Standard-mode note
 
