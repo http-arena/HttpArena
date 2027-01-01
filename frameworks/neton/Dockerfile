@@ -6,7 +6,7 @@
 # build with a different one.
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates clang llvm build-essential && rm -rf /var/lib/apt/lists/*
 
 # Neton 132 uses the same pinned composite build as the Linux benchmark.
 RUN curl -fsSL --retry 3 https://codeload.github.com/netonframework/http/tar.gz/c71dedbe1a615aa76d47b210d6b59d78bdcb6f2e -o /tmp/src.tar.gz \
