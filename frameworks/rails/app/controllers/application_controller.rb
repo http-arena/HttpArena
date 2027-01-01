@@ -11,6 +11,7 @@ class ApplicationController < ActionController::API
       ConnectionPool.new(size: pool_size, timeout: 5) do
         db = PG.connect(ENV['DATABASE_URL'])
         db.prepare('select', SELECT_QUERY)
+        db.type_map_for_results = PG::BasicTypeMapForResults.new(db)
         db
       end
     end
