@@ -34,7 +34,7 @@ A tuned entry may change the settings of the framework, its runtime and the libr
 
 Nothing in a tuned entry's endpoint code goes beyond what Standard allows, and nothing pre-computes or caches a response.
 
-- **Anything in the endpoints' code that Standard does not allow**: another JSON library, a zero-copy document, a serializer, emitter, parser or codec written for the entry, compression by hand, a static file handler or cache of the entry's own, batching or framing of the entry's own, bypassing the framework's router or its request and response APIs.
+- **Anything in the endpoints' code that Standard does not allow**: another JSON library, a zero-copy document, a serializer, emitter, parser or codec written for the entry, compression by hand, a static file handler or cache of the entry's own, batching or framing of the entry's own in place of the calls the framework documents for it, bypassing the framework's router or its request and response APIs.
 - **Pre-computed response bodies and response caching**: as for [every entry](/docs/add-framework/implementation-rules/all-entries/#compute-every-response). Upstream data is cached only where a profile calls for it: the cache-aside reads of Production Stack. Its JWT verification is never cached, and the database profiles query the database on every request.
 
 ## When to choose Tuned
