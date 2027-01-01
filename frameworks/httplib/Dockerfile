@@ -47,7 +47,7 @@ RUN ok=0; \
     [ "$ok" = 1 ]
 
 # The framework is fetched from a full commit, never from a moving branch.
-ARG HTTPLIB_COMMIT=c9007213a5ea2662d20601ef7255f0b97a8f7cb6
+ARG HTTPLIB_COMMIT=d324f32c688bfb525cdf9ffdc6c890fdb36b0f6e
 RUN mkdir -p /src/httplib \
     && curl -fsSL --retry 5 --retry-all-errors \
         "https://github.com/yansong1221/httplib/archive/${HTTPLIB_COMMIT}.tar.gz" \
