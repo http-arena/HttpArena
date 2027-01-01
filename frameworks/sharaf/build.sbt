@@ -1,13 +1,14 @@
-ThisBuild / scalaVersion := "3.10.0"
+ThisBuild / scalaVersion := "3.10.1"
 
 lazy val root = (project in file("."))
   .settings(
     name := "httparena-sharaf",
     libraryDependencies ++= Seq(
-      "ba.sake" %% "sharaf-potateh" % "0.25.0",
+      "ba.sake" %% "sharaf-potateh" % "0.26.0",
+      "ba.sake" %% "tupson" % "0.37.1",
       "ba.sake" %% "squery" % "0.13.0",
       "com.zaxxer" % "HikariCP" % "7.1.0",
-      "org.postgresql" % "postgresql" % "42.7.14"
+      "org.postgresql" % "postgresql" % "42.7.15"
     ),
     assembly / mainClass := Some("Main"),
     assembly / assemblyOutputPath := baseDirectory.value / "target" / "app.jar",
