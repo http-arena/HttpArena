@@ -334,126 +334,6 @@
     "engine": "Boost.Asio / Boost.Beast",
     "mode": "standard"
   },
-  "beast-baseline": {
-    "dir": "beast-baseline",
-    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
-    "repo": "",
-    "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
-    "mode": "standard"
-  },
-  "beast-baseline": {
-    "dir": "beast-baseline",
-    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
-    "repo": "",
-    "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
-    "mode": "standard"
-  },
-  "beast-baseline": {
-    "dir": "beast-baseline",
-    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
-    "repo": "",
-    "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
-    "mode": "standard"
-  },
-  "beast-baseline": {
-    "dir": "beast-baseline",
-    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
-    "repo": "",
-    "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
-    "mode": "standard"
-  },
-  "beast-baseline": {
-    "dir": "beast-baseline",
-    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
-    "repo": "",
-    "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
-    "mode": "standard"
-  },
-  "beast-baseline": {
-    "dir": "beast-baseline",
-    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
-    "repo": "",
-    "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
-    "mode": "standard"
-  },
-  "beast-baseline": {
-    "dir": "beast-baseline",
-    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
-    "repo": "",
-    "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
-    "mode": "standard"
-  },
-  "beast-baseline": {
-    "dir": "beast-baseline",
-    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
-    "repo": "",
-    "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
-    "mode": "standard"
-  },
-  "beast-baseline": {
-    "dir": "beast-baseline",
-    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
-    "repo": "",
-    "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
-    "mode": "standard"
-  },
-  "beast-baseline": {
-    "dir": "beast-baseline",
-    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
-    "repo": "",
-    "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
-    "mode": "standard"
-  },
-  "beast-baseline": {
-    "dir": "beast-baseline",
-    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
-    "repo": "",
-    "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
-    "mode": "standard"
-  },
-  "beast-baseline": {
-    "dir": "beast-baseline",
-    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
-    "repo": "",
-    "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
-    "mode": "standard"
-  },
-  "beast-baseline": {
-    "dir": "beast-baseline",
-    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
-    "repo": "",
-    "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
-    "mode": "standard"
-  },
-  "beast-baseline": {
-    "dir": "beast-baseline",
-    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
-    "repo": "",
-    "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
-    "mode": "standard"
-  },
-  "beast-baseline": {
-    "dir": "beast-baseline",
-    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
-    "repo": "",
-    "type": "experimental",
-    "engine": "Boost.Asio / Boost.Beast",
-    "mode": "standard"
-  },
   "beskar-websocket": {
     "dir": "beskar-websocket",
     "description": "High-performance WebSocket echo server built with Beskar.Networking.",
@@ -1705,6 +1585,13 @@
     "repo": "https://github.com/hyperium/hyper",
     "type": "engine",
     "engine": "hyper"
+  },
+  "hyperblood": {
+    "dir": "hyperblood",
+    "description": "hyperblood is a zero-allocation, direct-to-kernel Linux io_uring HTTP/1.1 engine written in Blood v0.0.28 with a minimal C11 syscall shim (no liburing): one pinned worker process per CPU, SO_REUSEPORT with inherited listener TCP_NODELAY, SINGLE_ISSUER | COOP_TASKRUN | DEFER_TASKRUN | SUBMIT_ALL | NO_SQARRAY | REGISTER_RING_FDS | ENTER_NO_IOWAIT, sparse fixed files with direct multishot accept, L2-hot provided buffer ring with batched tail release, pipelined response coalescing, and 1-second cached RFC-7231 Date header. Zero cross-request response caching by default (--json-cache off).",
+    "repo": "https://github.com/Sanjeev-Kumar78/hyperblood",
+    "type": "engine",
+    "engine": "io_uring"
   },
   "hyperf": {
     "dir": "hyperf",
