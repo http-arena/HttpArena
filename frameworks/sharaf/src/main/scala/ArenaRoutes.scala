@@ -3,18 +3,17 @@ import java.util.concurrent.locks.LockSupport
 
 import ba.sake.querson.QueryStringRW
 import ba.sake.sharaf.{*, given}
+import ba.sake.tupson.Json
 import sttp.model.StatusCode
-
-case class SumQuery(a: Long = 0L, b: Long = 0L) derives QueryStringRW
-
-case class JsonQuery(m: Long = 1L) derives QueryStringRW
-
-case class DatabaseQuery(min: Int = 10, max: Int = 50, limit: Int = 50) derives QueryStringRW
 
 final class ArenaRoutes(json: JsonService, database: Option[Database]) {
 
+  private case class SumQuery(a: Long = 0L, b: Long = 0L) derives QueryStringRW
+  private case class MultiplierQuery(m: Long = 1L) derives QueryStringRW
+  private case class ReorderQuery(k: Long) derives QueryStringRW
+  private case class DatabaseQuery(min: Int = 10, max: Int = 50, limit: Int = 50) derives QueryStringRW
+
   val routes: Routes = Routes {
-    case GET -> Path("pipeline") => Response.withBody("ok")
     case GET -> Path("baseline11") => Response.withBody(querySum.toString)
     case POST -> Path("baseline11") =>
       val body = Request.current.bodyString.trim.toLongOption.getOrElse(0L)
@@ -29,8 +28,11 @@ final class ArenaRoutes(json: JsonService, database: Option[Database]) {
     case GET -> Path("spec", "headers") => specHeaders()
     case POST -> Path("spec", "headers") => specHeaders()
     case GET -> Path("json", param[Int](count)) =>
-      val multiplier = Request.current.queryParams[JsonQuery].m
+      val multiplier = Request.current.queryParams[MultiplierQuery].m
       Response.withBody(json.payload(count, multiplier))
+    case POST -> Path("json") =>
+      val k = Request.current.queryParams[ReorderQuery].k
+      Response.withBody(JsonReorder(Request.current.bodyJson[Json], k))
     case GET -> Path("delay", param[Long](milliseconds)) =>
       val delay = milliseconds.max(0L)
       parkFor(delay)

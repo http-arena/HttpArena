@@ -5,12 +5,12 @@ profiles use Squery and HikariCP.
 
 Supported profiles:
 
-- `baseline`, `pipelined`, `limited-conn`
+- `baseline`, `limited-conn`
 - `async`
-- `json-comp`, `json-tls`, `8gbit`, `static-tls`
+- `json`, `json-comp`, `json-tls`, `8gbit`, `static-tls`
 - `async-db`, `fortunes`
 - `latency-1m`, `latency-10k`
-- `connections-1m`, `connections-1m-tls`
+- `uneven-con`, `connections-1m`
 
 The held-connection profiles use a per-listener cap of 1,010,000. The JVM
 can use up to 60% of the container memory limit for heap, giving it up to
@@ -24,5 +24,5 @@ or gRPC, so those profiles are not advertised.
 
 ```bash
 ./scripts/validate.sh sharaf
-./scripts/benchmark-lite.sh sharaf baseline,pipelined,limited-conn
+./scripts/benchmark-lite.sh sharaf baseline,limited-conn
 ```
