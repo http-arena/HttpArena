@@ -63,8 +63,8 @@ class BenchmarkController < ApplicationController
         category: r['category'],
         price: r['price'],
         quantity: r['quantity'],
-        active: r['active'] == 't',
-        tags: JSON.parse(r['tags']),
+        active: r['active'],
+        tags: r['tags'],
         rating: { score: r['rating_score'], count: r['rating_count'] }
       }
     end
