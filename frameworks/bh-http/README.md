@@ -9,7 +9,7 @@ without benchmark-trained PGO.
 ## Stack
 
 - **Language:** C++20
-- **Framework:** bh-http 0.1.56 (`53c523e323e2c073d2a59fedb08bd13ce2345a6b`)
+- **Framework:** bh-http 0.1.58 (`95dae30a89330847fab366cf568891b09256c8ec`)
 - **Engine:** trantor, bundled inside bh-http as its transport
 - **Build:** vcpkg installs dependencies (`openssl`, `isal`, `yyjson`,
   `zlib`, `bhcpphptoolkit`, `mimalloc[override]`) using the pinned overlay for BHCppHPToolKit; the
@@ -18,7 +18,7 @@ without benchmark-trained PGO.
 - **Allocator:** mimalloc 3.5.3 from the pinned vcpkg release, with standard
   malloc/free and C++ new/delete overrides, using default production options.
   The Docker build checks that those symbols alias the mimalloc implementations.
-- **Memory pools:** the published bh-http 0.1.56 and BHCppHPToolKit 0.2.49
+- **Memory pools:** the published bh-http 0.1.58 and BHCppHPToolKit 0.2.51
   register pinned threads with a topology-aware shard context for BlockMemPool
   and SegmentedObjectPool. The benchmark application does not patch either library.
 
@@ -40,10 +40,10 @@ This is the Standard entry. A separate Tuned entry may be submitted later.
 ## Updating bh-http
 
 The Dockerfile pins the published bh-http release with `BH_HTTP_REF`
-(`53c523e323e2c073d2a59fedb08bd13ce2345a6b`, v0.1.56) and its corresponding
+(`95dae30a89330847fab366cf568891b09256c8ec`, v0.1.58) and its corresponding
 vcpkg overlay with `BH_HTTP_OVERLAY_REF`
-(`311d8aaa0fe362fc2c36e74eb404ba95d4b1b4f6`), which pins BHCppHPToolKit
-0.2.49 (`36b1b2ff80842df859f8428f85da0ede069b7ab8`).
+(`e9833db53ac70ee91287c7c3d8022e0f0722d1bd`), which pins BHCppHPToolKit
+0.2.51 (`3c62b980fcfc57bc7ac82417abec043229704eab`).
 To upgrade, update both pins to the next released source and its matching overlay.
 Vcpkg itself is pinned to release tag `2026.10.16` via `VCPKG_REF`.
 
