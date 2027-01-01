@@ -140,9 +140,9 @@ class App < Sinatra::Base
       category: row[:category],
       price: row[:price],
       quantity: row[:quantity],
-      active: row[:active] == 1,
+      active: row[:active],
     }
-    mapped_row[:tags] = JSON.parse(row[:tags]) if row[:tags]
+    mapped_row[:tags] = row[:tags] if row[:tags]
     mapped_row[:rating] = { score: row[:rating_score], count: row[:rating_count] } if row[:rating_score] && row[:rating_count]
     mapped_row
   end
@@ -152,6 +152,7 @@ class App < Sinatra::Base
       return unless ENV['DATABASE_URL']
       ConnectionPool.new(size: pool_size, timeout: 5) do
         db = PG.connect(ENV['DATABASE_URL'])
+        db.type_map_for_results = PG::BasicTypeMapForResults.new(db)
         db.field_name_type = :symbol
         db.prepare('select', SELECT_QUERY)
         db
