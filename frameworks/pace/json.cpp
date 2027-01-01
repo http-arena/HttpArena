@@ -190,6 +190,11 @@ public:
             return http::text("Invalid count or multiplier", 400);
         }
 
+        const auto weights = accepted_encodings(request);
+        if (!weights.gzip && !weights.identity)
+        {
+            return not_acceptable();
+        }
         checked(yyjson_mut_arr_clear(selection));
         checked(yyjson_mut_set_uint(selected, *count));
         for (int i = 0; i < *count; ++i)
@@ -204,7 +209,7 @@ public:
             checked(yyjson_mut_set_uint(row.total, total));
             checked(yyjson_mut_arr_append(selection, row.object));
         }
-        const bool compress = quality(request.headers.get("accept-encoding"), "gzip") > 0;
+        const bool compress = weights.gzip >= weights.identity;
         auto response = http::json(serialize(data.get(), compress));
         response.headers.push_back({"vary", "Accept-Encoding"});
         if (compress)

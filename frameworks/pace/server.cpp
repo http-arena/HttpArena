@@ -1,24 +1,56 @@
 #include <pace/websocket/tunneled.hpp>
+#include <pace/runtime/this_context.hpp>
 #include "endpoints.hpp"
 
 #include <array>
 #include <chrono>
+#include <cstdlib>
 #include <iostream>
+#include <limits>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <utility>
 
+#include <mimalloc.h>
 #include <sched.h>
 
 namespace arena
 {
 namespace ws = pace::websocket;
 
+struct summands
+{
+    std::optional<int> a;
+    std::optional<int> b;
+};
+
+static summands read_summands(std::string_view target)
+{
+    summands values;
+    // First occurrence wins, including a malformed value.
+    auto pos = target.find('?');
+    while (pos != target.npos)
+    {
+        target.remove_prefix(pos + 1);
+        pos = target.find('&');
+        auto pair = target.substr(0, pos);
+        if (pair.size() < 2 || pair[1] != '=' || (pair[0] != 'a' && pair[0] != 'b'))
+            continue;
+        auto& value = pair[0] == 'a' ? values.a : values.b;
+        if (value)
+            continue;
+        value = integer(pair.substr(2));
+        if (!value || (values.a && values.b))
+            break;
+    }
+    return values;
+}
+
 static http::response sum(const http::request& request)
 {
-    auto a = parameter(request.target, "a");
-    auto b = parameter(request.target, "b");
+    const auto [a, b] = read_summands(request.target);
     auto c = request.method == "POST" ? integer(request.body) : std::optional<int>(0);
     if (!a || !b || !c)
     {
@@ -44,9 +76,20 @@ static pace::task<http::response> delay(const http::request& request)
 static pace::task<void> echo_ws(ws::tunneled_stream& stream)
 {
     std::array<ws::message, 16> slots;
-    while (auto count = co_await stream.receive_batch(slots))
+    for (;;)
     {
-        co_await stream.send_batch(std::span(slots).first(count));
+        auto received = co_await stream.receive_batch(pace::as_result, slots);
+        if (!received)
+        {
+            // The parser has already attempted its protocol close. There is
+            // no reply to enqueue when the peer drops the underlying socket.
+            if (received.error() == std::errc::protocol_error || received.error() == std::errc::connection_reset)
+                co_return;
+            throw std::system_error(received.error());
+        }
+        if (!received.value())
+            co_return;
+        co_await stream.send_batch(std::span(slots).first(received.value()));
     }
 }
 
@@ -63,8 +106,7 @@ static void make_routes(http::app& app)
     );
     app.get("/ws", ws::accept_handler(echo_ws));
     app.post("/benchmark.BenchmarkService/GetSum", get_sum);
-    app.get("/static/*", asset);
-    app.head("/static/*", asset);
+    add_asset_routes(app);
     add_json_routes(app);
 }
 
@@ -80,6 +122,11 @@ void prepare_worker(std::size_t index)
         throw std::runtime_error("sched_setaffinity failed");
     }
     initialize_json();
+    const char* setting = std::getenv("PACE_ARENA_RECLAIM");
+    if (setting && std::string_view(setting) == "1")
+    {
+        pace::this_context().set_idle_reclaimer([]() noexcept { mi_collect(true); });
+    }
 }
 
 void run()
@@ -100,7 +147,7 @@ void run()
 
     http::app app;
     make_routes(app);
-    constexpr std::size_t keep_alive = 10'000'000;
+    constexpr auto keep_alive = std::numeric_limits<std::size_t>::max();
     http::listen_options plain;
     plain.tcp.backlog = 8192;
     plain.family = http::listen_family::ipv4;

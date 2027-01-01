@@ -44,8 +44,16 @@ inline std::optional<int> parameter(std::string_view target, std::string_view ke
     return {};
 }
 
-double quality(std::string_view encodings, std::string_view coding);
-pace::task<http::response> asset(http::request request);
+struct encodings
+{
+    int br;
+    int gzip;
+    int identity;
+};
+
+encodings accepted_encodings(const http::request& request);
+http::response not_acceptable();
+void add_asset_routes(http::app& app);
 void initialize_json();
 void add_json_routes(http::app& app);
 http::response get_sum(const http::request& request);
