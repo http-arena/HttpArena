@@ -483,18 +483,6 @@ int main() {
     config.coroutinesPerWorker = 2048;
     config.tlsBackend = bh_net::TlsBackend::OpenSSL;
 
-    // Select the transport at process startup, never per request.
-    const char* backendEnv = std::getenv("BH_HTTP_IO_BACKEND");
-    const std::string_view backend = backendEnv ? backendEnv : "epoll";
-    if (backend == "epoll") {
-        config.ioBackend = bh_http::IoBackend::Epoll;
-    } else if (backend == "io_uring") {
-        config.ioBackend = bh_http::IoBackend::IoUring;
-    } else {
-        std::fprintf(stderr, "[bh-http-entry] invalid BH_HTTP_IO_BACKEND\n");
-        return EXIT_FAILURE;
-    }
-
     if (!pin.io.empty()) {
         config.ioThreads = static_cast<unsigned>(pin.io.size());
         config.workers = static_cast<unsigned>(pin.worker.size());
@@ -525,25 +513,6 @@ int main() {
     bh_http::Server server(config);
     registerRoutes(server, dataset);
     server.start();
-
-#if defined(__linux__)
-    // Each plaintext I/O loop opens one ring when io_uring initialization
-    // succeeds. Reject a missing/partial ring setup instead of scoring fallback.
-    // This is startup-only; TLS deliberately follows the framework's epoll path.
-    unsigned rings = 0;
-    for (const auto& fd : std::filesystem::directory_iterator("/proc/self/fd")) {
-        std::error_code ec;
-        const auto link = std::filesystem::read_symlink(fd.path(), ec);
-        if (!ec && link == "anon_inode:[io_uring]") ++rings;
-    }
-    const unsigned expectedRings = backend == "io_uring" ? config.ioThreads : 0u;
-    std::fprintf(stderr, "[bh-http-entry] backend=%s io_threads=%u rings=%u expected=%u\n",
-                 backendEnv ? backendEnv : "epoll", config.ioThreads, rings, expectedRings);
-    if (rings != expectedRings || (backend == "io_uring" && !rings)) {
-        std::fprintf(stderr, "[bh-http-entry] backend initialization mismatch\n");
-        return EXIT_FAILURE;
-    }
-#endif
 
     // The TLS profiles (json-tls, 8gbit) run on :8081 with the certificate
     // pair the harness mounts at /certs. bh-http 0.1.25 adds it as an extra

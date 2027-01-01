@@ -39,9 +39,7 @@ WORKDIR /app
 RUN VCPKG_OVERLAY_PORTS=/opt/bh-http-ports \
     ${VCPKG_ROOT}/vcpkg install --triplet x64-linux \
         --x-install-root=/app/vcpkg_deps \
-        openssl isal yyjson zlib bhcpphptoolkit liburing 'mimalloc[override]'
-
-ENV PKG_CONFIG_PATH=/app/vcpkg_deps/x64-linux/lib/pkgconfig
+        openssl isal yyjson zlib bhcpphptoolkit 'mimalloc[override]'
 
 COPY vcpkg.json CMakeLists.txt main.cpp ./
 
@@ -61,7 +59,6 @@ RUN cmake -S /src/bh-http -B /app/fw-build -G Ninja \
         -DBH_HTTP_ENABLE_PGO=OFF \
         -DBH_HTTP_PGO_GENERATE=OFF \
         -DBH_NET_ENABLE_PICOTLS=OFF \
-        -DBH_TRANTOR_ENABLE_IO_URING=ON \
         -DCMAKE_INSTALL_PREFIX=/app/fw-install \
     && cmake --build /app/fw-build \
     && cmake --install /app/fw-build \
@@ -73,7 +70,6 @@ RUN cmake -S /src/bh-http -B /app/fw-build -G Ninja \
         -DVCPKG_MANIFEST_INSTALL=OFF \
         -DVCPKG_MANIFEST_MODE=OFF \
         -Dbh-http_DIR=/app/fw-install/share/bh-http \
-        -DCMAKE_EXE_LINKER_FLAGS=-L/app/vcpkg_deps/x64-linux/lib \
     && cmake --build /app/build
 
 # Fail the build if the allocation overrides were not linked into the executable.
@@ -101,6 +97,5 @@ COPY --from=build /out/server /server
 COPY --from=build /out/lib/ /usr/local/lib/
 RUN ldconfig
 
-ENV BH_HTTP_IO_BACKEND=epoll
 EXPOSE 8080 8081
 CMD ["/server"]

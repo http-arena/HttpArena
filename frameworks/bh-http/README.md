@@ -10,9 +10,9 @@ without benchmark-trained PGO.
 
 - **Language:** C++20
 - **Framework:** bh-http 0.1.62 (`295279b3a7ab12d4fbb624033ba39df78d0a40fd`)
-- **Engine:** trantor, bundled inside bh-http as its transport; both epoll and io_uring compiled, with epoll selected for this control run. TLS remains on epoll.
+- **Engine:** trantor, bundled inside bh-http as its transport; default Linux epoll backend (optional io_uring transport is not built in this Standard entry).
 - **Build:** vcpkg installs dependencies (`openssl`, `isal`, `yyjson`,
-  `zlib`, `bhcpphptoolkit`, `liburing` (2.15), `mimalloc[override]`) using the pinned overlay for BHCppHPToolKit; the
+  `zlib`, `bhcpphptoolkit`, `mimalloc[override]`) using the pinned overlay for BHCppHPToolKit; the
   published bh-http source is built directly from its released commit.
   `vcpkg.json` records the framework features and allocator.
 - **Allocator:** mimalloc 3.5.3 from the pinned vcpkg release, with standard
@@ -25,7 +25,6 @@ without benchmark-trained PGO.
 ## Configuration and build settings
 
 This is the Standard entry. A separate Tuned entry may be submitted later.
-- `BH_TRANTOR_ENABLE_IO_URING=ON` builds both backends against pinned vcpkg liburing; `BH_HTTP_IO_BACKEND=epoll` selects the production default for this run. The application checks ring creation at startup to reject an unintended backend fallback. The same binary can select `io_uring` for a subsequent comparison (plaintext only; TLS uses epoll). Framework v0.1.62 no longer uses CPU-modulo reuseport CBPF selection.
 - `CompressionConfig::level = 5` (the addon default; ISA-L level 1) for the
   `json-comp` middleware.
 - Framework and application use Release LTO/IPO, without PGO or the framework's
