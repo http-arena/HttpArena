@@ -333,6 +333,14 @@ namespace
         http.set_compress_content_types(make_compress_predicate());
     }
 
+    void
+    configure_static(server::http_server& http)
+    {
+        server::mount_point_entry entry("/static", std::string(static_dir));
+        entry.set_precompressed(true);
+        http.router().set_static_mount_point(std::move(entry));
+    }
+
     // std::thread::hardware_concurrency() reports the host's online CPUs, not
     // the container cpuset (e.g. 128 vs the 64 CPUs in 0-31,64-95), which
     // oversubscribes the event loop under saturation.
@@ -392,12 +400,12 @@ main()
             }
             resp.set_string_content(std::move(body), "application/octet-stream");
         });
-    tls.router().set_static_mount_point("/static", std::string(static_dir));
+    configure_static(tls);
 
     setup_common_handlers(h2c, dataset);
 
     setup_common_handlers(h2, dataset);
-    h2.router().set_static_mount_point("/static", std::string(static_dir));
+    configure_static(h2);
 
     try
     {
