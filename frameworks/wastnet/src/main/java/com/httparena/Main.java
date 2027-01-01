@@ -47,7 +47,7 @@ public final class Main {
     private static final String STATIC_DIR = "/data/static";
 
     public static void main(String[] args) {
-        // enableConscrypt();
+        enableConscrypt();
 
         AnnotationRouterHandler router = new AnnotationRouterHandler()
                 .messageConverter(new JsonMessageConverter())
