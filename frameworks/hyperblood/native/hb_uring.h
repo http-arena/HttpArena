@@ -172,6 +172,7 @@ int32_t hb_listen_tcp(uint16_t port, int32_t backlog, int32_t busy_poll_us,
 int32_t hb_close_fd(int32_t fd);
 int32_t hb_pin_cpu(int32_t cpu);
 int32_t hb_nproc(void);
+int32_t hb_cpu_at(int32_t idx);
 int32_t hb_fork(void);
 int32_t hb_waitpid(int32_t pid, int32_t *out_status, int32_t options);
 int32_t hb_kill_pid(int32_t pid, int32_t sig);

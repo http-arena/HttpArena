@@ -116,6 +116,7 @@ extern service HbSys {
     fn close_fd(fd: i32) -> i32 = "hb_close_fd"
     fn pin_cpu(cpu: i32) -> i32 = "hb_pin_cpu"
     fn nproc() -> i32 = "hb_nproc"
+    fn cpu_at(idx: i32) -> i32 = "hb_cpu_at"
     fn fork() -> i32 = "hb_fork"
     fn waitpid(pid: i32, mut out_status: i32, options: i32) -> i32 = "hb_waitpid"
     fn kill_pid(pid: i32, sig: i32) -> i32 = "hb_kill_pid"
@@ -176,8 +177,8 @@ priv fn default_cfg() -> ServerCfg {
         ring_entries: 1024
         cq_entries: 0
         max_conns: 2048
-        pbuf_entries: 256
-        pbuf_buf_size: 4096
+        pbuf_entries: 64
+        pbuf_buf_size: 2048
         sq_idle_ms: 2000
         backlog: 65535
         busy_poll_us: 0
@@ -300,7 +301,7 @@ priv fn parse_args(args: Vec<str>) -> Result<ServerCfg, str> {
 }
 
 priv fn usage_text() -> str {
-    "hyperblood - zero-alloc direct-io_uring HTTP/1.1 server (Blood v0.0.28)\n  --port N            TCP port (default 8080)\n  --workers N         Worker processes (default nproc)\n  --flags N|0xHEX     hb_uring flag bitmask (default 0x2f5=757)\n  --ring-entries N    SQ entries power of 2 (default 1024)\n  --cq-entries N      CQ entries (default 4*ring-entries)\n  --conns N           Max connections per worker (default 2048)\n  --pbuf-entries N    Provided buffer count power of 2 (default 256)\n  --pbuf-size N       Provided buffer size bytes (default 4096)\n  --sq-idle MS        SQPOLL idle ms (default 2000)\n  --backlog N         Listen backlog (default 65535)\n  --busy-poll [US]    SO_BUSY_POLL microseconds (default 0; bare flag=50)\n  --fastopen N        TCP_FASTOPEN queue len (default 128)\n  --no-pin            Disable CPU affinity pinning\n  --adaptive-batch    Enable adaptive min_complete batching\n  --date-cache on|off Toggle 1s RFC-7231 Date cache (default on)\n  --json-cache on|off Toggle 1s /json response cache (default off, HttpArena-safe)\n  --msg-waitall       Pass MSG_WAITALL on send SQEs\n"
+    "hyperblood - zero-alloc direct-io_uring HTTP/1.1 server (Blood v0.0.28)\n  --port N            TCP port (default 8080)\n  --workers N         Worker processes (default allowed cpuset count)\n  --flags N|0xHEX     hb_uring flag bitmask (default 0x2f5=757)\n  --ring-entries N    SQ entries power of 2 (default 1024)\n  --cq-entries N      CQ entries (default 4*ring-entries)\n  --conns N           Max connections per worker (default 2048)\n  --pbuf-entries N    Provided buffer count power of 2 (default 64)\n  --pbuf-size N       Provided buffer size bytes (default 2048)\n  --sq-idle MS        SQPOLL idle ms (default 2000)\n  --backlog N         Listen backlog (default 65535)\n  --busy-poll [US]    SO_BUSY_POLL microseconds (default 0; bare flag=50)\n  --fastopen N        TCP_FASTOPEN queue len (default 128)\n  --no-pin            Disable CPU affinity pinning\n  --adaptive-batch    Enable adaptive min_complete batching\n  --date-cache on|off Toggle 1s RFC-7231 Date cache (default on)\n  --json-cache on|off Toggle 1s /json response cache (default off, HttpArena-safe)\n  --msg-waitall       Pass MSG_WAITALL on send SQEs\n"
 }
 
 priv fn submit_close(ring: HbRing, mut conn: ConnSlot, slot: u32) needs { HbSys } {
@@ -385,20 +386,25 @@ priv fn serve_conn_buf(
         return 0
     }
 
-    // Fast path for a single complete static request occupying the entire buffer.
+    let bank_idx = rc.cur
+    let off: u64 = 0
+    let emitted: u64 = 0
+    let cleared = false
+
+    // Single-parse fast path on fresh rx_scratch: avoids double parse_request/match_route
+    // on /baseline11, /echo, /delay, and pipelined batches.
     if !from_carry {
         match parse_request(src, 0, src_len) {
             .Ok(req) => {
+                let route = match_route(req.method, src, req.path_start, req.path_end)
                 if req.consumed == src_len {
-                    let route = match_route(req.method, src, req.path_start, req.path_end)
-                    let cur_idx = rc.cur
                     let sk = classify_static_kind(
                         route,
                         req.method,
                         req.keep_alive,
-                        rc.banks[cur_idx].epoch_sec,
+                        rc.banks[bank_idx].epoch_sec,
                         epoch_sec,
-                        rc.banks[cur_idx].json_valid,
+                        rc.banks[bank_idx].json_valid,
                         rc.json_cache_enabled
                     )
                     if sk != STATIC_NONE {
@@ -420,30 +426,178 @@ priv fn serve_conn_buf(
                         }
                         return src_len
                     }
-                    // Single async /delay/{ms} request fast path.
                     if route is .Delay {
-                        if parse_delay_ms(src, req.path_start, req.path_end) is .Some(ms) {
-                            if ms > 0 {
-                                conn.delay_active = true
-                                conn.pending_delay_ms = ms
-                                conn.pending_delay_ka = req.keep_alive
-                                conn.pending_delay_head = req.method is .Head
-                                let trc = HbSys.timeout_arm(ring, slot, (ms * 1000000).to_i64(), conn.gen.to_u32())
-                                if trc < 0 {
-                                    conn.delay_active = false
-                                    conn.send_buf.clear()
-                                    write_delay_response(mut conn.send_buf, rc.date_cache.view(), req.keep_alive, req.method is .Head, ms)
-                                    conn.bank_ref = STATIC_NONE
-                                    conn.send_off = 0
-                                    conn.send_len = conn.send_buf.len()
-                                    if !req.keep_alive {
-                                        conn.close_pending = true
-                                    }
-                                    submit_send_active(ring, mut conn, slot, rc, send_msg_flags)
+                        let .Some(ms) = parse_delay_ms(src, req.path_start, req.path_end) else {
+                            let bidx = rc.acquire_bank()
+                            let view = bank_static_view(rc, bidx, STATIC_BADREQ_CLOSE)
+                            conn.bank_ref = bidx.to_u8()
+                            conn.static_kind = STATIC_BADREQ_CLOSE
+                            conn.send_off = 0
+                            conn.send_len = view.len()
+                            conn.close_pending = true
+                            submit_send_active(ring, mut conn, slot, rc, send_msg_flags)
+                            if conn.send_failed {
+                                release_conn_bank(mut conn, mut rc)
+                                if conn.send_pending_mask == 0 {
+                                    submit_close(ring, mut conn, slot)
                                 }
+                            }
+                            return src_len
+                        }
+                        if ms > 0 {
+                            conn.delay_active = true
+                            conn.pending_delay_ms = ms
+                            conn.pending_delay_ka = req.keep_alive
+                            conn.pending_delay_head = req.method is .Head
+                            let trc = HbSys.timeout_arm(ring, slot, (ms * 1000000).to_i64(), conn.gen.to_u32())
+                            if trc >= 0 {
                                 return src_len
                             }
+                            conn.delay_active = false
                         }
+                        conn.send_buf.clear()
+                        write_delay_fast(mut conn.send_buf, rc, bank_idx, req.keep_alive, req.method is .Head, ms)
+                        conn.bank_ref = STATIC_NONE
+                        conn.static_kind = STATIC_NONE
+                        conn.send_off = 0
+                        conn.send_len = conn.send_buf.len()
+                        if !req.keep_alive {
+                            conn.close_pending = true
+                        }
+                        submit_send_active(ring, mut conn, slot, rc, send_msg_flags)
+                        if conn.send_failed && conn.send_pending_mask == 0 {
+                            submit_close(ring, mut conn, slot)
+                        }
+                        return src_len
+                    }
+                    // Single dynamic request (/baseline11, /echo, non-cached /json): emit once directly.
+                    conn.send_buf.clear()
+                    let bad = write_response_into(
+                        mut conn.send_buf,
+                        rc,
+                        bank_idx,
+                        route,
+                        req.method,
+                        req.keep_alive,
+                        epoch_sec,
+                        src,
+                        req.path_start,
+                        req.path_end,
+                        req.query_start,
+                        req.query_end,
+                        req.body_start,
+                        req.body_len,
+                        req.chunked
+                    )
+                    if bad || !req.keep_alive {
+                        conn.close_pending = true
+                    }
+                    conn.bank_ref = STATIC_NONE
+                    conn.static_kind = STATIC_NONE
+                    conn.send_off = 0
+                    conn.send_len = conn.send_buf.len()
+                    submit_send_active(ring, mut conn, slot, rc, send_msg_flags)
+                    if conn.send_failed && conn.send_pending_mask == 0 {
+                        submit_close(ring, mut conn, slot)
+                    }
+                    return src_len
+                }
+                // Pipelined batch (req.consumed < src_len): emit request #0 once and continue loop.
+                conn.send_buf.clear()
+                cleared = true
+                if route is .Delay {
+                    let .Some(ms) = parse_delay_ms(src, req.path_start, req.path_end) else {
+                        let _ = write_response_into(
+                            mut conn.send_buf,
+                            rc,
+                            bank_idx,
+                            .BadRequest,
+                            .Other,
+                            false,
+                            epoch_sec,
+                            src,
+                            0, 0, 0, 0, 0, 0, false
+                        )
+                        conn.close_pending = true
+                        conn.bank_ref = STATIC_NONE
+                        conn.static_kind = STATIC_NONE
+                        conn.send_off = 0
+                        conn.send_len = conn.send_buf.len()
+                        submit_send_active(ring, mut conn, slot, rc, send_msg_flags)
+                        if conn.send_failed && conn.send_pending_mask == 0 {
+                            submit_close(ring, mut conn, slot)
+                        }
+                        return src_len
+                    }
+                    if ms > 0 {
+                        conn.delay_active = true
+                        conn.pending_delay_ms = ms
+                        conn.pending_delay_ka = req.keep_alive
+                        conn.pending_delay_head = req.method is .Head
+                        let trc = HbSys.timeout_arm(ring, slot, (ms * 1000000).to_i64(), conn.gen.to_u32())
+                        if trc >= 0 {
+                            return req.consumed
+                        }
+                        conn.delay_active = false
+                    }
+                    write_delay_fast(mut conn.send_buf, rc, bank_idx, req.keep_alive, req.method is .Head, ms)
+                    off = req.consumed
+                    emitted = 1
+                    if !req.keep_alive {
+                        conn.close_pending = true
+                        conn.bank_ref = STATIC_NONE
+                        conn.static_kind = STATIC_NONE
+                        conn.send_off = 0
+                        conn.send_len = conn.send_buf.len()
+                        submit_send_active(ring, mut conn, slot, rc, send_msg_flags)
+                        if conn.send_failed && conn.send_pending_mask == 0 {
+                            submit_close(ring, mut conn, slot)
+                        }
+                        return off
+                    }
+                } else {
+                    let bad = write_response_into(
+                        mut conn.send_buf,
+                        rc,
+                        bank_idx,
+                        route,
+                        req.method,
+                        req.keep_alive,
+                        epoch_sec,
+                        src,
+                        req.path_start,
+                        req.path_end,
+                        req.query_start,
+                        req.query_end,
+                        req.body_start,
+                        req.body_len,
+                        req.chunked
+                    )
+                    emitted = 1
+                    if bad {
+                        conn.close_pending = true
+                        conn.bank_ref = STATIC_NONE
+                        conn.static_kind = STATIC_NONE
+                        conn.send_off = 0
+                        conn.send_len = conn.send_buf.len()
+                        submit_send_active(ring, mut conn, slot, rc, send_msg_flags)
+                        if conn.send_failed && conn.send_pending_mask == 0 {
+                            submit_close(ring, mut conn, slot)
+                        }
+                        return src_len
+                    }
+                    off = req.consumed
+                    if !req.keep_alive {
+                        conn.close_pending = true
+                        conn.bank_ref = STATIC_NONE
+                        conn.static_kind = STATIC_NONE
+                        conn.send_off = 0
+                        conn.send_len = conn.send_buf.len()
+                        submit_send_active(ring, mut conn, slot, rc, send_msg_flags)
+                        if conn.send_failed && conn.send_pending_mask == 0 {
+                            submit_close(ring, mut conn, slot)
+                        }
+                        return off
                     }
                 }
             }
@@ -472,10 +626,9 @@ priv fn serve_conn_buf(
 
     // General coalesced pipelining path: extract ALL complete requests up to any async /delay/{ms},
     // Connection: close, or malformed 400.
-    let bank_idx = rc.cur
-    conn.send_buf.clear()
-    let off: u64 = 0
-    let emitted: u64 = 0
+    if !cleared {
+        conn.send_buf.clear()
+    }
 
     while off < src_len {
         match parse_request(src, off, src_len) {
@@ -516,7 +669,7 @@ priv fn serve_conn_buf(
                         }
                         conn.delay_active = false
                     }
-                    write_delay_response(mut conn.send_buf, rc.date_cache.view(), req.keep_alive, req.method is .Head, ms)
+                    write_delay_fast(mut conn.send_buf, rc, bank_idx, req.keep_alive, req.method is .Head, ms)
                     off += req.consumed
                     emitted += 1
                     if !req.keep_alive {
@@ -659,8 +812,7 @@ priv fn finish_send_if_idle(
 }
 
 priv fn run_worker(cfg: ServerCfg, worker_id: u32) -> u8 needs { HbSys } {
-    let ncpus = HbSys.nproc()
-    let cpu = if ncpus > 0 { (worker_id.to_i32()) % ncpus } else { 0 }
+    let cpu = HbSys.cpu_at(worker_id.to_i32())
     if cfg.pin_cpus {
         let _ = HbSys.pin_cpu(cpu)
     }
@@ -922,9 +1074,10 @@ priv fn run_worker(cfg: ServerCfg, worker_id: u32) -> u8 needs { HbSys } {
                             conns[ci].delay_active = false
                             if !conns[ci].closing && res != HB_ERR_CANCELED {
                                 conns[ci].send_buf.clear()
-                                write_delay_response(
+                                write_delay_fast(
                                     mut conns[ci].send_buf,
-                                    rc.date_cache.view(),
+                                    rc,
+                                    rc.cur,
                                     conns[ci].pending_delay_ka,
                                     conns[ci].pending_delay_head,
                                     conns[ci].pending_delay_ms

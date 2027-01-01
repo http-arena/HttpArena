@@ -341,3 +341,58 @@ test "chunked_rejects_smuggling_and_malformed" {
     assert process_pipeline_batch(s6, s6.len(), rc, rc.cur, 1798669749, mut out).saw_bad_request
 }
 
+test "parse_i64_and_fast_text_response_edges" {
+    let min_s: [u8] = "-9223372036854775808"
+    assert parse_i64_slice(min_s, 0, min_s.len()) is .Some(v) && v == std.i64.MIN
+    let max_s: [u8] = "9223372036854775807"
+    assert parse_i64_slice(max_s, 0, max_s.len()) is .Some(v) && v == std.i64.MAX
+    let ov1: [u8] = "9223372036854775808"
+    assert parse_i64_slice(ov1, 0, ov1.len()) is .None
+    let ov2: [u8] = "-9223372036854775809"
+    assert parse_i64_slice(ov2, 0, ov2.len()) is .None
+    let lz: [u8] = "00000000000000000042"
+    assert parse_i64_slice(lz, 0, lz.len()) is .Some(v) && v == 42
+    let e18: [u8] = "999999999999999999"
+    assert parse_i64_slice(e18, 0, e18.len()) is .Some(v) && v == 999999999999999999
+
+    let rc = RouterCache.new(true, false)
+    rc.sync_epoch(1798669749)
+    let out = std.bytes.Bytes.new()
+
+    // Test 1..5 digit positive and negative boundaries via /baseline11 and /delay
+    let cases: Vec<str> = [
+        "0", "9", "10", "99", "100", "999", "1000", "9999", "10000",
+        "-1", "-9", "-10", "-99", "-100", "-999", "-1000", "-9999", "-10000"
+    ]
+    for s in cases {
+        out.clear()
+        let req_str = "GET /baseline11?a=$s&b=0 HTTP/1.1\r\nHost: x\r\n\r\n"
+        let req_b: [u8] = req_str
+        let r = process_pipeline_batch(req_b, req_b.len(), rc, rc.cur, 1798669749, mut out)
+        assert r.count == 1 && !r.saw_bad_request
+        let resp = bytes_str(out)
+        let slen = s.len()
+        assert resp.contains("Date: Wed, 30 Dec 2026 22:29:09 GMT\r\n")
+        assert resp.contains("Content-Length: $slen\r\n\r\n$s")
+    }
+
+    // Connection: close + HEAD on /delay/1234
+    out.clear()
+    write_delay_fast(mut out, rc, rc.cur, false, true, 1234)
+    let hd = bytes_str(out)
+    assert hd.contains("Connection: close\r\n")
+    assert hd.contains("Date: Wed, 30 Dec 2026 22:29:09 GMT\r\n")
+    assert hd.ends_with("Content-Length: 4\r\n\r\n")
+
+    // Exact 10ms /delay/10 check
+    out.clear()
+    write_delay_fast(mut out, rc, rc.cur, true, false, 10)
+    let d10 = bytes_str(out)
+    assert d10.contains("Content-Length: 2\r\n\r\n10")
+    assert !d10.contains("Connection: close")
+
+    // Verify 5-digit /delay/12345 fallback
+    out.clear()
+    write_delay_fast(mut out, rc, rc.cur, true, false, 12345)
+    assert bytes_str(out).ends_with("Content-Length: 5\r\n\r\n12345")
+}

@@ -1531,8 +1531,41 @@ int32_t hb_pin_cpu(int32_t cpu) {
 }
 
 int32_t hb_nproc(void) {
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    if (sched_getaffinity(0, sizeof(set), &set) == 0) {
+        int32_t c = CPU_COUNT(&set);
+        if (c > 0) {
+            return c;
+        }
+    }
     long n = sysconf(_SC_NPROCESSORS_ONLN);
     return (n > 0) ? (int32_t)n : 1;
+}
+
+int32_t hb_cpu_at(int32_t idx) {
+    if (idx < 0) {
+        return 0;
+    }
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    if (sched_getaffinity(0, sizeof(set), &set) == 0) {
+        int32_t count = CPU_COUNT(&set);
+        if (count > 0) {
+            int32_t target = idx % count;
+            int32_t seen = 0;
+            for (int32_t cpu = 0; cpu < CPU_SETSIZE; cpu++) {
+                if (CPU_ISSET((size_t)cpu, &set)) {
+                    if (seen == target) {
+                        return cpu;
+                    }
+                    seen++;
+                }
+            }
+        }
+    }
+    long n = sysconf(_SC_NPROCESSORS_ONLN);
+    return (n > 0) ? (idx % (int32_t)n) : 0;
 }
 
 int32_t hb_fork(void) {

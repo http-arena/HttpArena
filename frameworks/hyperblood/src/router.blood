@@ -68,8 +68,13 @@ priv fn push_json_body(mut out: std.bytes.Bytes, epoch_sec: u64) {
     out.push_byte('}')
 }
 
+@inline(always)
 priv fn decimal_len(v: u64) -> u64 {
-    loop (x: u64 = v, n: u64 = 1) {
+    if v < 10 { return 1 }
+    if v < 100 { return 2 }
+    if v < 1000 { return 3 }
+    if v < 10000 { return 4 }
+    loop (x: u64 = v / 10000, n: u64 = 5) {
         if x < 10 { break n }
         continue(x / 10, n + 1)
     }
@@ -102,6 +107,10 @@ pub struct ResponseBank {
     pub notfound_ka: BakedTpl
     pub notfound_close: BakedTpl
     pub badreq_close: BakedTpl
+    // Constant HTTP headers + 1x/sec RFC-7231 Date prefix for dynamic text/plain routes (/baseline11, /delay/{ms}).
+    // Zero response-body caching: only header framing and 1s Date are kept.
+    pub text_ka_hdr: BakedTpl
+    pub text_close_hdr: BakedTpl
     pub json_ka: std.bytes.Bytes
     pub json_ka_hdr_len: u64
     pub json_close: std.bytes.Bytes
@@ -148,6 +157,16 @@ pub fn ResponseBank.new() -> ResponseBank {
             "\r\nConnection: close\r\n\r\n",
             "Bad Request"
         )
+        text_ka_hdr: make_baked_tpl(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nDate: ",
+            "\r\nContent-Length: ",
+            ""
+        )
+        text_close_hdr: make_baked_tpl(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\nDate: ",
+            "\r\nContent-Length: ",
+            ""
+        )
         json_ka: std.bytes.Bytes.with_capacity(200)
         json_ka_hdr_len: 0
         json_close: std.bytes.Bytes.with_capacity(224)
@@ -164,6 +183,8 @@ pub fn ResponseBank.refresh(mut bank: ResponseBank, epoch_sec: u64, date_bytes: 
     bank.notfound_ka.patch_date(date_bytes)
     bank.notfound_close.patch_date(date_bytes)
     bank.badreq_close.patch_date(date_bytes)
+    bank.text_ka_hdr.patch_date(date_bytes)
+    bank.text_close_hdr.patch_date(date_bytes)
     bank.json_ka_hdr_len = build_json_response(mut bank.json_ka, epoch_sec, date_bytes, true)
     bank.json_close_hdr_len = build_json_response(mut bank.json_close, epoch_sec, date_bytes, false)
     bank.json_valid = true
@@ -238,7 +259,8 @@ priv fn slice_eq_str(data: [u8], start: u64, end: u64, lit: str) -> bool {
     }
 }
 
-// Zero-allocation signed decimal i64 parser with overflow protection.
+// Zero-allocation signed decimal i64 parser with division-free fast path (<=18 digits) and overflow protection.
+@overflow(wrap)
 pub fn parse_i64_slice(buf: [u8], start: u64, end: u64) -> Option<i64> {
     if start >= end {
         return .None
@@ -256,18 +278,29 @@ pub fn parse_i64_slice(buf: [u8], start: u64, end: u64) -> Option<i64> {
         return .None
     }
     let acc: u64 = 0
-    let limit: u64 = if neg { 9223372036854775808 } else { 9223372036854775807 }
-    while pos < end {
-        let ch = buf[pos]
-        if ch < '0' || ch > '9' {
-            return .None
+    if end - pos <= 18 {
+        while pos < end {
+            let ch = buf[pos]
+            if ch < '0' || ch > '9' {
+                return .None
+            }
+            acc = acc * 10 + (ch - '0').to_u64()
+            pos += 1
         }
-        let d = (ch - '0').to_u64()
-        if acc > (limit - d) / 10 {
-            return .None
+    } else {
+        let limit: u64 = if neg { 9223372036854775808 } else { 9223372036854775807 }
+        while pos < end {
+            let ch = buf[pos]
+            if ch < '0' || ch > '9' {
+                return .None
+            }
+            let d = (ch - '0').to_u64()
+            if acc > (limit - d) / 10 {
+                return .None
+            }
+            acc = acc * 10 + d
+            pos += 1
         }
-        acc = acc * 10 + d
-        pos += 1
     }
     if neg {
         if acc == 9223372036854775808 {
@@ -280,29 +313,42 @@ pub fn parse_i64_slice(buf: [u8], start: u64, end: u64) -> Option<i64> {
     }
 }
 
+@overflow(wrap)
 priv fn parse_u64_strict(buf: [u8], start: u64, end: u64) -> Option<u64> {
     if start >= end {
         return .None
     }
     let acc: u64 = 0
     let pos: u64 = start
-    while pos < end {
-        let ch = buf[pos]
-        if ch < '0' || ch > '9' {
-            return .None
+    if end - pos <= 19 {
+        while pos < end {
+            let ch = buf[pos]
+            if ch < '0' || ch > '9' {
+                return .None
+            }
+            acc = acc * 10 + (ch - '0').to_u64()
+            pos += 1
         }
-        let d = (ch - '0').to_u64()
-        if acc > (std.u64.MAX - d) / 10 {
-            return .None
+    } else {
+        while pos < end {
+            let ch = buf[pos]
+            if ch < '0' || ch > '9' {
+                return .None
+            }
+            let d = (ch - '0').to_u64()
+            if acc > (std.u64.MAX - d) / 10 {
+                return .None
+            }
+            acc = acc * 10 + d
+            pos += 1
         }
-        acc = acc * 10 + d
-        pos += 1
     }
     .Some(acc)
 }
 
 // Parses a=<i64>&b=<i64> from query slice [qstart..qend]. Missing a or b defaults to 0.
 // Invalid integer syntax or overflow returns .None.
+@inline(always)
 pub fn parse_ab_query(buf: [u8], qstart: u64, qend: u64) -> Option<i64> {
     let a: i64 = 0
     let b: i64 = 0
@@ -348,26 +394,130 @@ priv fn decimal_len_i64(v: i64) -> u64 {
     }
 }
 
-priv fn write_i64_response(
+// Appends pre-baked header+Date prefix followed by Content-Length value, CRLFCRLF, and unsigned body.
+// Zero response-body caching: only constant header bytes and 1x/sec Date are in prefix.
+@inline(always) @overflow(wrap)
+priv fn write_text_u64_fast(mut out: std.bytes.Bytes, prefix: [u8], val: u64, is_head: bool) {
+    out.push_bytes(prefix)
+    if val < 10 {
+        out.push_str("1\r\n\r\n")
+        if !is_head {
+            out.push_byte(48 + val.to_u8())
+        }
+    } else if val < 100 {
+        let tens = val / 10
+        let ones = val - tens * 10
+        out.push_str("2\r\n\r\n")
+        if !is_head {
+            out.push_byte(48 + tens.to_u8())
+            out.push_byte(48 + ones.to_u8())
+        }
+    } else if val < 1000 {
+        let d0 = val / 100
+        let rem = val - d0 * 100
+        let d1 = rem / 10
+        let d2 = rem - d1 * 10
+        out.push_str("3\r\n\r\n")
+        if !is_head {
+            out.push_byte(48 + d0.to_u8())
+            out.push_byte(48 + d1.to_u8())
+            out.push_byte(48 + d2.to_u8())
+        }
+    } else if val < 10000 {
+        let d0 = val / 1000
+        let r0 = val - d0 * 1000
+        let d1 = r0 / 100
+        let r1 = r0 - d1 * 100
+        let d2 = r1 / 10
+        let d3 = r1 - d2 * 10
+        out.push_str("4\r\n\r\n")
+        if !is_head {
+            out.push_byte(48 + d0.to_u8())
+            out.push_byte(48 + d1.to_u8())
+            out.push_byte(48 + d2.to_u8())
+            out.push_byte(48 + d3.to_u8())
+        }
+    } else {
+        out.push_u64(decimal_len(val))
+        out.push_str("\r\n\r\n")
+        if !is_head {
+            out.push_u64(val)
+        }
+    }
+}
+
+@inline(always) @overflow(wrap)
+priv fn write_text_i64_fast(mut out: std.bytes.Bytes, prefix: [u8], val: i64, is_head: bool) {
+    if val >= 0 {
+        write_text_u64_fast(mut out, prefix, val.to_u64(), is_head)
+        return
+    }
+    out.push_bytes(prefix)
+    if val > -10000 {
+        let mag = (0 - val).to_u64()
+        if mag < 10 {
+            out.push_str("2\r\n\r\n")
+            if !is_head {
+                out.push_byte('-')
+                out.push_byte(48 + mag.to_u8())
+            }
+        } else if mag < 100 {
+            let tens = mag / 10
+            let ones = mag - tens * 10
+            out.push_str("3\r\n\r\n")
+            if !is_head {
+                out.push_byte('-')
+                out.push_byte(48 + tens.to_u8())
+                out.push_byte(48 + ones.to_u8())
+            }
+        } else if mag < 1000 {
+            let d0 = mag / 100
+            let rem = mag - d0 * 100
+            let d1 = rem / 10
+            let d2 = rem - d1 * 10
+            out.push_str("4\r\n\r\n")
+            if !is_head {
+                out.push_byte('-')
+                out.push_byte(48 + d0.to_u8())
+                out.push_byte(48 + d1.to_u8())
+                out.push_byte(48 + d2.to_u8())
+            }
+        } else {
+            let d0 = mag / 1000
+            let r0 = mag - d0 * 1000
+            let d1 = r0 / 100
+            let r1 = r0 - d1 * 100
+            let d2 = r1 / 10
+            let d3 = r1 - d2 * 10
+            out.push_str("5\r\n\r\n")
+            if !is_head {
+                out.push_byte('-')
+                out.push_byte(48 + d0.to_u8())
+                out.push_byte(48 + d1.to_u8())
+                out.push_byte(48 + d2.to_u8())
+                out.push_byte(48 + d3.to_u8())
+            }
+        }
+    } else {
+        out.push_u64(decimal_len_i64(val))
+        out.push_str("\r\n\r\n")
+        if !is_head {
+            out.push_i64(val)
+        }
+    }
+}
+
+pub fn write_delay_fast(
     mut out: std.bytes.Bytes,
-    date_view: [u8],
+    rc: RouterCache,
+    bank_idx: u64,
     keep_alive: bool,
     is_head: bool,
-    val: i64
+    ms: u64
 ) {
-    let body_len = decimal_len_i64(val)
-    out.push_str("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: ")
-    out.push_u64(body_len)
-    out.push_str("\r\nDate: ")
-    out.push_bytes(date_view)
-    if keep_alive {
-        out.push_str("\r\n\r\n")
-    } else {
-        out.push_str("\r\nConnection: close\r\n\r\n")
-    }
-    if !is_head {
-        out.push_i64(val)
-    }
+    let bank = rc.banks[bank_idx]
+    let prefix = if keep_alive { bank.text_ka_hdr.hdr_view() } else { bank.text_close_hdr.hdr_view() }
+    write_text_u64_fast(mut out, prefix, ms, is_head)
 }
 
 pub fn write_delay_response(
@@ -523,7 +673,8 @@ pub fn write_response_into(
             } else {
                 qsum
             }
-            write_i64_response(mut out, date_view, keep_alive, is_head, total)
+            let prefix = if keep_alive { bank.text_ka_hdr.hdr_view() } else { bank.text_close_hdr.hdr_view() }
+            write_text_i64_fast(mut out, prefix, total, is_head)
             false
         }
         .Health => {
@@ -613,7 +764,8 @@ pub fn write_response_into(
                 out.push_bytes(bank.badreq_close.full_view())
                 return true
             }
-            write_delay_response(mut out, date_view, keep_alive, is_head, ms)
+            let prefix = if keep_alive { bank.text_ka_hdr.hdr_view() } else { bank.text_close_hdr.hdr_view() }
+            write_text_u64_fast(mut out, prefix, ms, is_head)
             false
         }
         .NotFound => {

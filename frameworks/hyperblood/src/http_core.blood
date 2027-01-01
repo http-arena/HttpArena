@@ -36,18 +36,22 @@ pub enum ChunkScanResult {
     BadRequest
 }
 
+@inline(always) @overflow(wrap)
 priv fn is_upper_alpha(b: u8) -> bool {
     b >= 'A' && b <= 'Z'
 }
 
+@inline(always) @overflow(wrap)
 priv fn to_lower_ascii(b: u8) -> u8 {
     if b >= 'A' && b <= 'Z' { b + 32 } else { b }
 }
 
+@inline(always)
 priv fn is_ows(b: u8) -> bool {
     b == ' ' || b == '\t'
 }
 
+@inline(always) @overflow(wrap)
 priv fn eq_ignore_case_lit(buf: [u8], start: u64, end: u64, lit_lower: str) -> bool {
     let lb: [u8] = lit_lower
     let n = end - start
@@ -111,6 +115,7 @@ priv fn parse_connection_value(buf: [u8], start: u64, end: u64) -> u8 {
 }
 
 // Parse strict decimal unsigned integer Content-Length with overflow protection.
+@overflow(wrap)
 priv fn parse_content_length(buf: [u8], start: u64, end: u64) -> Option<u64> {
     let ts = loop (a: u64 = start) {
         if a < end && is_ows(buf[a]) { continue(a + 1) }
@@ -125,6 +130,19 @@ priv fn parse_content_length(buf: [u8], start: u64, end: u64) -> Option<u64> {
     }
     let val: u64 = 0
     let i: u64 = ts
+    let len = te - ts
+    // Fast division-free loop when <= 6 digits (covers up to 999,999 < MAX_BODY_BYTES).
+    if len <= 6 {
+        while i < te {
+            let ch = buf[i]
+            if ch < '0' || ch > '9' {
+                return .None
+            }
+            val = val * 10 + (ch - '0').to_u64()
+            i += 1
+        }
+        return .Some(val)
+    }
     while i < te {
         let ch = buf[i]
         if ch < '0' || ch > '9' {
@@ -140,6 +158,7 @@ priv fn parse_content_length(buf: [u8], start: u64, end: u64) -> Option<u64> {
     .Some(val)
 }
 
+@inline(always) @overflow(wrap)
 priv fn hex_digit(b: u8) -> i32 {
     if b >= '0' && b <= '9' {
         (b - '0').to_i32()
