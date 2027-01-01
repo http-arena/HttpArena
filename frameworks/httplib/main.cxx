@@ -177,18 +177,18 @@ namespace
     {
         auto& router = http.router();
 
-        router.set_http_handler<httplib::http::method::get>(
-            "/baseline11",
-            [](server::request& req, server::response& resp) -> asio::awaitable<void> {
-                auto a = req.query_params().try_at<std::int64_t>("a");
-                auto b = req.query_params().try_at<std::int64_t>("b");
-                if (!a || !b)
-                {
-                    resp.set_error_content(httplib::http::status::bad_request);
-                    co_return;
-                }
-                resp.set_string_content(std::to_string(*a + *b), "text/plain");
-            });
+        auto baseline_get = [](server::request& req, server::response& resp) -> asio::awaitable<void> {
+            auto a = req.query_params().try_at<std::int64_t>("a");
+            auto b = req.query_params().try_at<std::int64_t>("b");
+            if (!a || !b)
+            {
+                resp.set_error_content(httplib::http::status::bad_request);
+                co_return;
+            }
+            resp.set_string_content(std::to_string(*a + *b), "text/plain");
+        };
+        router.set_http_handler<httplib::http::method::get>("/baseline11", baseline_get);
+        router.set_http_handler<httplib::http::method::get>("/baseline2", baseline_get);
 
         router.set_lazy_http_handler<httplib::http::method::post>(
             "/baseline11",
@@ -366,10 +366,15 @@ main()
     }
 
     server::http_server plain(0);
-    server::http_server tls(plain.executors().size());
+    auto const worker_count = plain.executors().size();
+    server::http_server tls(worker_count);
+    server::http_server h2c(worker_count);
+    server::http_server h2(worker_count);
 
     configure_io_timeouts(plain);
     configure_io_timeouts(tls);
+    configure_io_timeouts(h2c);
+    configure_io_timeouts(h2);
 
     setup_common_handlers(plain, dataset);
     setup_websocket(plain);
@@ -389,11 +394,19 @@ main()
         });
     tls.router().set_static_mount_point("/static", std::string(static_dir));
 
+    setup_common_handlers(h2c, dataset);
+
+    setup_common_handlers(h2, dataset);
+    h2.router().set_static_mount_point("/static", std::string(static_dir));
+
     try
     {
-        plain.listen("0.0.0.0", 8080);
+        plain.listen("0.0.0.0", 8080, server::http_protocol::http1);
         tls.set_ssl_file(std::string(cert_path), std::string(key_path));
-        tls.listen_tls("0.0.0.0", 8081);
+        tls.listen_tls("0.0.0.0", 8081, server::http_protocol::http1);
+        h2c.listen("0.0.0.0", 8082, server::http_protocol::h2c);
+        h2.set_ssl_file(std::string(cert_path), std::string(key_path));
+        h2.listen_tls("0.0.0.0", 8443, server::http_protocol::http2);
     }
     catch (std::exception const& e)
     {
@@ -403,9 +416,13 @@ main()
 
     auto plain_done = plain.run();
     auto tls_done = tls.run();
+    auto h2c_done = h2c.run();
+    auto h2_done = h2.run();
 
     plain_done.wait();
     tls_done.wait();
+    h2c_done.wait();
+    h2_done.wait();
 
     return 0;
 }
