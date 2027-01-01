@@ -1,13 +1,14 @@
 # httplib HttpArena entry
 
-Standard-mode HTTP/1.1, HTTP/2, and WebSocket entry for
+Standard-mode HTTP/1.1, HTTP/2, HTTP/3, and WebSocket entry for
 [httplib](https://github.com/yansong1221/httplib), using the library's public server, routing,
-static-file, WebSocket, TLS, HTTP/2, and response-compression APIs.
+static-file, WebSocket, TLS, HTTP/2, HTTP/3 (QUIC), and response-compression APIs.
 
 ## Implementation
 
 - Plain HTTP/1.1 listener on `0.0.0.0:8080`, HTTP/1.1 over TLS on `0.0.0.0:8081`, h2c
-  prior-knowledge on `0.0.0.0:8082`, and HTTP/2 over TLS (ALPN `h2`) on `0.0.0.0:8443`.
+  prior-knowledge on `0.0.0.0:8082`, and HTTP/2 over TLS (ALPN `h2`, TCP) plus HTTP/3 over QUIC
+  (ALPN `h3`, UDP) on `0.0.0.0:8443`.
 - `GET/POST /baseline11` and `GET /baseline2` (query parameters plus raw request body, including
   chunked bodies).
 - `GET /delay/:ms` using an asynchronous timer (`httplib::util::sleep`).
@@ -27,11 +28,13 @@ static-file, WebSocket, TLS, HTTP/2, and response-compression APIs.
 | HTTP/1.1 `:8080` | `/baseline11`, `/delay/:ms`, `/json`, `/json/{count}`, `/ws` | `baseline`, `limited-conn`, `async`, `latency-10k`, `latency-1m`, `connections-1m`, `json`, `json-comp`, `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited` |
 | HTTP/1.1 TLS `:8081` | `/baseline11`, `/json/{count}`, `/echo`, `/static/*` | `json-tls`, `static-tls`, `8gbit` |
 | h2c `:8082` | `/baseline2`, `/json/{count}` | `baseline-h2c`, `json-h2c` |
-| HTTP/2 TLS `:8443` | `/baseline2`, `/static/*` | `baseline-h2`, `static-h2` |
+| HTTP/2 TLS `:8443/tcp` | `/baseline2`, `/static/*` | `baseline-h2`, `static-h2` |
+| HTTP/3 QUIC `:8443/udp` | `/baseline2`, `/static/*` | `baseline-h3`, `static-h3` |
 
 The framework is pinned in the `Dockerfile` to commit
-`c95726a239e9ad28a3c5596c516f14140d5f41fc`, fetched at image build time. HTTP/2 is enabled with
-`HTTPLIB_ENABLED_HTTP2=ON` and the `nghttp2` static dependency. It includes a
+`d324f32c688bfb525cdf9ffdc6c890fdb36b0f6e`, fetched at image build time. HTTP/2 is enabled with
+`HTTPLIB_ENABLED_HTTP2=ON` and the `nghttp2` static dependency; HTTP/3 is enabled with
+`HTTPLIB_ENABLED_HTTP3=ON`, `ngtcp2[openssl]`, and `nghttp3`. It includes a
 Beast-free HTTP/WebSocket stack: picohttpparser-based client and server head parsing with a
 private chunked decoder, message/serializer and zero-copy server request bodies, a self-written
 RFC 6455 WebSocket implementation with batched outbound writes, tagged-union body/compressor
@@ -46,8 +49,9 @@ for standard header/status/method names, in-place header overwrite, zero-allocat
 misses with reused path-parameter containers, and removal of Boost string-algorithm
 dependencies from the hot path. This revision also includes the protocol-exchange layer refactor
 separating HTTP/1 protocol handling from the protocol-agnostic server and client layers, with
-parallel HTTP/2 server and client frontends supporting h2c prior-knowledge and TLS ALPN `h2`, and
-explicit per-listener protocol selection (`http1`, `http2`, `h2c`).
+parallel HTTP/2 and HTTP/3 server and client frontends supporting h2c prior-knowledge, TLS ALPN
+`h2`, and QUIC ALPN `h3`, and explicit per-listener protocol selection (`http1`, `http2`, `h2c`,
+`http3`).
 `boost-beast` is not installed by the `Dockerfile`, verifying that the pinned framework builds
 without Boost.Beast. Dependencies are pinned through vcpkg commit
 `84bab45d415d22042bd0b9081aea57f362da3f35`.

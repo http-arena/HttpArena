@@ -414,7 +414,7 @@ main()
         tls.listen_tls("0.0.0.0", 8081, server::http_protocol::http1);
         h2c.listen("0.0.0.0", 8082, server::http_protocol::h2c);
         h2.set_ssl_file(std::string(cert_path), std::string(key_path));
-        h2.listen_tls("0.0.0.0", 8443, server::http_protocol::http2);
+        h2.listen_tls("0.0.0.0", 8443, server::http_protocol::http2 | server::http_protocol::http3);
     }
     catch (std::exception const& e)
     {

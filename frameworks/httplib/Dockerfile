@@ -41,7 +41,7 @@ RUN ok=0; \
         if /opt/vcpkg/vcpkg install --triplet x64-linux-static \
             --overlay-triplets=/opt/triplets \
             boost-asio boost-json boost-url boost-uuid boost-iostreams \
-            spdlog fmt openssl brotli nghttp2; then ok=1; break; fi; \
+            spdlog fmt openssl brotli nghttp2 nghttp3 'ngtcp2[openssl]'; then ok=1; break; fi; \
         echo "vcpkg install attempt $i failed, retrying"; sleep 5; \
     done; \
     [ "$ok" = 1 ]
@@ -75,5 +75,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 ca-c
 
 COPY --from=build /app/build/server /server
 
-EXPOSE 8080 8081 8082 8443
+EXPOSE 8080/tcp 8081/tcp 8082/tcp 8443/tcp 8443/udp
 ENTRYPOINT ["/server"]
