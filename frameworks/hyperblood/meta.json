@@ -1,0 +1,17 @@
+{
+  "display_name": "hyperblood",
+  "language": "Blood",
+  "type": "engine",
+  "engine": "io_uring",
+  "description": "hyperblood is a zero-allocation, direct-to-kernel Linux io_uring HTTP/1.1 engine written in Blood v0.0.28 with a minimal C11 syscall shim (no liburing): one pinned worker process per CPU, SO_REUSEPORT with inherited listener TCP_NODELAY, SINGLE_ISSUER | COOP_TASKRUN | DEFER_TASKRUN | SUBMIT_ALL | NO_SQARRAY | REGISTER_RING_FDS | ENTER_NO_IOWAIT, sparse fixed files with direct multishot accept, L2-hot provided buffer ring with batched tail release, pipelined response coalescing, and 1-second cached RFC-7231 Date header. Zero cross-request response caching by default (--json-cache off).",
+  "repo": "https://github.com/Sanjeev-Kumar78/hyperblood",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "async"
+  ],
+  "maintainers": [
+    "Sanjeev-Kumar78"
+  ]
+}

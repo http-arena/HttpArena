@@ -1,0 +1,633 @@
+namespace hyperblood
+
+// Zero-allocation HTTP/1.1 router and double-buffered per-worker response template banks.
+//
+// Each ResponseBank holds pre-baked HTTP responses with fixed 29-byte RFC-7231 Date slots
+// plus a 1-slot dynamic /json cache keyed by epoch second.
+// Using 2 banks with inflight refcounts guarantees zero torn Date:/json bytes even under
+// async io_uring SEND or SEND_ZC across second rollovers.
+
+@derive(Copy, Eq)
+pub enum Route {
+    Baseline
+    Baseline11
+    Json
+    Health
+    Echo
+    Delay
+    NotFound
+    BadRequest
+}
+
+@derive(Copy, Eq)
+pub enum Method {
+    Get
+    Head
+    Post
+    Other
+}
+
+pub struct BakedTpl {
+    pub bytes: std.bytes.Bytes
+    pub date_off: u64
+    pub hdr_len: u64
+}
+
+priv fn make_baked_tpl(prefix: str, suffix: str, body: str) -> BakedTpl {
+    let b = std.bytes.Bytes.with_capacity(prefix.len() + DATE_LEN + suffix.len() + body.len())
+    b.push_str(prefix)
+    let date_off = b.len()
+    // 29-byte placeholder patched before first send.
+    b.push_str("Thu, 01 Jan 1970 00:00:00 GMT")
+    b.push_str(suffix)
+    let hdr_len = b.len()
+    b.push_str(body)
+    BakedTpl {
+        bytes: b
+        date_off: date_off
+        hdr_len: hdr_len
+    }
+}
+
+priv fn BakedTpl.patch_date(mut t: BakedTpl, date_bytes: [u8]) {
+    t.bytes.copy_from_slice(t.date_off, date_bytes, 0, DATE_LEN)
+}
+
+pub fn BakedTpl.full_view(t: BakedTpl) -> [u8] {
+    t.bytes.view_of()
+}
+
+pub fn BakedTpl.hdr_view(t: BakedTpl) -> [u8] {
+    t.bytes.view_range(0, t.hdr_len)
+}
+
+// Formats {"message":"Hello, World!","ts":<epoch>} directly into out (zero alloc).
+priv fn push_json_body(mut out: std.bytes.Bytes, epoch_sec: u64) {
+    out.push_str("{\"message\":\"Hello, World!\",\"ts\":")
+    out.push_u64(epoch_sec)
+    out.push_byte('}')
+}
+
+priv fn decimal_len(v: u64) -> u64 {
+    loop (x: u64 = v, n: u64 = 1) {
+        if x < 10 { break n }
+        continue(x / 10, n + 1)
+    }
+}
+
+priv fn build_json_response(mut out: std.bytes.Bytes, epoch_sec: u64, date_bytes: [u8], keep_alive: bool) -> u64 {
+    out.clear()
+    let body_len = 33 + decimal_len(epoch_sec)
+    out.push_str("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ")
+    out.push_u64(body_len)
+    out.push_str("\r\nDate: ")
+    out.push_bytes(date_bytes)
+    if keep_alive {
+        out.push_str("\r\n\r\n")
+    } else {
+        out.push_str("\r\nConnection: close\r\n\r\n")
+    }
+    let hdr_len = out.len()
+    push_json_body(mut out, epoch_sec)
+    hdr_len
+}
+
+pub struct ResponseBank {
+    pub epoch_sec: u64
+    pub inflight: u64
+    pub baseline_ka: BakedTpl
+    pub baseline_close: BakedTpl
+    pub health_ka: BakedTpl
+    pub health_close: BakedTpl
+    pub notfound_ka: BakedTpl
+    pub notfound_close: BakedTpl
+    pub badreq_close: BakedTpl
+    pub json_ka: std.bytes.Bytes
+    pub json_ka_hdr_len: u64
+    pub json_close: std.bytes.Bytes
+    pub json_close_hdr_len: u64
+    pub json_valid: bool
+}
+
+pub fn ResponseBank.new() -> ResponseBank {
+    ResponseBank {
+        epoch_sec: std.u64.MAX
+        inflight: 0
+        baseline_ka: make_baked_tpl(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 13\r\nDate: ",
+            "\r\n\r\n",
+            "Hello, World!"
+        )
+        baseline_close: make_baked_tpl(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 13\r\nDate: ",
+            "\r\nConnection: close\r\n\r\n",
+            "Hello, World!"
+        )
+        health_ka: make_baked_tpl(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nDate: ",
+            "\r\n\r\n",
+            "ok"
+        )
+        health_close: make_baked_tpl(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nDate: ",
+            "\r\nConnection: close\r\n\r\n",
+            "ok"
+        )
+        notfound_ka: make_baked_tpl(
+            "HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\nContent-Length: 9\r\nDate: ",
+            "\r\n\r\n",
+            "Not Found"
+        )
+        notfound_close: make_baked_tpl(
+            "HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\nContent-Length: 9\r\nDate: ",
+            "\r\nConnection: close\r\n\r\n",
+            "Not Found"
+        )
+        badreq_close: make_baked_tpl(
+            "HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain\r\nContent-Length: 11\r\nDate: ",
+            "\r\nConnection: close\r\n\r\n",
+            "Bad Request"
+        )
+        json_ka: std.bytes.Bytes.with_capacity(200)
+        json_ka_hdr_len: 0
+        json_close: std.bytes.Bytes.with_capacity(224)
+        json_close_hdr_len: 0
+        json_valid: false
+    }
+}
+
+pub fn ResponseBank.refresh(mut bank: ResponseBank, epoch_sec: u64, date_bytes: [u8]) {
+    bank.baseline_ka.patch_date(date_bytes)
+    bank.baseline_close.patch_date(date_bytes)
+    bank.health_ka.patch_date(date_bytes)
+    bank.health_close.patch_date(date_bytes)
+    bank.notfound_ka.patch_date(date_bytes)
+    bank.notfound_close.patch_date(date_bytes)
+    bank.badreq_close.patch_date(date_bytes)
+    bank.json_ka_hdr_len = build_json_response(mut bank.json_ka, epoch_sec, date_bytes, true)
+    bank.json_close_hdr_len = build_json_response(mut bank.json_close, epoch_sec, date_bytes, false)
+    bank.json_valid = true
+    bank.epoch_sec = epoch_sec
+}
+
+pub struct RouterCache {
+    pub banks: Vec<ResponseBank>
+    pub cur: u64
+    pub date_cache: DateCache
+    pub json_cache_enabled: bool
+}
+
+pub fn RouterCache.new(date_cache_enabled: bool, json_cache_enabled: bool) -> RouterCache {
+    let banks: Vec<ResponseBank> = []
+    banks.push(ResponseBank.new())
+    banks.push(ResponseBank.new())
+    RouterCache {
+        banks: banks
+        cur: 0
+        date_cache: DateCache.new(date_cache_enabled)
+        json_cache_enabled: json_cache_enabled
+    }
+}
+
+// Ensures current bank matches epoch_sec whenever possible without touching any in-flight bank.
+pub fn RouterCache.sync_epoch(mut rc: RouterCache, epoch_sec: u64) {
+    let cur_idx = rc.cur
+    let cur_epoch = rc.banks[cur_idx].epoch_sec
+    if rc.date_cache.enabled && cur_epoch == epoch_sec {
+        return
+    }
+    let _ = rc.date_cache.update(epoch_sec)
+    let date_view = rc.date_cache.view()
+    // Fast path: if current bank has no in-flight sends, refresh in place (first boot or idle).
+    if rc.banks[cur_idx].inflight == 0 {
+        rc.banks[cur_idx].refresh(epoch_sec, date_view)
+        return
+    }
+    // Otherwise rotate to alternate bank if it is completely drained.
+    let alt_idx = cur_idx ^ 1
+    if rc.banks[alt_idx].inflight == 0 {
+        rc.banks[alt_idx].refresh(epoch_sec, date_view)
+        rc.cur = alt_idx
+    }
+    // If both banks have in-flight sends right at rollover, keep serving cur until next drain.
+}
+
+pub fn RouterCache.acquire_bank(mut rc: RouterCache) -> u64 {
+    let idx = rc.cur
+    rc.banks[idx].inflight += 1
+    idx
+}
+
+pub fn RouterCache.release_bank(mut rc: RouterCache, idx: u64) {
+    if idx < rc.banks.len() && rc.banks[idx].inflight > 0 {
+        rc.banks[idx].inflight -= 1
+    }
+}
+
+// Zero-allocation byte-slice equality helper for route matching.
+priv fn slice_eq_str(data: [u8], start: u64, end: u64, lit: str) -> bool {
+    let lb: [u8] = lit
+    let n = end - start
+    if n != lb.len() {
+        return false
+    }
+    loop (i: u64 = 0) {
+        if i == n { break true }
+        if data[start + i] != lb[i] { break false }
+        continue(i + 1)
+    }
+}
+
+// Zero-allocation signed decimal i64 parser with overflow protection.
+pub fn parse_i64_slice(buf: [u8], start: u64, end: u64) -> Option<i64> {
+    if start >= end {
+        return .None
+    }
+    let pos: u64 = start
+    let neg = false
+    let c0 = buf[pos]
+    if c0 == '-' {
+        neg = true
+        pos += 1
+    } else if c0 == '+' {
+        pos += 1
+    }
+    if pos >= end {
+        return .None
+    }
+    let acc: u64 = 0
+    let limit: u64 = if neg { 9223372036854775808 } else { 9223372036854775807 }
+    while pos < end {
+        let ch = buf[pos]
+        if ch < '0' || ch > '9' {
+            return .None
+        }
+        let d = (ch - '0').to_u64()
+        if acc > (limit - d) / 10 {
+            return .None
+        }
+        acc = acc * 10 + d
+        pos += 1
+    }
+    if neg {
+        if acc == 9223372036854775808 {
+            .Some(std.i64.MIN)
+        } else {
+            .Some(0 - acc.to_i64())
+        }
+    } else {
+        .Some(acc.to_i64())
+    }
+}
+
+priv fn parse_u64_strict(buf: [u8], start: u64, end: u64) -> Option<u64> {
+    if start >= end {
+        return .None
+    }
+    let acc: u64 = 0
+    let pos: u64 = start
+    while pos < end {
+        let ch = buf[pos]
+        if ch < '0' || ch > '9' {
+            return .None
+        }
+        let d = (ch - '0').to_u64()
+        if acc > (std.u64.MAX - d) / 10 {
+            return .None
+        }
+        acc = acc * 10 + d
+        pos += 1
+    }
+    .Some(acc)
+}
+
+// Parses a=<i64>&b=<i64> from query slice [qstart..qend]. Missing a or b defaults to 0.
+// Invalid integer syntax or overflow returns .None.
+pub fn parse_ab_query(buf: [u8], qstart: u64, qend: u64) -> Option<i64> {
+    let a: i64 = 0
+    let b: i64 = 0
+    let pos: u64 = qstart
+    while pos < qend {
+        let amp = std.bytes.find_byte(buf, pos, qend, '&')
+        let seg_len = amp - pos
+        if seg_len >= 2 && buf[pos + 1] == '=' {
+            let key = buf[pos]
+            if key == 'a' {
+                let .Some(v) = parse_i64_slice(buf, pos + 2, amp) else { return .None }
+                a = v
+            } else if key == 'b' {
+                let .Some(v) = parse_i64_slice(buf, pos + 2, amp) else { return .None }
+                b = v
+            }
+        }
+        pos = if amp < qend { amp + 1 } else { qend }
+    }
+    .Some(a.wrapping_add(b))
+}
+
+// Parses ms from "/delay/{ms}" (cap at 600_000 ms to avoid pathological timers).
+pub fn parse_delay_ms(buf: [u8], path_start: u64, path_end: u64) -> Option<u64> {
+    if path_end - path_start <= 7 {
+        return .None
+    }
+    let .Some(ms) = parse_u64_strict(buf, path_start + 7, path_end) else {
+        return .None
+    }
+    if ms > 600000 {
+        return .None
+    }
+    .Some(ms)
+}
+
+priv fn decimal_len_i64(v: i64) -> u64 {
+    if v < 0 {
+        let mag = if v == std.i64.MIN { 9223372036854775808 } else { (0 - v).to_u64() }
+        1 + decimal_len(mag)
+    } else {
+        decimal_len(v.to_u64())
+    }
+}
+
+priv fn write_i64_response(
+    mut out: std.bytes.Bytes,
+    date_view: [u8],
+    keep_alive: bool,
+    is_head: bool,
+    val: i64
+) {
+    let body_len = decimal_len_i64(val)
+    out.push_str("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: ")
+    out.push_u64(body_len)
+    out.push_str("\r\nDate: ")
+    out.push_bytes(date_view)
+    if keep_alive {
+        out.push_str("\r\n\r\n")
+    } else {
+        out.push_str("\r\nConnection: close\r\n\r\n")
+    }
+    if !is_head {
+        out.push_i64(val)
+    }
+}
+
+pub fn write_delay_response(
+    mut out: std.bytes.Bytes,
+    date_view: [u8],
+    keep_alive: bool,
+    is_head: bool,
+    ms: u64
+) {
+    let body_len = decimal_len(ms)
+    out.push_str("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: ")
+    out.push_u64(body_len)
+    out.push_str("\r\nDate: ")
+    out.push_bytes(date_view)
+    if keep_alive {
+        out.push_str("\r\n\r\n")
+    } else {
+        out.push_str("\r\nConnection: close\r\n\r\n")
+    }
+    if !is_head {
+        out.push_u64(ms)
+    }
+}
+
+// Fast dispatch on method + path slice (excluding query string).
+pub fn match_route(method: Method, buf: [u8], path_start: u64, path_end: u64) -> Route {
+    if path_end <= path_start {
+        return .NotFound
+    }
+    let path_len = path_end - path_start
+    if method is .Post {
+        if path_len == 5 && slice_eq_str(buf, path_start, path_end, "/echo") {
+            return .Echo
+        }
+        if path_len == 11 && slice_eq_str(buf, path_start, path_end, "/baseline11") {
+            return .Baseline11
+        }
+        return .NotFound
+    }
+    if !(method is .Get | .Head) {
+        return .NotFound
+    }
+    // Branch on length first for O(1) rejection on fast path.
+    let first1 = if path_len >= 2 { buf[path_start + 1] } else { 0 }
+    if path_len == 9 && first1 == 'b' && slice_eq_str(buf, path_start, path_end, "/baseline") {
+        return .Baseline
+    }
+    if path_len == 11 && first1 == 'b' && slice_eq_str(buf, path_start, path_end, "/baseline11") {
+        return .Baseline11
+    }
+    if path_len == 10 && first1 == 'p' && slice_eq_str(buf, path_start, path_end, "/plaintext") {
+        return .Baseline
+    }
+    if path_len == 5 && first1 == 'j' && slice_eq_str(buf, path_start, path_end, "/json") {
+        return .Json
+    }
+    if path_len == 7 && first1 == 'h' && slice_eq_str(buf, path_start, path_end, "/health") {
+        return .Health
+    }
+    if path_len > 7 && first1 == 'd' && slice_eq_str(buf, path_start, path_start + 7, "/delay/") {
+        return .Delay
+    }
+    .NotFound
+}
+
+// Writes a full HTTP response for one parsed request into out (coalesced batching path).
+// Note: query_start/query_end come from ParsedReq; Delay is handled async by io_uring loop
+// when live, or formatted inline in unit tests.
+pub fn write_response_into(
+    mut out: std.bytes.Bytes,
+    rc: RouterCache,
+    bank_idx: u64,
+    route: Route,
+    method: Method,
+    keep_alive: bool,
+    epoch_sec: u64,
+    req_buf: [u8],
+    path_start: u64,
+    path_end: u64,
+    query_start: u64,
+    query_end: u64,
+    body_start: u64,
+    body_len: u64,
+    chunked: bool
+) -> bool {
+    let bank = rc.banks[bank_idx]
+    let is_head = method is .Head
+    let date_view = rc.date_cache.view()
+    match route {
+        .Baseline => {
+            let tpl = if keep_alive { bank.baseline_ka } else { bank.baseline_close }
+            if is_head {
+                out.push_bytes(tpl.hdr_view())
+            } else {
+                out.push_bytes(tpl.full_view())
+            }
+            false
+        }
+        .Baseline11 => {
+            let .Some(qsum) = parse_ab_query(req_buf, query_start, query_end) else {
+                out.push_bytes(bank.badreq_close.full_view())
+                return true
+            }
+            let total = if method is .Post {
+                if chunked {
+                    let decoded = std.bytes.Bytes.new()
+                    match decode_chunked_into(req_buf, body_start, body_start + body_len, mut decoded) {
+                        .Ok(_) => {
+                            let dview = decoded.view_of()
+                            let dlen = decoded.len()
+                            let bts = loop (a: u64 = 0) {
+                                if a < dlen && (dview[a] == ' ' || dview[a] == '\t' || dview[a] == '\r' || dview[a] == '\n') {
+                                    continue(a + 1)
+                                }
+                                break a
+                            }
+                            let bte = loop (b: u64 = dlen) {
+                                if b > bts && (dview[b - 1] == ' ' || dview[b - 1] == '\t' || dview[b - 1] == '\r' || dview[b - 1] == '\n') {
+                                    continue(b - 1)
+                                }
+                                break b
+                            }
+                            let .Some(bv) = parse_i64_slice(dview, bts, bte) else {
+                                out.push_bytes(bank.badreq_close.full_view())
+                                return true
+                            }
+                            qsum.wrapping_add(bv)
+                        }
+                        _ => {
+                            out.push_bytes(bank.badreq_close.full_view())
+                            return true
+                        }
+                    }
+                } else {
+                    let bts = loop (a: u64 = body_start) {
+                        if a < body_start + body_len && (req_buf[a] == ' ' || req_buf[a] == '\t' || req_buf[a] == '\r' || req_buf[a] == '\n') {
+                            continue(a + 1)
+                        }
+                        break a
+                    }
+                    let bte = loop (b: u64 = body_start + body_len) {
+                        if b > bts && (req_buf[b - 1] == ' ' || req_buf[b - 1] == '\t' || req_buf[b - 1] == '\r' || req_buf[b - 1] == '\n') {
+                            continue(b - 1)
+                        }
+                        break b
+                    }
+                    let .Some(bv) = parse_i64_slice(req_buf, bts, bte) else {
+                        out.push_bytes(bank.badreq_close.full_view())
+                        return true
+                    }
+                    qsum.wrapping_add(bv)
+                }
+            } else {
+                qsum
+            }
+            write_i64_response(mut out, date_view, keep_alive, is_head, total)
+            false
+        }
+        .Health => {
+            let tpl = if keep_alive { bank.health_ka } else { bank.health_close }
+            if is_head {
+                out.push_bytes(tpl.hdr_view())
+            } else {
+                out.push_bytes(tpl.full_view())
+            }
+            false
+        }
+        .Json => {
+            if rc.json_cache_enabled && bank.json_valid && bank.epoch_sec == epoch_sec {
+                if keep_alive {
+                    if is_head {
+                        out.push_bytes(bank.json_ka.view_range(0, bank.json_ka_hdr_len))
+                    } else {
+                        out.push_bytes(bank.json_ka.view_of())
+                    }
+                } else {
+                    if is_head {
+                        out.push_bytes(bank.json_close.view_range(0, bank.json_close_hdr_len))
+                    } else {
+                        out.push_bytes(bank.json_close.view_of())
+                    }
+                }
+            } else {
+                let body_len_j = 33 + decimal_len(epoch_sec)
+                out.push_str("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ")
+                out.push_u64(body_len_j)
+                out.push_str("\r\nDate: ")
+                out.push_bytes(date_view)
+                if keep_alive {
+                    out.push_str("\r\n\r\n")
+                } else {
+                    out.push_str("\r\nConnection: close\r\n\r\n")
+                }
+                if !is_head {
+                    push_json_body(mut out, epoch_sec)
+                }
+            }
+            false
+        }
+        .Echo => {
+            if chunked {
+                let decoded = std.bytes.Bytes.new()
+                match decode_chunked_into(req_buf, body_start, body_start + body_len, mut decoded) {
+                    .Ok(_) => {
+                        let dlen = decoded.len()
+                        out.push_str("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: ")
+                        out.push_u64(dlen)
+                        out.push_str("\r\nDate: ")
+                        out.push_bytes(date_view)
+                        if keep_alive {
+                            out.push_str("\r\n\r\n")
+                        } else {
+                            out.push_str("\r\nConnection: close\r\n\r\n")
+                        }
+                        if !is_head && dlen > 0 {
+                            out.push_bytes(decoded.view_of())
+                        }
+                        false
+                    }
+                    _ => {
+                        out.push_bytes(bank.badreq_close.full_view())
+                        true
+                    }
+                }
+            } else {
+                out.push_str("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: ")
+                out.push_u64(body_len)
+                out.push_str("\r\nDate: ")
+                out.push_bytes(date_view)
+                if keep_alive {
+                    out.push_str("\r\n\r\n")
+                } else {
+                    out.push_str("\r\nConnection: close\r\n\r\n")
+                }
+                if !is_head && body_len > 0 {
+                    out.push_bytes(req_buf[body_start..(body_start + body_len)])
+                }
+                false
+            }
+        }
+        .Delay => {
+            let .Some(ms) = parse_delay_ms(req_buf, path_start, path_end) else {
+                out.push_bytes(bank.badreq_close.full_view())
+                return true
+            }
+            write_delay_response(mut out, date_view, keep_alive, is_head, ms)
+            false
+        }
+        .NotFound => {
+            let tpl = if keep_alive { bank.notfound_ka } else { bank.notfound_close }
+            if is_head {
+                out.push_bytes(tpl.hdr_view())
+            } else {
+                out.push_bytes(tpl.full_view())
+            }
+            false
+        }
+        .BadRequest => {
+            out.push_bytes(bank.badreq_close.full_view())
+            true
+        }
+    }
+}
