@@ -1,0 +1,319 @@
+# HttpArena entry for Enzy, in Rul.
+#
+#   GET  /baseline11?a=A&b=B           ->  A + B
+#   POST /baseline11?a=A&b=B  body: C  ->  A + B + C
+#
+# Enzy does the HTTP work: enzy_reactor owns the sockets and the event loop, enzy_wire parses
+# each request and writes each response. This file is the application: it starts the server and,
+# for every request, reads the operands out of that request, adds them and answers with the sum.
+#
+# A "span" is (offset << 32) | length, pointing into enzy.buf.
+
+cap NET|CLOCK|DIVERGE
+default fg=1 pol=simd
+
+import region enzy.buf 0
+import region enzy.meta 1
+import region enzy.slots 2
+import region enzy.events 3
+
+import func enzy_wire::init 0
+import func enzy_wire::path_eq 1
+import func enzy_wire::query 2
+import func enzy_wire::begin 3
+import func enzy_wire::w_i64 4
+import func enzy_wire::resp_header 5
+import func enzy_wire::fail 6
+import func enzy_reactor::init 7
+import func enzy_reactor::config 8
+import func enzy_reactor::listen 9
+import func enzy_reactor::next_event 10
+import func enzy_reactor::queue_response 11
+
+export func app::main 17
+
+proof 1 rule=loop_bound target=0 lo=0 hi=1000000 witness=0
+
+proof auto rule=region_decl target=0 lo=204472320 hi=204472320 witness=u8:plain
+proof auto rule=region_decl target=1 lo=65536 hi=65536 witness=i64:plain
+proof auto rule=region_decl target=2 lo=4096 hi=4096 witness=i64:plain
+proof auto rule=region_decl target=3 lo=1024 hi=1024 witness=i64:plain
+
+proof auto rule=func_sig target=0 lo=0 hi=0 witness=i64
+proof auto rule=func_sig target=1 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=2 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=3 lo=3 hi=i64,i64,i64 witness=i64
+proof auto rule=func_sig target=4 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=5 lo=3 hi=i64,i64,i64 witness=i64
+proof auto rule=func_sig target=6 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=7 lo=0 hi=0 witness=i64
+proof auto rule=func_sig target=8 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=9 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=10 lo=0 hi=0 witness=i64
+proof auto rule=func_sig target=11 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=12 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=13 lo=0 hi=0 witness=i64
+proof auto rule=func_sig target=14 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=15 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=16 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=17 lo=0 hi=0 witness=i64
+
+func_region_effect func=0 slots=0,1 pre=owned post=owned
+func_region_effect func=1 slots=0,1 pre=owned post=owned
+func_region_effect func=2 slots=0,1 pre=owned post=owned
+func_region_effect func=3 slots=0,1 pre=owned post=owned
+func_region_effect func=4 slots=0,1 pre=owned post=owned
+func_region_effect func=5 slots=0,1 pre=owned post=owned
+func_region_effect func=6 slots=0,1 pre=owned post=owned
+func_region_effect func=7 slots=0,1,2,3 pre=owned post=owned
+func_region_effect func=8 slots=0,1,2,3 pre=owned post=owned
+func_region_effect func=9 slots=0,1,2,3 pre=owned post=owned
+func_region_effect func=10 slots=0,1,2,3 pre=owned post=owned
+func_region_effect func=11 slots=0,1,2,3 pre=owned post=owned
+proof auto rule=func_region_effect func=12 slot=none pre=owned post=owned
+func_region_effect func=13 slots=0 pre=owned post=owned
+func_region_effect func=14 slots=0 pre=owned post=owned
+func_region_effect func=15 slots=0,1,2,3 pre=owned post=owned
+func_region_effect func=16 slots=0,1,2,3 pre=owned post=owned
+func_region_effect func=17 slots=0,1,2,3 pre=owned post=owned
+
+# Names the handler compares with. They are copied to the start of enzy.buf once, at startup.
+data seg 0 {
+  PATH = "/baseline11"
+  ARG_A = "a"
+  ARG_B = "b"
+  ALLOW = "Allow"
+  METHODS = "GET, HEAD, POST"
+  LAST = "."
+}
+
+# func 12: span(off, len)
+Func 12
+local %off = 0
+local %len = 1
+$f12_hi = Shl %off 32
+$f12_sp = BitOr $f12_hi %len
+Return $f12_sp
+End 0
+
+# func 13: copy_names() - data seg 0 to enzy.buf[0..]
+Func 13
+local %end = 0
+local %i = 1
+$f13_lo = ConstI64 LAST.off
+$f13_ll = ConstI64 LAST.len
+%end = Add $f13_lo $f13_ll
+%i = 0
+Block
+  Loop proof=1
+    $f13_lt = CmpLt %i %end
+    $f13_done = MaskNot $f13_lt
+    BrIf $f13_done 1
+    $f13_b = ConstDataLoad u8x1 0 %i
+    RegionStore u8x1 0 %i $f13_b
+    %i = Add %i 1
+    Br 0
+  End
+End
+Return 0
+End 0
+
+# func 14: integer(span) - the decimal integer written there: an optional '-' and 1 to 18
+# digits, so that the sum of three always fits an i64. Anything else, also the negative
+# answers of query() for an absent or repeated parameter, gives -10^18, which 18 digits
+# cannot express.
+Func 14
+local %sp = 0
+local %at = 1
+local %end = 2
+local %neg = 3
+local %v = 4
+local %d = 5
+
+$f14_none = CmpLt %sp 0
+If $f14_none
+  Return -1000000000000000000
+End
+%at = ShrU %sp 32
+$f14_n = BitAnd %sp 4294967295
+%end = Add %at $f14_n
+%neg = 0
+$f14_some = CmpGt $f14_n 0
+If $f14_some
+  $f14_u0 = RegionLoad u8x1 0 %at
+  $f14_c0 = Cast $f14_u0
+  $f14_minus = CmpEq $f14_c0 45
+  If $f14_minus
+    %neg = 1
+    %at = Add %at 1
+  End
+End
+$f14_len = Sub %end %at
+$f14_few = CmpLt $f14_len 1
+$f14_many = CmpGt $f14_len 18
+$f14_bad = MaskOr $f14_few $f14_many
+If $f14_bad
+  Return -1000000000000000000
+End
+%v = 0
+Block
+  Loop proof=1
+    $f14_more = CmpLt %at %end
+    $f14_done = MaskNot $f14_more
+    BrIf $f14_done 1
+    $f14_u = RegionLoad u8x1 0 %at
+    $f14_c = Cast $f14_u
+    %d = Sub $f14_c 48
+    $f14_lo = CmpLt %d 0
+    $f14_hi = CmpGt %d 9
+    $f14_nd = MaskOr $f14_lo $f14_hi
+    If $f14_nd
+      Return -1000000000000000000
+    End
+    $f14_t = Mul %v 10
+    %v = Add $f14_t %d
+    %at = Add %at 1
+    Br 0
+  End
+End
+$f14_isneg = CmpEq %neg 1
+If $f14_isneg
+  %v = Sub 0 %v
+End
+Return %v
+End 0
+
+# func 15: refuse(ctx, status)
+Func 15
+local %ctx = 0
+local %status = 1
+_ = Call enzy_wire::fail(%ctx, %status)
+$f15_r = Call enzy_reactor::queue_response(%ctx)
+Return $f15_r
+End 0
+
+# func 16: answer(ctx) - one request
+Func 16
+local %ctx = 0
+local %method = 1
+local %sum = 2
+local %v = 3
+
+$f16_po = ConstI64 PATH.off
+$f16_pl = ConstI64 PATH.len
+$f16_ps = Call 12($f16_po, $f16_pl)
+$f16_eq = Call enzy_wire::path_eq(%ctx, $f16_ps)
+$f16_hit = CmpEq $f16_eq 1
+$f16_miss = MaskNot $f16_hit
+If $f16_miss
+  $f16_r0 = Call 15(%ctx, 404)
+  Return $f16_r0
+End
+
+# enzy.meta[ctx] is the method: 1 GET, 2 HEAD, 3 POST, then PUT, PATCH, DELETE, OPTIONS
+%method = RegionLoad i64x1 1 %ctx
+$f16_ml = CmpLt %method 1
+$f16_mh = CmpGt %method 3
+$f16_mx = MaskOr $f16_ml $f16_mh
+If $f16_mx
+  _ = Call enzy_wire::fail(%ctx, 405)
+  $f16_ao = ConstI64 ALLOW.off
+  $f16_al = ConstI64 ALLOW.len
+  $f16_as = Call 12($f16_ao, $f16_al)
+  $f16_vo = ConstI64 METHODS.off
+  $f16_vl = ConstI64 METHODS.len
+  $f16_vs = Call 12($f16_vo, $f16_vl)
+  _ = Call enzy_wire::resp_header(%ctx, $f16_as, $f16_vs)
+  $f16_r1 = Call enzy_reactor::queue_response(%ctx)
+  Return $f16_r1
+End
+
+# a
+$f16_1o = ConstI64 ARG_A.off
+$f16_1l = ConstI64 ARG_A.len
+$f16_1n = Call 12($f16_1o, $f16_1l)
+$f16_1s = Call enzy_wire::query(%ctx, $f16_1n)
+%sum = Call 14($f16_1s)
+$f16_1x = CmpEq %sum -1000000000000000000
+If $f16_1x
+  $f16_r2 = Call 15(%ctx, 400)
+  Return $f16_r2
+End
+
+# + b
+$f16_2o = ConstI64 ARG_B.off
+$f16_2l = ConstI64 ARG_B.len
+$f16_2n = Call 12($f16_2o, $f16_2l)
+$f16_2s = Call enzy_wire::query(%ctx, $f16_2n)
+%v = Call 14($f16_2s)
+$f16_2x = CmpEq %v -1000000000000000000
+If $f16_2x
+  $f16_r3 = Call 15(%ctx, 400)
+  Return $f16_r3
+End
+%sum = Add %sum %v
+
+# + the body of a POST: enzy.meta[ctx + 3] is its span, with any chunked framing removed
+$f16_post = CmpEq %method 3
+If $f16_post
+  $f16_bi = Add %ctx 3
+  $f16_bs = RegionLoad i64x1 1 $f16_bi
+  %v = Call 14($f16_bs)
+  $f16_3x = CmpEq %v -1000000000000000000
+  If $f16_3x
+    $f16_r4 = Call 15(%ctx, 400)
+    Return $f16_r4
+  End
+  %sum = Add %sum %v
+End
+
+# 200, text/plain
+_ = Call enzy_wire::begin(%ctx, 200, 2)
+_ = Call enzy_wire::w_i64(%ctx, %sum)
+$f16_r5 = Call enzy_reactor::queue_response(%ctx)
+Return $f16_r5
+End 0
+
+# func 17: app::main
+Func app::main
+local %rc = 0
+local %event = 1
+
+_ = Call enzy_wire::init()
+_ = Call enzy_reactor::init()
+_ = Call 13()
+
+# option 7: SO_REUSEPORT, so that the processes entrypoint.sh starts can share the port
+%rc = Call enzy_reactor::config(7, 1)
+$f17_c = CmpEq %rc 0
+$f17_cx = MaskNot $f17_c
+If $f17_cx
+  Return 1
+End
+
+# 0.0.0.0:8080
+%rc = Call enzy_reactor::listen(0, 8080)
+$f17_l = CmpEq %rc 0
+$f17_lx = MaskNot $f17_l
+If $f17_lx
+  Return 2
+End
+
+# next_event: a request (> 0), an idle turn (0) or a fatal error (< -1)
+Block
+  Loop
+    %event = Call enzy_reactor::next_event()
+    $f17_rq = CmpGt %event 0
+    If $f17_rq
+      _ = Call 16(%event)
+    Else
+      $f17_fx = CmpLt %event -1
+      If $f17_fx
+        Return 3
+      End
+    End
+    Br 0
+  End
+End
+Return 0
+End 0
