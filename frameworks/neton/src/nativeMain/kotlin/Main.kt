@@ -1,4 +1,3 @@
-import neton.http.adapter.SyncRoute
 import neton.http.adapter.queryIntOrNull
 import neton.http.adapter.textIntOrNull
 import neton.http.adapter.writeIntText
@@ -158,15 +157,8 @@ fun main(args: Array<String>) {
                 ))
             }
 
-            for (verb in listOf(HttpMethod.GET, HttpMethod.POST)) {
-                registerRoute(RouteDefinition("/baseline11", verb,
-                    SyncRoute.decimal { request, bytes ->
-                        val a = request.queryIntOrNull("a") ?: 0
-                        val b = request.queryIntOrNull("b") ?: 0
-                        val body = if (verb == HttpMethod.POST) bytes.textIntOrNull() ?: 0 else 0
-                        a + b + body
-                    }))
-            }
+            get("/baseline11") { it.writeSum() }
+            post("/baseline11") { it.writeSum(withBody = true) }
 
             // The h2 shape of the same arithmetic, served on :8082.
             get("/baseline2") { it.writeSum() }
