@@ -7,6 +7,8 @@ if [ -n "$DATABASE_URL" ]; then
   export SOLI_DB_POOL_SIZE="${DATABASE_MAX_CONN:-10}"
 fi
 if [ -r /certs/server.crt ]; then
-  export SOLI_TLS_CERT=/certs/server.crt SOLI_TLS_KEY=/certs/server.key SOLI_TLS_PORT=8081
+  export SOLI_TLS_CERT=/certs/server.crt SOLI_TLS_KEY=/certs/server.key SOLI_TLS_PORT=8081,8443
 fi
+# HTTP/2 without TLS has a port of its own.
+export SOLI_HTTP_PORTS=8082
 exec soli serve . --port "${PORT:-8080}" --strict-port --workers "$(nproc)"

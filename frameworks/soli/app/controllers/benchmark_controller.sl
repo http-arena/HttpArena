@@ -2,7 +2,7 @@ const DATASET = JSON.parse(Trusted.read("/data/dataset.json"))
 const ITEMS_SQL = "SELECT id, name, category, price, quantity, active, tags, rating_score, rating_count FROM items WHERE price BETWEEN $1 AND $2 LIMIT $3"
 
 class BenchmarkController < Controller
-  # GET|POST /baseline11?a=13&b=42
+  # GET|POST /baseline11?a=13&b=42, GET /baseline2 over HTTP/2
   def baseline
     query = req["query"]
     total = query["a"].to_i + query["b"].to_i
@@ -80,22 +80,21 @@ class BenchmarkController < Controller
     }
   end
 
+  # Reverses every array of the document, then rotates it right by k places.
   def _reorder(node, k)
-    if type(node) == "array"
-      if node.length < 2
-        return node.map { |child| @_reorder(child, k) }
+    if node.is_a?("hash")
+      return node.transform_values do |child|
+        child.is_a?("hash") || child.is_a?("array") ? @_reorder(child, k) : child
       end
-
-      reversed = node.reverse.map { |child| @_reorder(child, k) }
-      shift = k % node.length
-      return reversed if shift == 0
-
-      return reversed.drop(node.length - shift) + reversed.take(node.length - shift)
-    end
-    if type(node) == "hash"
-      return node.transform_values { |child| @_reorder(child, k) }
     end
 
-    node
+    return node unless node.is_a?("array")
+
+    items = node.map do |child|
+      child.is_a?("hash") || child.is_a?("array") ? @_reorder(child, k) : child
+    end
+    return items if items.length < 2
+
+    items.reverse.rotate(-(k % items.length))
   end
 end
