@@ -11,6 +11,7 @@
         "gzip-isal"
       ]
     },
+    "liburing",
     {
       "name": "mimalloc",
       "features": [

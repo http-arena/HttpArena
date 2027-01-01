@@ -9,22 +9,23 @@ without benchmark-trained PGO.
 ## Stack
 
 - **Language:** C++20
-- **Framework:** bh-http 0.1.61 (`56dfaf625a21244330006558e50fe21627f72a42`)
-- **Engine:** trantor, bundled inside bh-http as its transport
+- **Framework:** bh-http 0.1.62 (`295279b3a7ab12d4fbb624033ba39df78d0a40fd`)
+- **Engine:** trantor, bundled inside bh-http as its transport; both epoll and io_uring compiled, with epoll selected for this control run. TLS remains on epoll.
 - **Build:** vcpkg installs dependencies (`openssl`, `isal`, `yyjson`,
-  `zlib`, `bhcpphptoolkit`, `mimalloc[override]`) using the pinned overlay for BHCppHPToolKit; the
+  `zlib`, `bhcpphptoolkit`, `liburing` (2.15), `mimalloc[override]`) using the pinned overlay for BHCppHPToolKit; the
   published bh-http source is built directly from its released commit.
   `vcpkg.json` records the framework features and allocator.
 - **Allocator:** mimalloc 3.5.3 from the pinned vcpkg release, with standard
   malloc/free and C++ new/delete overrides, using default production options.
   The Docker build checks that those symbols alias the mimalloc implementations.
-- **Memory pools:** the published bh-http 0.1.61 and BHCppHPToolKit 0.2.53
+- **Memory pools:** the published bh-http 0.1.62 and BHCppHPToolKit 0.2.54
   register pinned threads with a topology-aware shard context for BlockMemPool
   and SegmentedObjectPool. The benchmark application does not patch either library.
 
 ## Configuration and build settings
 
 This is the Standard entry. A separate Tuned entry may be submitted later.
+- `BH_TRANTOR_ENABLE_IO_URING=ON` builds both backends against pinned vcpkg liburing; `BH_HTTP_IO_BACKEND=epoll` selects the production default for this run. The application checks ring creation at startup to reject an unintended backend fallback. The same binary can select `io_uring` for a subsequent comparison (plaintext only; TLS uses epoll). Framework v0.1.62 no longer uses CPU-modulo reuseport CBPF selection.
 - `CompressionConfig::level = 5` (the addon default; ISA-L level 1) for the
   `json-comp` middleware.
 - Framework and application use Release LTO/IPO, without PGO or the framework's
@@ -40,10 +41,10 @@ This is the Standard entry. A separate Tuned entry may be submitted later.
 ## Updating bh-http
 
 The Dockerfile pins the published bh-http release with `BH_HTTP_REF`
-(`56dfaf625a21244330006558e50fe21627f72a42`, v0.1.61) and its corresponding
+(`295279b3a7ab12d4fbb624033ba39df78d0a40fd`, v0.1.62) and its corresponding
 vcpkg overlay with `BH_HTTP_OVERLAY_REF`
-(`2024695941dab9aa42df752520936cbcd809d075`), which pins BHCppHPToolKit
-0.2.53 (`62c5d190130c435bb12ed675b598b39de9a6d89c`).
+(`1ed3fac84350f4ea91ecc32cdaebc4df7539858f`), which pins BHCppHPToolKit
+0.2.54 (`88004e1469af2a480b5c4949343e2350a3525544`).
 To upgrade, update both pins to the next released source and its matching overlay.
 Vcpkg itself is pinned to release tag `2026.10.16` via `VCPKG_REF`.
 

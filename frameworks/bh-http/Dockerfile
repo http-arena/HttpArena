@@ -22,8 +22,8 @@ ENV VCPKG_ROOT=/opt/vcpkg \
     VCPKG_DISABLE_METRICS=1
 
 # Pin the released framework source separately from its dependency overlay.
-ARG BH_HTTP_OVERLAY_REF=2024695941dab9aa42df752520936cbcd809d075
-ARG BH_HTTP_REF=56dfaf625a21244330006558e50fe21627f72a42
+ARG BH_HTTP_OVERLAY_REF=1ed3fac84350f4ea91ecc32cdaebc4df7539858f
+ARG BH_HTTP_REF=295279b3a7ab12d4fbb624033ba39df78d0a40fd
 RUN git init /src/bh-http \
     && cd /src/bh-http \
     && git remote add origin https://github.com/myinter/bh-http.git \
@@ -39,7 +39,9 @@ WORKDIR /app
 RUN VCPKG_OVERLAY_PORTS=/opt/bh-http-ports \
     ${VCPKG_ROOT}/vcpkg install --triplet x64-linux \
         --x-install-root=/app/vcpkg_deps \
-        openssl isal yyjson zlib bhcpphptoolkit 'mimalloc[override]'
+        openssl isal yyjson zlib bhcpphptoolkit liburing 'mimalloc[override]'
+
+ENV PKG_CONFIG_PATH=/app/vcpkg_deps/x64-linux/lib/pkgconfig
 
 COPY vcpkg.json CMakeLists.txt main.cpp ./
 
@@ -59,6 +61,7 @@ RUN cmake -S /src/bh-http -B /app/fw-build -G Ninja \
         -DBH_HTTP_ENABLE_PGO=OFF \
         -DBH_HTTP_PGO_GENERATE=OFF \
         -DBH_NET_ENABLE_PICOTLS=OFF \
+        -DBH_TRANTOR_ENABLE_IO_URING=ON \
         -DCMAKE_INSTALL_PREFIX=/app/fw-install \
     && cmake --build /app/fw-build \
     && cmake --install /app/fw-build \
@@ -70,6 +73,7 @@ RUN cmake -S /src/bh-http -B /app/fw-build -G Ninja \
         -DVCPKG_MANIFEST_INSTALL=OFF \
         -DVCPKG_MANIFEST_MODE=OFF \
         -Dbh-http_DIR=/app/fw-install/share/bh-http \
+        -DCMAKE_EXE_LINKER_FLAGS=-L/app/vcpkg_deps/x64-linux/lib \
     && cmake --build /app/build
 
 # Fail the build if the allocation overrides were not linked into the executable.
@@ -97,5 +101,6 @@ COPY --from=build /out/server /server
 COPY --from=build /out/lib/ /usr/local/lib/
 RUN ldconfig
 
+ENV BH_HTTP_IO_BACKEND=epoll
 EXPOSE 8080 8081
 CMD ["/server"]
