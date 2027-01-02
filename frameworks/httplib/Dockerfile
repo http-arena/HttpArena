@@ -47,7 +47,7 @@ RUN ok=0; \
     [ "$ok" = 1 ]
 
 # The framework is fetched from a full commit, never from a moving branch.
-ARG HTTPLIB_COMMIT=a33951cabf8a8533a0cf74fd6e157ddd6e8dda19
+ARG HTTPLIB_COMMIT=28d9f171b6e9172a640ac288798dbe92f3d8d3a1
 RUN mkdir -p /src/httplib \
     && curl -fsSL --retry 5 --retry-all-errors \
         "https://github.com/yansong1221/httplib/archive/${HTTPLIB_COMMIT}.tar.gz" \
@@ -68,7 +68,7 @@ RUN cmake -S . -B build -G Ninja \
         -DVCPKG_OVERLAY_TRIPLETS=/opt/triplets \
         -DHTTPLIB_SOURCE_DIR=/src/httplib \
         -DHTTPLIB_ENABLED_IO_URING=ON \
-        -DHTTPLIB_ENABLED_IO_URING_SOCKETS=OFF \
+        -DHTTPLIB_ENABLED_IO_URING_SOCKETS=ON \
     && cmake --build build -j"$(nproc)"
 
 FROM ubuntu:24.04
