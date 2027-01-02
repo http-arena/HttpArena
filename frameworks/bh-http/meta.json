@@ -1,0 +1,33 @@
+{
+  "display_name": "bh-http",
+  "language": "C++",
+  "type": "experimental",
+  "mode": "standard",
+  "completeness": {
+    "routing": true,
+    "middleware": true,
+    "request": true,
+    "response": true
+  },
+  "engine": "trantor",
+  "description": "bh-http C++20 coroutine HTTP framework entry (HTTP/1.1, WebSocket) with a bundled trantor transport, per-logical-CPU SO_REUSEPORT I/O threads, all-inline H1 dispatch, yyjson JSON with header-reserved serialization, OpenSSL TLS, Intel ISA-L gzip, topology-aware memory pools, mimalloc, and production Release builds with IPO/LTO (no PGO).",
+  "repo": "https://github.com/myinter/bh-http",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "limited-conn",
+    "async",
+    "latency-1m",
+    "latency-10k",
+    "connections-1m",
+    "json-comp",
+    "json-tls",
+    "8gbit",
+    "echo-ws",
+    "echo-ws-pipeline",
+    "echo-ws-limited"
+  ],
+  "maintainers": [
+    "myinter"
+  ]
+}
