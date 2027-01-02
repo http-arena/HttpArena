@@ -53,12 +53,6 @@ RUN mkdir -p /src/httplib \
         "https://github.com/yansong1221/httplib/archive/${HTTPLIB_COMMIT}.tar.gz" \
         | tar -xz --strip-components=1 -C /src/httplib
 
-# Asio hardcodes ring_size=16384 per io_context (SQ 16384x64B + CQ 2x = ~1.5MB).
-# With one io_context per core per server this dominates idle memory; 2048 entries
-# still covers ~4K connections per core with large headroom.
-RUN sed -i "s/enum { ring_size = 16384 };/enum { ring_size = 2048 };/" \
-    /opt/vcpkg/installed/x64-linux/include/boost/asio/detail/io_uring_service.hpp
-
 WORKDIR /app
 COPY CMakeLists.txt main.cxx ./
 
@@ -74,7 +68,7 @@ RUN cmake -S . -B build -G Ninja \
         -DVCPKG_OVERLAY_TRIPLETS=/opt/triplets \
         -DHTTPLIB_SOURCE_DIR=/src/httplib \
         -DHTTPLIB_ENABLED_IO_URING=ON \
-        -DHTTPLIB_ENABLED_IO_URING_SOCKETS=ON \
+        -DHTTPLIB_ENABLED_IO_URING_SOCKETS=OFF \
     && cmake --build build -j"$(nproc)"
 
 FROM ubuntu:24.04
