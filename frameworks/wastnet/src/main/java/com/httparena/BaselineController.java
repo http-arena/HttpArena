@@ -25,9 +25,4 @@ public class BaselineController {
     public String baseline2(@RequestParam("a") int a, @RequestParam("b") int b) {
         return Long.toString((long) a + b);
     }
-
-    @Endpoint(value = "/pipeline", responseType = ContentType.TEXT)
-    public String pipeline() {
-        return "ok";
-    }
 }

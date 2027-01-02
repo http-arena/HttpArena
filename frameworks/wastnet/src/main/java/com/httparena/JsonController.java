@@ -27,24 +27,11 @@ public class JsonController {
                        @RequestParam(value = "m", required = false, defaultValue = "1") int m) {
         List<JsonResult.Item> source = Dataset.items();
         int n = count < 0 ? 0 : Math.min(count, source.size());
-
-        List<JsonResult.Item> items = new ArrayList<JsonResult.Item>(n);
         for (int i = 0; i < n; i++) {
-            JsonResult.Item src = source.get(i);
-            JsonResult.Item item = new JsonResult.Item();
-            item.id = src.id;
-            item.name = src.name;
-            item.category = src.category;
-            item.price = src.price;
-            item.quantity = src.quantity;
-            item.active = src.active;
-            item.tags = src.tags;
-            item.rating = src.rating;
-            item.total = src.price * src.quantity * (long) m;
-            items.add(item);
+            JsonResult.Item item = source.get(i);
+            item.total = item.price * item.quantity * (long) m;
         }
-
-        return new JsonResult(items, n);
+        return new JsonResult(source.subList(0, n), n);
     }
 
     /** {@code POST /json?k=N} - json profile: parse the posted document into a wast dynamic tree,
