@@ -1,15 +1,13 @@
 plugins {
-    kotlin("multiplatform") version "2.4.0"
-    kotlin("plugin.serialization") version "2.4.0"
+    kotlin("multiplatform") version "2.5.0"
+    kotlin("plugin.serialization") version "2.5.0"
 }
 
 repositories {
     mavenCentral()
 }
 
-// Same framework release and business path in both entries; only the engine differs.
-// All dependencies resolve from Maven Central, without local repositories or source substitution.
-val netonVersion = "1.0.0-beta22"
+val netonVersion = "1.2.2"
 
 kotlin {
     // The arena builds linuxX64; macosArm64 is here so the endpoints can be
@@ -17,8 +15,6 @@ kotlin {
     listOf(macosArm64(), linuxX64(), linuxArm64()).forEach { target ->
         target.binaries.executable {
             entryPoint = "main"
-            // Preserve the existing Linux link policy in both entries for this comparison.
-            // The Hyper4k entry links Rust-backed engine and database static libraries.
             if (target.konanTarget.family == org.jetbrains.kotlin.konan.target.Family.LINUX) {
                 linkerOpts("--allow-multiple-definition")
             }
@@ -36,7 +32,6 @@ kotlin {
                 implementation("com.netonstream:neton-logging:$netonVersion")
                 implementation("com.netonstream:neton-http:$netonVersion")
                 implementation("com.netonstream:neton-routing:$netonVersion")
-                implementation("com.netonstream:neton-http-netonstream:$netonVersion")
                 // async-db / fortunes: async Postgres via sqlx4k.
                 implementation("com.netonstream:neton-database:$netonVersion")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")

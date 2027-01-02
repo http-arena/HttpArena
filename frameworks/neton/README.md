@@ -1,16 +1,24 @@
 # neton
 
-Neton 1.0.0-beta22 with NetonStream (Kotlin/Native io/http/tls with OpenSSL).
+The Kotlin/Native entry uses Neton's default HTTP adapter. Handlers start
+on the connection reactor with DIRECT execution. The sum handler reads
+integer parameters and a decimal request body through the public HTTP
+helpers and writes the result as plain text.
 
-The engine is selected explicitly, alongside the framework core, logging, HTTP and routing:
+The HTTP/1.1 baseline uses the synchronous decimal route API with borrowed request bodies and unboxed integer defaults. The Dockerfile pins the Neton 179 candidate and its four source dependencies by commit and verifies each archive before building. The runtime enables multishot receive with 2,048 provided buffers of 4 KiB per reactor.
 
-```kotlin
-implementation("com.netonstream:neton-http-netonstream:1.0.0-beta22")
-```
+The server configuration sets `timeout = 0` and `maxConnections = 524288`.
 
-Both entries build entirely from Maven Central. Main.kt, compiler, GC and request
-admission settings are identical; only Engine.kt and the engine dependency differ.
-No local repository, composite build or benchmark-only business fast path is used.
+The entry selects parallel marking (PMCS) at link time. At startup,
+the executable sets a 1 GiB minimum heap and a 2 GiB target heap with
+`pauseOnTargetHeapOverflow=false`. The target is not a hard memory cap. Measure both throughput and tail latency when
+comparing collectors, as marking may pause the application.
+
+The database routes opt into the internal `SqlxDatabase` API for lazy
+initialization. Baseline and protocol checks do not require a database.
+
+The shared HTTP/1.1 and HTTP/2 route table handles GET, HEAD, POST and
+OPTIONS on `/spec` and echoes request headers on `/spec/headers`.
 
 ## Ports
 
@@ -25,17 +33,12 @@ All listeners serve one route table. TLS starts when the harness mounts certific
 
 ## Running it outside the container
 
-The harness mounts the dataset at `/data/dataset.json`. To run on a developer
-machine, point `ARENA_DATASET` somewhere writable:
+The harness mounts the dataset at `/data/dataset.json`. For local builds, copy
+this entry to a separate directory named `arena`. Extract the five pinned
+archives from the Dockerfile alongside it in sibling directories named
+`neton`, `io`, `http`, `tls` and `websocket`. From `arena`, run
 
 ```bash
-./gradlew linkReleaseExecutableMacosArm64
-ARENA_DATASET=../../data/dataset.json ./build/bin/macosArm64/releaseExecutable/neton-httparena.kexe
+./gradlew -Pnetonstream.local=true linkReleaseExecutableMacosArm64
+ARENA_DATASET=/path/to/HttpArena/data/dataset.json ./build/bin/macosArm64/releaseExecutable/neton-httparena.kexe
 ```
-
-## Comparison
-
-Run neton and neton-hyper baseline separately on the same runner, repeating in
-alternating order. Do not run both servers at once. Existing profile subscriptions
-are retained, but the first requested comparison is baseline; new-engine
-high-load results are not yet known.
