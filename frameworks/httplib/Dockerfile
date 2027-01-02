@@ -41,13 +41,13 @@ RUN ok=0; \
         if /opt/vcpkg/vcpkg install --triplet x64-linux-static \
             --overlay-triplets=/opt/triplets \
             boost-asio boost-json boost-url boost-uuid boost-iostreams \
-            spdlog fmt openssl brotli llhttp; then ok=1; break; fi; \
+            spdlog fmt openssl brotli llhttp nghttp2 "ngtcp2[openssl]" nghttp3; then ok=1; break; fi; \
         echo "vcpkg install attempt $i failed, retrying"; sleep 5; \
     done; \
     [ "$ok" = 1 ]
 
 # The framework is fetched from a full commit, never from a moving branch.
-ARG HTTPLIB_COMMIT=db2db68452bad151ac917f06e9590dabf691dbe2
+ARG HTTPLIB_COMMIT=aa6e8f7d3f5b038d665ac62db39424809bcaefea
 RUN mkdir -p /src/httplib \
     && curl -fsSL --retry 5 --retry-all-errors \
         "https://github.com/yansong1221/httplib/archive/${HTTPLIB_COMMIT}.tar.gz" \
@@ -77,5 +77,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 libu
 
 COPY --from=build /app/build/server /server
 
-EXPOSE 8080 8081
+EXPOSE 8080 8081 8082 8443 8443/udp
 ENTRYPOINT ["/server"]
