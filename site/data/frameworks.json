@@ -2268,7 +2268,7 @@
   },
   "ninots": {
     "dir": "ninots",
-    "description": "ninots (srdproject 0.2.0): Bun-native TypeScript web framework built on Bun.serve with declarative routes, middleware, structured logging, validation, auth, queue, cache, events and ORM. This entry serves the HTTP/1.1 family (12 profiles) and the h1 /spec compliance route on ports 8080 and 8081.",
+    "description": "ninots (srdproject 0.2.1): Bun-native TypeScript web framework built on Bun.serve with declarative routes, middleware, structured logging, validation, auth, queue, cache, events and ORM. This entry serves the HTTP/1.1 family (12 profiles) and the h1 /spec compliance route on ports 8080 and 8081.",
     "repo": "https://github.com/joaovjo/srdproject",
     "type": "experimental",
     "engine": "bun",
