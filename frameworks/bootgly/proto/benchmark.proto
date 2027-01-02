@@ -1,0 +1,21 @@
+// Canonical benchmark.proto for the gRPC profiles. Each gRPC framework must
+// implement the RPCs it subscribes to in its own service; the shapes must
+// match this file exactly.
+
+syntax = "proto3";
+
+package benchmark;
+
+service BenchmarkService {
+  // Unary — 1 request, 1 reply. Used by unary-grpc and unary-grpc-tls (h2load).
+  rpc GetSum (SumRequest) returns (SumReply);
+}
+
+message SumRequest {
+  int32 a = 1;
+  int32 b = 2;
+}
+
+message SumReply {
+  int32 result = 1;
+}

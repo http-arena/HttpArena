@@ -31,12 +31,16 @@ use Throwable;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Request;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Response;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Router;
+use Bootgly\WPI\Nodes\HTTP_Server_CLI\Router\GRPC;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Router\Middlewares\Compression;
 use Bootgly\WPI\Nodes\HTTP_Server_CLI\Router\Middlewares\Decompression;
 use Bootgly\WPI\Nodes\WS_Server_CLI\Events;
 use Bootgly\WPI\Nodes\WS_Server_CLI\Message;
 use Bootgly\WPI\Nodes\WS_Server_CLI\Session;
 use Bootgly\WPI\Nodes\WS_Server_CLI\Upgrade;
+use HttpArena\Proto\BenchmarkService;
+use HttpArena\Proto\SumReply;
+use HttpArena\Proto\SumRequest;
 use Web\App\Statics;
 
 
@@ -144,7 +148,20 @@ $Echo->on(Events::MessageReceived, static function (Session $Session, Message $M
    return $Message->payload;
 });
 
-return static function (Request $Request, Response $Response, Router $Router) use ($Dataset, $Integer, $Compression, $Decompression, $Statics, $Echo): Generator
+// ! The gRPC endpoint for `benchmark.BenchmarkService/GetSum`, built before the workers fork
+//   using classes generated from `proto/benchmark.proto` via `Bootgly\ABI\Data\Protobuf\Proto`
+$GRPC = new GRPC(
+   BenchmarkService::serve(
+      GetSum: static function (SumRequest $Request): SumReply {
+         $Reply = new SumReply;
+         $Reply->result = $Request->a + $Request->b;
+
+         return $Reply;
+      }
+   )
+);
+
+return static function (Request $Request, Response $Response, Router $Router) use ($Dataset, $Integer, $Compression, $Decompression, $Statics, $Echo, $GRPC): Generator
 {
    yield $Router->route('/pipeline', function (Request $Request, Response $Response) {
       return $Response->Plaintext->send('ok');
@@ -347,6 +364,11 @@ return static function (Request $Request, Response $Response, Router $Router) us
          }
       });
    }, GET);
+
+   // # unary-grpc (:8080 h2c) and unary-grpc-tls (:8443 h2+TLS): gRPC over HTTP/2
+   foreach ($GRPC->export(fallback: false) as $entry) {
+      yield $Router->route(...$entry);
+   }
 
    // # echo-ws, echo-ws-pipeline and echo-ws-limited (:8080): the HTTP server's own port
    yield $Router->route('/ws', function (Request $Request, Response $Response) use ($Echo) {
