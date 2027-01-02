@@ -40,14 +40,14 @@ RUN ok=0; \
     for i in 1 2 3 4 5 6 7 8; do \
         if /opt/vcpkg/vcpkg install --triplet x64-linux-static \
             --overlay-triplets=/opt/triplets \
-            boost-asio boost-json boost-url boost-uuid boost-iostreams \
+            boost-asio boost-json boost-url boost-uuid zlib zstd \
             spdlog fmt openssl brotli llhttp nghttp2 "ngtcp2[openssl]" nghttp3; then ok=1; break; fi; \
         echo "vcpkg install attempt $i failed, retrying"; sleep 5; \
     done; \
     [ "$ok" = 1 ]
 
 # The framework is fetched from a full commit, never from a moving branch.
-ARG HTTPLIB_COMMIT=4807e592e65de50e22b89901a98774d9b44d4a61
+ARG HTTPLIB_COMMIT=f385c01d6e09738deae60cd464e279fc1481d7b7
 RUN mkdir -p /src/httplib \
     && curl -fsSL --retry 5 --retry-all-errors \
         "https://github.com/yansong1221/httplib/archive/${HTTPLIB_COMMIT}.tar.gz" \
