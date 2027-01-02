@@ -15,6 +15,8 @@
 #include <cstdint>
 #include <exception>
 #include <fstream>
+#include <future>
+#include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -385,35 +387,47 @@ main()
         return 1;
     }
 
-    // 每个 http_server 只承载一个监听端点，因此 h2c(8082) 与 h2/h3(8443) 各用一个实例。
+    // 内存归因实验：ENTRY_EXTRA_SERVERS=1 时启用 h2c(8082)/tls(8081)/h2+h3(8443) 三个
+    // 额外 server 实例，默认只起 plain(8080)。自持 server 每核一个 io_context，而
+    // BOOST_ASIO_HAS_IO_URING 下 Asio 每 io_context 构造即分配 ring_size=16384 的
+    // io_uring ring（约 1.5MB 常驻）——server 数量直接乘进这块内存，是 baseline
+    // 常驻内存的主导项。
+    bool const extra_servers = std::getenv("ENTRY_EXTRA_SERVERS") != nullptr;
     server::http_server plain(0);
-    server::http_server h2c(plain.executors().size());
-    server::http_server tls(plain.executors().size());
-    server::http_server tls_all(plain.executors().size());
+    std::unique_ptr<server::http_server> h2c;
+    std::unique_ptr<server::http_server> tls;
+    std::unique_ptr<server::http_server> tls_all;
+    if (extra_servers)
+    {
+        h2c = std::make_unique<server::http_server>(plain.executors().size());
+        tls = std::make_unique<server::http_server>(plain.executors().size());
+        tls_all = std::make_unique<server::http_server>(plain.executors().size());
+        configure_io_timeouts(*h2c);
+        configure_io_timeouts(*tls);
+        configure_io_timeouts(*tls_all);
+        setup_common_handlers(*h2c, dataset);
+        setup_tls_handlers(*tls, dataset);
+        setup_tls_handlers(*tls_all, dataset);
+    }
 
     configure_io_timeouts(plain);
-    configure_io_timeouts(h2c);
-    configure_io_timeouts(tls);
-    configure_io_timeouts(tls_all);
-
     setup_common_handlers(plain, dataset);
     setup_websocket(plain);
-    setup_common_handlers(h2c, dataset);
-
-    setup_tls_handlers(tls, dataset);
-    setup_tls_handlers(tls_all, dataset);
 
     try
     {
         plain.listen("0.0.0.0", 8080, server::http_protocol::http1);
-        h2c.listen("0.0.0.0", 8082, server::http_protocol::h2c);
-        tls.set_ssl_file(std::string(cert_path), std::string(key_path));
-        tls.listen_tls("0.0.0.0", 8081, server::http_protocol::http1);
-        tls_all.set_ssl_file(std::string(cert_path), std::string(key_path));
-        tls_all.listen_tls("0.0.0.0",
-                           8443,
-                           server::http_protocol::http1 | server::http_protocol::http2
-                               | server::http_protocol::http3);
+        if (extra_servers)
+        {
+            h2c->listen("0.0.0.0", 8082, server::http_protocol::h2c);
+            tls->set_ssl_file(std::string(cert_path), std::string(key_path));
+            tls->listen_tls("0.0.0.0", 8081, server::http_protocol::http1);
+            tls_all->set_ssl_file(std::string(cert_path), std::string(key_path));
+            tls_all->listen_tls("0.0.0.0",
+                                8443,
+                                server::http_protocol::http1 | server::http_protocol::http2
+                                    | server::http_protocol::http3);
+        }
     }
     catch (std::exception const& e)
     {
@@ -422,14 +436,23 @@ main()
     }
 
     auto plain_done = plain.run();
-    auto h2c_done = h2c.run();
-    auto tls_done = tls.run();
-    auto tls_all_done = tls_all.run();
+    std::future<boost::system::error_code> h2c_done;
+    std::future<boost::system::error_code> tls_done;
+    std::future<boost::system::error_code> tls_all_done;
+    if (extra_servers)
+    {
+        h2c_done = h2c->run();
+        tls_done = tls->run();
+        tls_all_done = tls_all->run();
+    }
 
     plain_done.wait();
-    h2c_done.wait();
-    tls_done.wait();
-    tls_all_done.wait();
+    if (extra_servers)
+    {
+        h2c_done.wait();
+        tls_done.wait();
+        tls_all_done.wait();
+    }
 
     return 0;
 }
