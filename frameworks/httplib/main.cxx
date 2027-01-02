@@ -11,12 +11,14 @@
 
 #include <algorithm>
 #include <atomic>
+#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <exception>
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -177,20 +179,42 @@ namespace
     {
         auto& router = http.router();
 
-        auto baseline_get = [](server::request& req, server::response& resp) {
-            auto a = req.query_params().try_at<std::int64_t>("a");
-            auto b = req.query_params().try_at<std::int64_t>("b");
+        auto query_int = [](server::request& req, std::string_view key) -> std::optional<std::int64_t> {
+            auto const raw = req.query_param(key);
+            if (!raw)
+            {
+                return std::nullopt;
+            }
+            std::int64_t value = 0;
+            auto const [end, ec] = std::from_chars(raw->data(), raw->data() + raw->size(), value);
+            if (ec != std::errc {} || end != raw->data() + raw->size())
+            {
+                return std::nullopt;
+            }
+            return value;
+        };
+
+        auto baseline_get = [query_int](server::request& req, server::response& resp) {
+            auto const a = query_int(req, "a");
+            auto const b = query_int(req, "b");
             if (!a || !b)
             {
                 resp.set_error_content(httplib::http::status::bad_request);
                 return;
             }
-            resp.set_string_content(std::to_string(*a + *b), "text/plain");
+            char buf[32];
+            auto const [end, ec] = std::to_chars(buf, buf + sizeof(buf), *a + *b);
+            if (ec != std::errc {})
+            {
+                resp.set_error_content(httplib::http::status::bad_request);
+                return;
+            }
+            resp.set_string_content(std::string_view(buf, static_cast<std::size_t>(end - buf)), "text/plain");
         };
 
-        auto baseline_post = [](server::request& req, server::response& resp) -> asio::awaitable<void> {
-            auto a = req.query_params().try_at<std::int64_t>("a");
-            auto b = req.query_params().try_at<std::int64_t>("b");
+        auto baseline_post = [query_int](server::request& req, server::response& resp) -> asio::awaitable<void> {
+            auto a = query_int(req, "a");
+            auto b = query_int(req, "b");
             if (!a || !b)
             {
                 resp.set_error_content(httplib::http::status::bad_request);
