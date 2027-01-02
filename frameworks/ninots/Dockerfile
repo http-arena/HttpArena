@@ -1,5 +1,5 @@
 # HttpArena entry for ninots (srdproject).
-# Installs the published framework package (srdproject 0.2.0, MIT) from npm,
+# Installs the published framework package (srdproject 0.2.1, MIT) from npm,
 # pinned by the exact version in package.json and by bun.lock.
 FROM oven/bun:1.5.0
 
