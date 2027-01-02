@@ -10,7 +10,7 @@ Adapter     : NetonStream
 Environment : dev
 Port        : 8080
 PID         : 1
-Cold Start  : 81 ms
+Cold Start  : 86 ms
 
 Ready → http://localhost:8080
 
