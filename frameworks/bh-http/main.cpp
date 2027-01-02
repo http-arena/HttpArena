@@ -399,10 +399,10 @@ void registerRoutes(bh_http::Server& server, const std::shared_ptr<Dataset>& dat
 // The framework default plan puts most cores in the worker pool, so
 // Dispatch::Inline handlers can only use the few I/O cores while the rest sit
 // idle. Every H1 route here is registered with Dispatch::Inline (the async
-// /delay too, on its I/O loop). Experiment: two HTTP I/O threads on each
-// primary logical CPU and one on its distinct SMT sibling. On the Arena
-// 32-core/64-logical-CPU server cpuset this is 96 I/O threads. A physical
-// core with only one allowed logical CPU retains one I/O thread.
+// /delay too, on its I/O loop), so this plan gives every logical CPU one HTTP
+// I/O thread: one on each physical core's primary logical CPU and one on its
+// SMT sibling. Inline routes can then use every physical core and its SMT
+// sibling.
 //   - Worker threads (one per physical core, on the SMT siblings) stay for
 //     the per-CCX pool and BlockingIo validation and are parked for these
 //     routes.
@@ -413,7 +413,7 @@ void registerRoutes(bh_http::Server& server, const std::shared_ptr<Dataset>& dat
 // Everything is derived from the CPUs the container is allowed at startup.
 
 struct CpuPinPlan {
-    std::vector<int> io;        // primary twice + distinct SMT sibling once per core
+    std::vector<int> io;        // every logical CPU: primary and SMT sibling per core
     std::vector<int> worker;    // SMT sibling of each physical core (one per core)
     std::vector<int> blocking;  // one CPU per CCX, on a Worker physical core
 };
@@ -447,7 +447,7 @@ CpuPinPlan buildCpuPinPlan() {
     });
 
     CpuPinPlan plan;
-    plan.io.reserve(ordered.size() * 3);
+    plan.io.reserve(ordered.size() * 2);
     plan.worker.reserve(ordered.size());
     unsigned lastCluster = 0;
     bool first = true;
@@ -456,10 +456,7 @@ CpuPinPlan buildCpuPinPlan() {
         if (primary < 0) continue;
         const int sibling = core.sibling >= 0 ? core.sibling : primary;
         plan.io.push_back(primary);
-        if (sibling != primary) {
-            plan.io.push_back(primary);
-            plan.io.push_back(sibling);
-        }
+        if (sibling != primary) plan.io.push_back(sibling);
         plan.worker.push_back(sibling);
         if (first || core.cluster != lastCluster) {
             plan.blocking.push_back(sibling);

@@ -22,8 +22,8 @@ ENV VCPKG_ROOT=/opt/vcpkg \
     VCPKG_DISABLE_METRICS=1
 
 # Pin the released framework source separately from its dependency overlay.
-ARG BH_HTTP_OVERLAY_REF=4f1a40592c5a50736fad044e2563ff1df4d58fe0
-ARG BH_HTTP_REF=5de8041ac0b40dbef3adb0b51d60c2ab5d6906ea
+ARG BH_HTTP_OVERLAY_REF=a9be0167942d62b082200250db5f0b1f85b8fc44
+ARG BH_HTTP_REF=dda20712ef90b1a108c5f4d2b16614a16b8f2cbc
 RUN git init /src/bh-http \
     && cd /src/bh-http \
     && git remote add origin https://github.com/myinter/bh-http.git \
