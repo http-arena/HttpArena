@@ -17,6 +17,8 @@
   (use ext/postgres/wire as pgw)
   (use ext/postgres/client as pg)
   (use httparena/core as core)
+  (use std/crypto/rsa_sign as rsas)
+  (use std/crypto/chacha20 as aead)
 
   (const POLL_IN i64 1)
   (const POLL_OUT i64 4)
@@ -26,10 +28,25 @@
   (const WRITE_EAGAIN i64 -2)
   (const MAX_LARGE_REQ i64 4227072)
 
+  (const MODE_FRESH i64 0)
+  (const MODE_WS i64 1)
+  (const MODE_H2C i64 2)
+  (const MODE_H1 i64 3)
+
   (struct ServerShared
     (field host bytes)
     (field port i64)
     (field lfd0 i64)
+    (field h2c_port i64)
+    (field lfd_h2c0 i64)
+    (field tls_port i64)
+    (field lfd_tls0 i64)
+    (field h2_tls_port i64)
+    (field lfd_h2_tls0 i64)
+    (field tls_cert_msg bytes)
+    (field tls_key rsas::RsaPrivKey)
+    (field tls_cert_pem bytes)
+    (field tls_key_pem bytes)
     (field sig_fd i64)
     (field worker_count i64)
     (field use_uring bool)
@@ -37,7 +54,8 @@
     (field static_dir bytes)
     (field db_url bytes)
     (field db_max_conn i64)
-    (field stop_flag at::AtomicI64))
+    (field stop_flag at::AtomicI64)
+    (field ktls_state at::AtomicI64))
 
   (struct WorkerArg
     (field shared ServerShared)
@@ -62,12 +80,18 @@
     (field tpl_404_ka bytes)
     (field tpl_501_ka bytes)
     (field date_hdr bytes)
-    (field date_offs buf))
+    (field date_offs buf)
+    (field slot_mode buf)
+    (field slot_mode_tok buf)
+    (field aead aead::AeadScratch)
+    (field json_rt core::JsonRtScratch))
 
   (struct LargeScratch
     (field big bytes)
     (field chunk bytes)
-    (field pf buf))
+    (field pf buf)
+    (field rx_tmp bytes)
+    (field tx_buf bytes))
 
   (fn to_lower_b
     (params (val c i64))
@@ -323,10 +347,13 @@
       (store offs 7 (load ob 0))
       (let tpl_501 (call hw::build_static_response 501 "text/plain" "not implemented" true "" dh ob))
       (store offs 8 (load ob 0))
+      (let smode (alloc 16384))
+      (let smtok (alloc 16384))
       (ret (new WorkerScratch (alloc_bytes 32) (call jb::json_new 65536)
                 (alloc 8) (alloc 3) (alloc 6) (alloc 2)
                 (call def::deflate_scratch_new) (call br::brotli_scratch_new)
-                tpl_pipe tpl_plain tpl_json tpl_json_gz tpl_json_br tpl_octet tpl_html tpl_404 tpl_501 dh offs))))
+                tpl_pipe tpl_plain tpl_json tpl_json_gz tpl_json_br tpl_octet tpl_html tpl_404 tpl_501 dh offs smode smtok
+                (call aead::aead_scratch_empty) (call core::json_rt_scratch_new)))))
 
   (fn refresh_worker_dates
     (params (mut pool xsrv::ConnPool) (mut sc WorkerScratch) (val now_ms i64))

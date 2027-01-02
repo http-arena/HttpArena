@@ -1,0 +1,479 @@
+; Multi-core SO_REUSEPORT TLS 1.3 workers (`:8081` HTTP/1.1+TLS & `:8443` HTTP/2+TLS) (`httparena/main`).
+(module httparena/main
+  (use std/core/cursor as cur)
+  (use std/async/atomic as at)
+  (use std/http/wire as hw)
+  (use std/http/serve as http)
+  (use ext/http/server as xsrv)
+  (use httparena/core as core)
+  (use std/crypto/chacha20 as aead)
+
+  ; Reads available TLS ciphertext (or kTLS-decrypted plaintext directly into `pt_buf`) from `cfd`.
+  ; Loops up to 4 reads while `>= 16 KiB` buffer space remains so split requests never deadlock and H2 bursts coalesce.
+  ; Returns: 0 = ok, 1 = close (EOF or error).
+  (fn tls_recv_ct
+    (params (mut tp TlsPool) (val slot i64) (val cfd i64) (mut rx_tmp bytes))
+    (eff net)
+    (req (and (ge slot 0) (lt slot TLS_MAX_SLOTS) (ge (len rx_tmp) 16384)))
+    (ret i64)
+    (body
+      (if (and (lt slot (len (get tp ktls_flags))) (ne (band (load (get tp ktls_flags) slot) 2) 0))
+        (then
+          (if (ge slot (len (get tp pt_len))) (then (ret 1)))
+          (let pbase (mul slot TLS_PT_CAP))
+          (let_mut ri 0)
+          (while (inv (and (ge ri 0) (le ri 4))) (decreases (sub 4 ri)) (lt ri 4)
+            (let pl (load (get tp pt_len) slot))
+            (if (or (lt pl 0) (gt pl TLS_PT_CAP)) (then (ret 1)))
+            (let pavail (sub TLS_PT_CAP pl))
+            (if (lt pavail (len rx_tmp)) (then (break)))
+            (let nr0 (call http::recv_into cfd rx_tmp))
+            (if (eq nr0 RECV_EAGAIN) (then (break)))
+            (if (le nr0 0) (then (ret (select (eq ri 0) 1 0))))
+            (if (or (gt nr0 (len rx_tmp)) (gt nr0 pavail)) (then (ret 1)))
+            (if (gt (add (add pbase pl) nr0) (len (get tp pt_buf))) (then (ret 1)))
+            (copy_bytes (get tp pt_buf) (add pbase pl) rx_tmp 0 nr0)
+            (store (get tp pt_len) slot (add pl nr0))
+            (if (lt nr0 (len rx_tmp)) (then (break)))
+            (set ri (add ri 1)))
+          (ret 0)))
+      (if (ge slot (len (get tp ct_len))) (then (ret 1)))
+      (let base (mul slot TLS_CT_CAP))
+      (let_mut ci 0)
+      (while (inv (and (ge ci 0) (le ci 4))) (decreases (sub 4 ci)) (lt ci 4)
+        (let cl (load (get tp ct_len) slot))
+        (if (or (lt cl 0) (gt cl TLS_CT_CAP)) (then (ret 1)))
+        (let avail (sub TLS_CT_CAP cl))
+        (if (lt avail (len rx_tmp)) (then (break)))
+        (let nr (call http::recv_into cfd rx_tmp))
+        (if (eq nr RECV_EAGAIN) (then (break)))
+        (if (le nr 0) (then (ret (select (eq ci 0) 1 0))))
+        (if (or (gt nr (len rx_tmp)) (gt nr avail)) (then (ret 1)))
+        (if (gt (add (add base cl) nr) (len (get tp ct_buf))) (then (ret 1)))
+        (copy_bytes (get tp ct_buf) (add base cl) rx_tmp 0 nr)
+        (store (get tp ct_len) slot (add cl nr))
+        (if (lt nr (len rx_tmp)) (then (break)))
+        (set ci (add ci 1)))
+      (ret 0)))
+
+  ; Dispatches one parsed HTTP/1.1 request in `tp.pt_buf[s0..req_e]` on `:8081` (TLS 1.3).
+  ; Returns 0 = ok, 1 = close connection.
+  (fn tls_h1_dispatch_one
+    (params (mut pool xsrv::ConnPool) (mut tp TlsPool) (val slot i64) (val cfd i64)
+            (val s0 i64) (val req_e i64) (val ka bool)
+            (ref sh ServerShared) (mut pgm WorkerPgMux) (mut wt WorkerTimers) (mut sc WorkerScratch) (mut ls LargeScratch))
+    (eff alloc clock fs net)
+    (req (and (ge slot 0) (lt slot TLS_MAX_SLOTS) (ge s0 0) (le s0 req_e) (le req_e (len (get tp pt_buf)))))
+    (ret i64)
+    (body
+      (if (or (lt (len (get sc sp)) 8) (lt (len (get sc tx_st)) 6) (lt (len (get ls pf)) 1) (lt (len (get ls tx_buf)) 65536))
+        (then (ret 1)))
+      (let mo (load (get sc sp) 2))
+      (let ml (load (get sc sp) 3))
+      (let p_off (load (get sc sp) 4))
+      (let p_len (load (get sc sp) 5))
+      (let is_get (and (eq ml 3) (ge mo s0) (le mo req_e) (le 3 (sub req_e mo))
+                       (eq (load_u8 (get tp pt_buf) mo) 71)
+                       (eq (load_u8 (get tp pt_buf) (add mo 1)) 69)
+                       (eq (load_u8 (get tp pt_buf) (add mo 2)) 84)))
+      ; Intercept GET /static/{file} so it encrypts through TLS instead of plaintext sendfile
+      (if (and is_get (gt p_len 8) (le p_len 4096) (ge p_off 0) (le p_off (len (get tp pt_buf))) (le p_len (sub (len (get tp pt_buf)) p_off))
+               (call cur::slices_eq (get tp pt_buf) p_off 8 "/static/" 0 8))
+        (then
+          (let_mut ae_off 0)
+          (let_mut ae_len 0)
+          (if (ge (len (get sc hsp)) 2)
+            (then
+              (if (call hw::find_header_slice (get tp pt_buf) s0 req_e "accept-encoding" (get sc hsp))
+                (then
+                  (let ao (load (get sc hsp) 0))
+                  (let al (load (get sc hsp) 1))
+                  (if (and (ge ao 0) (ge al 0) (le al 4096) (le ao (len (get tp pt_buf))) (le al (sub (len (get tp pt_buf)) ao)))
+                    (then (set ae_off ao) (set ae_len al)))))))
+          (if (not (call tls_h1_serve_static pool tp slot cfd p_off p_len ae_off ae_len ka sh sc ls))
+            (then (ret 1)))
+          (ret 0)))
+      (store (get sc tx_st) 2 (len (get ls tx_buf)))
+      (store (get sc tx_st) 4 -1)
+      (store (get sc tx_st) 5 -1)
+      (let wr (call dispatch_fast_into cfd (get tp pt_buf) s0 req_e ka sh pgm wt sc (get ls tx_buf) 0 0))
+      (if (or (lt wr 0) (gt wr (len (get ls tx_buf)))) (then (ret 1)))
+      (if (gt wr 0)
+        (then
+          (let is_ktx (and (lt slot (len (get tp ktls_flags))) (ne (band (load (get tp ktls_flags) slot) 1) 0)))
+          (if is_ktx
+            (then
+              (if (lt (len (get ls pf)) 1) (then (ret 1)))
+              (if (not (call tls_send_wire pool slot cfd (get ls tx_buf) wr (get ls pf))) (then (ret 1))))
+            (elif (and (le wr 32000) (ge (len (get tp wire_tmp)) 34000))
+              (let wl (call tls_encrypt_into_wire tp slot (get ls tx_buf) 0 wr (get sc aead)))
+              (if (or (lt wl 0) (gt wl (len (get tp wire_tmp))) (lt (len (get ls pf)) 1)) (then (ret 1)))
+              (if (not (call tls_send_wire pool slot cfd (get tp wire_tmp) wl (get ls pf))) (then (ret 1))))
+            (else
+              (if (lt (len (get ls pf)) 1) (then (ret 1)))
+              (if (not (call tls_flush_pool_out_blocking pool slot cfd (get ls pf))) (then (ret 1)))
+              (if (or (lt (len (get ls pf)) 1) (gt wr (len (get ls tx_buf)))) (then (ret 1)))
+              (if (not (call tls_write_all_fd cfd tp slot (get ls tx_buf) 0 wr (get ls pf) (get sc aead))) (then (ret 1)))))))
+      (ret 0)))
+
+  ; Dispatches decrypted HTTP/1.1 plaintext in `tp.pt_buf[slot]` on `:8081` (TLS 1.3).
+  (fn tls_h1_drain_pt
+    (params (mut pool xsrv::ConnPool) (mut tp TlsPool) (val slot i64) (val cfd i64)
+            (ref sh ServerShared) (mut pgm WorkerPgMux) (mut wt WorkerTimers) (mut sc WorkerScratch) (mut ls LargeScratch))
+    (eff alloc async clock fs net rng)
+    (req (and (ge slot 0) (lt slot TLS_MAX_SLOTS)))
+    (ret i64)
+    (body
+      (if (or (ge slot (len (get tp pt_len))) (lt (len (get sc sp)) 8) (lt (len (get sc tx_st)) 6)
+              (lt (len (get ls pf)) 1) (lt (len (get ls tx_buf)) 65536))
+        (then (ret 1)))
+      (let pbase (mul slot TLS_PT_CAP))
+      (let plen (load (get tp pt_len) slot))
+      (if (or (le plen 0) (gt plen TLS_PT_CAP) (gt (add pbase plen) (len (get tp pt_buf)))) (then (ret 0)))
+      (let_mut pos 0)
+      (let_mut close_f 0)
+      (let_mut g 0)
+      (while (inv (and (ge pos 0) (le pos plen) (ge g 0) (le g 64))) (decreases (sub 64 g)) (and (lt pos plen) (lt g 64) (eq close_f 0))
+        (if (or (lt (len (get sc sp)) 8) (gt (add pbase plen) (len (get tp pt_buf))))
+          (then (set close_f 1) (break)))
+        (let s0 (add pbase pos))
+        (let rem (sub plen pos))
+        (let s_end (add s0 rem))
+        (let used (call hw::parse_request_span_at (get tp pt_buf) s0 s_end (get sc sp)))
+        (if (eq used 0)
+          (then
+            ; Check if this is a large or chunked request (>16 KiB body, e.g. 8gbit 100 KiB Content-Length or chunked POST /echo)
+            (if (eq pos 0)
+              (then
+                (let he0 (call find_head_end (get tp pt_buf) s0 s_end))
+                (if (and (gt he0 s0) (le he0 s_end))
+                  (then
+                    (let hlen (sub he0 s0))
+                    (let clv (call hw::find_content_length_i64 (get tp pt_buf) s0 he0))
+                    (let_mut is_large (and (gt clv 0) (le clv 4194304) (gt (add hlen clv) TLS_PT_CAP)))
+                    (if (and (not is_large) (lt clv 0) (ge (len (get sc hsp)) 2))
+                      (then
+                        (if (call hw::find_header_slice (get tp pt_buf) s0 he0 "transfer-encoding" (get sc hsp))
+                          (then (set is_large true)))))
+                    (if is_large
+                      (then
+                        (if (not (call handle_tls_large_h1 pool tp slot cfd sh pgm wt sc ls))
+                          (then (set close_f 1)))
+                        (ret close_f)))))))
+            (break)))
+        (if (or (lt used 0) (gt used rem)) (then (set close_f 1) (break)))
+        (let ka (eq (band (load (get sc sp) 1) 1) 1))
+        (let req_e (add s0 used))
+        (if (ne (call tls_h1_dispatch_one pool tp slot cfd s0 req_e ka sh pgm wt sc ls) 0)
+          (then (set close_f 1) (break)))
+        (set pos (add pos used))
+        (if (not ka) (then (set close_f 1) (break)))
+        (set g (add g 1)))
+      (if (gt pos 0) (then (do (call tls_compact_pt tp slot pos))))
+      (ret close_f)))
+
+  ; Dispatches decrypted HTTP/2 plaintext in `tp.pt_buf[slot]` on `:8443` (TLS 1.3 + ALPN h2).
+  (fn tls_h2_drain_pt
+    (params (mut pool xsrv::ConnPool) (mut tp TlsPool) (mut hp0 H2Pool) (val slot i64) (val tok i64) (val cfd i64)
+            (ref sh ServerShared) (mut sc WorkerScratch) (mut ls LargeScratch))
+    (eff alloc fs net)
+    (req (and (ge slot 0) (lt slot TLS_MAX_SLOTS)))
+    (ret i64)
+    (body
+      (if (or (ge slot (len (get tp pt_len))) (lt (len (get sc tx_st)) 5)
+              (lt (len (get ls pf)) 1) (lt (len (get ls tx_buf)) 65536))
+        (then (ret 1)))
+      (let pbase (mul slot TLS_PT_CAP))
+      (let plen (load (get tp pt_len) slot))
+      (if (or (le plen 0) (gt plen TLS_PT_CAP) (gt (add pbase plen) (len (get tp pt_buf)))) (then (ret 0)))
+      (let _hc (call h2_ctx_for_slot hp0 slot tok))
+      (store (get sc tx_st) 0 0)
+      (store (get sc tx_st) 2 (len (get ls tx_buf)))
+      (do (call drain_h2c_slot hp0 slot tok (get tp pt_buf) pbase plen false sh sc (get ls tx_buf)))
+      (if (lt (len (get sc tx_st)) 5) (then (ret 1)))
+      (let pos (load (get sc tx_st) 0))
+      (let ow (load (get sc tx_st) 1))
+      (let ca (ne (load (get sc tx_st) 2) 0))
+      (if (gt pos 0) (then (do (call tls_compact_pt tp slot pos))))
+      (if (and (gt ow 0) (le ow (len (get ls tx_buf))))
+        (then
+          (let is_ktx (and (lt slot (len (get tp ktls_flags))) (ne (band (load (get tp ktls_flags) slot) 1) 0)))
+          (if is_ktx
+            (then
+              (if (lt (len (get ls pf)) 1) (then (ret 1)))
+              (if (not (call tls_send_wire pool slot cfd (get ls tx_buf) ow (get ls pf))) (then (ret 1))))
+            (elif (and (le ow 32000) (ge (len (get tp wire_tmp)) 34000))
+              (let wl (call tls_encrypt_into_wire tp slot (get ls tx_buf) 0 ow (get sc aead)))
+              (if (or (lt wl 0) (gt wl (len (get tp wire_tmp))) (lt (len (get ls pf)) 1)) (then (ret 1)))
+              (if (not (call tls_send_wire pool slot cfd (get tp wire_tmp) wl (get ls pf))) (then (ret 1))))
+            (else
+              (if (lt (len (get ls pf)) 1) (then (ret 1)))
+              (if (not (call tls_flush_pool_out_blocking pool slot cfd (get ls pf))) (then (ret 1)))
+              (if (or (lt (len (get ls pf)) 1) (gt ow (len (get ls tx_buf)))) (then (ret 1)))
+              (if (not (call tls_write_all_fd cfd tp slot (get ls tx_buf) 0 ow (get ls pf) (get sc aead))) (then (ret 1)))))))
+      (ret (select ca 1 0))))
+
+  ; Runs one decrypt + HTTP/1.1 dispatch cycle on `:8081` (`0` = wait, `1` = close, `2` = pump once more).
+  (fn tls_h1_pump_once
+    (params (mut pool xsrv::ConnPool) (mut tp TlsPool) (val slot i64) (val cfd i64)
+            (ref sh ServerShared) (mut pgm WorkerPgMux) (mut wt WorkerTimers) (mut sc WorkerScratch) (mut ls LargeScratch))
+    (eff alloc async clock fs net rng)
+    (req (and (ge slot 0) (lt slot TLS_MAX_SLOTS)))
+    (ret i64)
+    (body
+      (if (lt (len (get ls pf)) 1) (then (ret 1)))
+      (let dr (call tls_drain_ct_records pool tp slot cfd sh (get ls pf) (get sc aead)))
+      (if (ne dr 0) (then (ret 1)))
+      (if (or (ge slot (len (get tp state))) (ge slot (len (get tp pt_len)))) (then (ret 1)))
+      (if (or (ne (load (get tp state) slot) TLS_ST_OPEN) (le (load (get tp pt_len) slot) 0)) (then (ret 0)))
+      (if (ne (call tls_h1_drain_pt pool tp slot cfd sh pgm wt sc ls) 0) (then (ret 1)))
+      (if (or (ge slot (len (get tp pt_len))) (gt (load (get tp pt_len) slot) 0)) (then (ret 0)))
+      (if (or (ge slot (len (get tp ct_len))) (lt (load (get tp ct_len) slot) 5)) (then (ret 0)))
+      (ret 2)))
+
+  ; Runs one decrypt + HTTP/2 dispatch cycle on `:8443` (`0` = wait, `1` = close, `2` = pump once more).
+  (fn tls_h2_pump_once
+    (params (mut pool xsrv::ConnPool) (mut tp TlsPool) (mut hp0 H2Pool) (val slot i64) (val tok i64) (val cfd i64)
+            (ref sh ServerShared) (mut sc WorkerScratch) (mut ls LargeScratch))
+    (eff alloc async fs net rng)
+    (req (and (ge slot 0) (lt slot TLS_MAX_SLOTS)))
+    (ret i64)
+    (body
+      (if (lt (len (get ls pf)) 1) (then (ret 1)))
+      (let dr (call tls_drain_ct_records pool tp slot cfd sh (get ls pf) (get sc aead)))
+      (if (ne dr 0) (then (ret 1)))
+      (if (or (ge slot (len (get tp state))) (ge slot (len (get tp pt_len)))) (then (ret 1)))
+      (if (or (ne (load (get tp state) slot) TLS_ST_OPEN) (le (load (get tp pt_len) slot) 0)) (then (ret 0)))
+      (if (ne (call tls_h2_drain_pt pool tp hp0 slot tok cfd sh sc ls) 0) (then (ret 1)))
+      (if (or (ge slot (len (get tp pt_len))) (gt (load (get tp pt_len) slot) 0)) (then (ret 0)))
+      (if (or (ge slot (len (get tp ct_len))) (lt (load (get tp ct_len) slot) 5)) (then (ret 0)))
+      (ret 2)))
+
+  ; Processes one ready POLL_IN event on `:8081` (HTTP/1.1 + TLS 1.3).
+  (fn process_tls_h1_slot
+    (params (mut pool xsrv::ConnPool) (mut tp TlsPool) (val slot i64)
+            (ref sh ServerShared) (mut pgm WorkerPgMux) (mut wt WorkerTimers) (mut sc WorkerScratch) (mut ls LargeScratch))
+    (eff alloc async clock fs net rng)
+    (ret unit)
+    (body
+      (if (or (lt slot 0) (ge slot TLS_MAX_SLOTS) (ge slot (len (get pool fds)))
+              (lt (len (get ls rx_tmp)) 16384) (lt (len (get ls pf)) 1))
+        (then (ret unit)))
+      (let cfd (load (get pool fds) slot))
+      (if (lt cfd 0) (then (ret unit)))
+      (let tok (call xsrv::pool_slot_token pool slot))
+      (do (call tls_slot_reset_if_needed tp slot tok))
+      (if (ne (call tls_recv_ct tp slot cfd (get ls rx_tmp)) 0)
+        (then (do (call xsrv::pool_close_slot pool slot)) (ret unit)))
+      (let p1 (call tls_h1_pump_once pool tp slot cfd sh pgm wt sc ls))
+      (if (eq p1 1) (then (do (call xsrv::pool_close_slot pool slot)) (ret unit)))
+      (if (eq p1 2)
+        (then
+          (if (eq (call tls_h1_pump_once pool tp slot cfd sh pgm wt sc ls) 1)
+            (then (do (call xsrv::pool_close_slot pool slot))))))
+      (ret unit)))
+
+  ; Processes one ready POLL_IN event on `:8443` (HTTP/2 + TLS 1.3).
+  (fn process_tls_h2_slot
+    (params (mut pool xsrv::ConnPool) (mut tp TlsPool) (mut hp0 H2Pool) (val slot i64)
+            (ref sh ServerShared) (mut sc WorkerScratch) (mut ls LargeScratch))
+    (eff alloc async fs net rng)
+    (ret unit)
+    (body
+      (if (or (lt slot 0) (ge slot TLS_MAX_SLOTS) (ge slot (len (get pool fds)))
+              (lt (len (get ls rx_tmp)) 16384) (lt (len (get ls pf)) 1))
+        (then (ret unit)))
+      (let cfd (load (get pool fds) slot))
+      (if (lt cfd 0) (then (ret unit)))
+      (let tok (call xsrv::pool_slot_token pool slot))
+      (do (call tls_slot_reset_if_needed tp slot tok))
+      (if (ne (call tls_recv_ct tp slot cfd (get ls rx_tmp)) 0)
+        (then (do (call xsrv::pool_close_slot pool slot)) (ret unit)))
+      (let p1 (call tls_h2_pump_once pool tp hp0 slot tok cfd sh sc ls))
+      (if (eq p1 1) (then (do (call xsrv::pool_close_slot pool slot)) (ret unit)))
+      (if (eq p1 2)
+        (then
+          (if (eq (call tls_h2_pump_once pool tp hp0 slot tok cfd sh sc ls) 1)
+            (then (do (call xsrv::pool_close_slot pool slot))))))
+      (ret unit)))
+
+  (fn dispatch_tls_h1_event
+    (params (mut pool xsrv::ConnPool) (mut tp TlsPool) (val slot i64) (val rev i64) (val own_lfd bool)
+            (ref sh ServerShared) (mut pgm WorkerPgMux) (mut wt WorkerTimers) (mut sc WorkerScratch) (mut ls LargeScratch))
+    (eff alloc async clock fs net rng)
+    (ret bool)
+    (body
+      (if (eq slot -2)
+        (then (do (call at::atomic_store (get sh stop_flag) 1)) (ret false))
+        (elif (eq slot -1)
+          (let _acc (call xsrv::pool_accept_batch pool (select own_lfd 128 8))))
+        (elif (ne (band rev (bor POLL_ERR POLL_HUP)) 0)
+          (do (call xsrv::pool_close_slot pool slot)))
+        (else
+          (let_mut lr rev)
+          (if (ne (band lr POLL_OUT) 0)
+            (then (if (lt (call xsrv::pool_flush_out pool slot) 0)
+                    (then (do (call xsrv::pool_close_slot pool slot)) (set lr 0)))))
+          (if (ne (band lr POLL_IN) 0)
+            (then (do (call process_tls_h1_slot pool tp slot sh pgm wt sc ls))))))
+      (ret true)))
+
+  (fn dispatch_tls_h1_batch
+    (params (mut pool xsrv::ConnPool) (mut tp TlsPool) (val pr i64) (val own_lfd bool)
+            (ref sh ServerShared) (mut pgm WorkerPgMux) (mut wt WorkerTimers) (mut sc WorkerScratch) (mut ls LargeScratch))
+    (eff alloc async clock fs net rng)
+    (ret unit)
+    (body
+      (let n_ev (select (le pr 0) 0 (select (gt pr 128) 128 pr)))
+      (let_mut pi 0)
+      (while (inv (and (ge pi 0) (le pi n_ev) (le n_ev 128))) (decreases (sub n_ev pi)) (lt pi n_ev)
+        (let slot (call xsrv::pool_ready_slot pool pi))
+        (let rev (call xsrv::pool_ready_events pool pi))
+        (if (not (call dispatch_tls_h1_event pool tp slot rev own_lfd sh pgm wt sc ls)) (then (break)))
+        (set pi (add pi 1)))
+      (ret unit)))
+
+  (fn dispatch_tls_h2_event
+    (params (mut pool xsrv::ConnPool) (mut tp TlsPool) (mut hp0 H2Pool) (val slot i64) (val rev i64) (val own_lfd bool)
+            (ref sh ServerShared) (mut sc WorkerScratch) (mut ls LargeScratch))
+    (eff alloc async fs net rng)
+    (ret bool)
+    (body
+      (if (eq slot -2)
+        (then (do (call at::atomic_store (get sh stop_flag) 1)) (ret false))
+        (elif (eq slot -1)
+          (let _acc (call xsrv::pool_accept_batch pool (select own_lfd 128 8))))
+        (elif (ne (band rev (bor POLL_ERR POLL_HUP)) 0)
+          (do (call xsrv::pool_close_slot pool slot)))
+        (else
+          (let_mut lr rev)
+          (if (ne (band lr POLL_OUT) 0)
+            (then (if (lt (call xsrv::pool_flush_out pool slot) 0)
+                    (then (do (call xsrv::pool_close_slot pool slot)) (set lr 0)))))
+          (if (ne (band lr POLL_IN) 0)
+            (then (do (call process_tls_h2_slot pool tp hp0 slot sh sc ls))))))
+      (ret true)))
+
+  (fn dispatch_tls_h2_batch
+    (params (mut pool xsrv::ConnPool) (mut tp TlsPool) (mut hp0 H2Pool) (val pr i64) (val own_lfd bool)
+            (ref sh ServerShared) (mut sc WorkerScratch) (mut ls LargeScratch))
+    (eff alloc async fs net rng)
+    (ret unit)
+    (body
+      (let n_ev (select (le pr 0) 0 (select (gt pr 128) 128 pr)))
+      (let_mut pi 0)
+      (while (inv (and (ge pi 0) (le pi n_ev) (le n_ev 128))) (decreases (sub n_ev pi)) (lt pi n_ev)
+        (let slot (call xsrv::pool_ready_slot pool pi))
+        (let rev (call xsrv::pool_ready_events pool pi))
+        (if (not (call dispatch_tls_h2_event pool tp hp0 slot rev own_lfd sh sc ls)) (then (break)))
+        (set pi (add pi 1)))
+      (ret unit)))
+
+  (fn tls_h1_worker_step
+    (params (mut pool xsrv::ConnPool) (mut tp TlsPool) (val own_lfd bool)
+            (ref sh ServerShared) (mut pgm WorkerPgMux) (mut wt WorkerTimers) (mut sc WorkerScratch) (mut ls LargeScratch))
+    (eff alloc async clock fs net rng)
+    (ret unit)
+    (body
+      (let pr (call xsrv::pool_wait pool 1000))
+      (if (gt pr 0)
+        (then
+          (do (call refresh_worker_dates pool sc (host clock.now)))
+          (do (call dispatch_tls_h1_batch pool tp pr own_lfd sh pgm wt sc ls))))
+      (ret unit)))
+
+  (fn tls_h2_worker_step
+    (params (mut pool xsrv::ConnPool) (mut tp TlsPool) (mut hp0 H2Pool) (val own_lfd bool)
+            (ref sh ServerShared) (mut sc WorkerScratch) (mut ls LargeScratch))
+    (eff alloc async clock fs net rng)
+    (ret unit)
+    (body
+      (let pr (call xsrv::pool_wait pool 1000))
+      (if (gt pr 0)
+        (then
+          (do (call refresh_worker_dates pool sc (host clock.now)))
+          (do (call dispatch_tls_h2_batch pool tp hp0 pr own_lfd sh sc ls))))
+      (ret unit)))
+
+  ; Lazy-wait helper shared by `:8081` and `:8443` TLS workers (zero slab allocations until first TLS connect).
+  (fn tls_wait_first_connect
+    (params (ref sh ServerShared) (val lfd i64))
+    (eff alloc async net)
+    (ret bool)
+    (body
+      (let pfd (alloc 2))
+      (while (inv true) true
+        (if (ne (call at::atomic_load (get sh stop_flag)) 0) (then (ret false)))
+        (store pfd 0 (call http::pack_poll_fd lfd POLL_IN))
+        (let nf (select (ge (get sh sig_fd) 0) 2 1))
+        (if (eq nf 2) (then (store pfd 1 (call http::pack_poll_fd (get sh sig_fd) POLL_IN))))
+        (let pr0 (call http::poll_fds pfd nf 1000))
+        (if (gt pr0 0)
+          (then
+            (if (and (eq nf 2) (ne (call http::poll_entry_revents (load pfd 1)) 0))
+              (then (do (call at::atomic_store (get sh stop_flag) 1)) (ret false)))
+            (if (ne (call http::poll_entry_revents (load pfd 0)) 0)
+              (then (ret true))))))
+      (ret false)))
+
+  (fn tls_h1_worker
+    (params (ref arg WorkerArg))
+    (eff alloc async clock fs net rng)
+    (ret i64)
+    (body
+      (let sh (get arg shared))
+      (let wid (get arg worker_id))
+      (let_mut own_lfd false)
+      (let_mut lfd (get sh lfd_tls0))
+      (if (gt wid 0)
+        (then
+          (let lst (call xsrv::bind_reuseport (get sh host) (get sh tls_port)))
+          (if (get lst ok) (then (set lfd (get lst fd)) (set own_lfd true)))))
+      (if (lt lfd 0) (then (ret 0)))
+      (if (not (call tls_wait_first_connect sh lfd))
+        (then (if own_lfd (then (do (call http::close lfd)))) (ret 0)))
+      (let pool (call xsrv::pool_new_sized lfd (get sh sig_fd) TLS_MAX_SLOTS 512 65536))
+      (let tp (call tls_pool_new "http/1.1"))
+      (let pgm (call pg_mux_open pool "" 0))
+      (let wt (call timers_new_empty))
+      (let sc (call make_worker_scratch))
+      (set_field sc aead (call aead::aead_scratch_new))
+      (let ls (new LargeScratch (alloc_bytes 0) (alloc_bytes 0) (alloc 1) (alloc_bytes 16384) (alloc_bytes 524288)))
+      (do (call refresh_worker_dates pool sc (host clock.now)))
+      (while (inv true) true
+        (if (ne (call at::atomic_load (get sh stop_flag)) 0) (then (break)))
+        (do (call tls_h1_worker_step pool tp own_lfd sh pgm wt sc ls)))
+      (do (call xsrv::pool_close_all pool))
+      (if own_lfd (then (do (call http::close lfd))))
+      (ret 0)))
+
+  (fn tls_h2_worker
+    (params (ref arg WorkerArg))
+    (eff alloc async clock fs net rng)
+    (ret i64)
+    (body
+      (let sh (get arg shared))
+      (let wid (get arg worker_id))
+      (let_mut own_lfd false)
+      (let_mut lfd (get sh lfd_h2_tls0))
+      (if (gt wid 0)
+        (then
+          (let lst (call xsrv::bind_reuseport (get sh host) (get sh h2_tls_port)))
+          (if (get lst ok) (then (set lfd (get lst fd)) (set own_lfd true)))))
+      (if (lt lfd 0) (then (ret 0)))
+      (if (not (call tls_wait_first_connect sh lfd))
+        (then (if own_lfd (then (do (call http::close lfd)))) (ret 0)))
+      (let pool (call xsrv::pool_new_sized lfd (get sh sig_fd) TLS_MAX_SLOTS 512 65536))
+      (let tp (call tls_pool_new "h2"))
+      (let hp0 (call h2_pool_empty))
+      (let sc (call make_worker_scratch))
+      (set_field sc aead (call aead::aead_scratch_new))
+      (let ls (new LargeScratch (alloc_bytes 0) (alloc_bytes 0) (alloc 1) (alloc_bytes 16384) (alloc_bytes 524288)))
+      (do (call refresh_worker_dates pool sc (host clock.now)))
+      (while (inv true) true
+        (if (ne (call at::atomic_load (get sh stop_flag)) 0) (then (break)))
+        (do (call tls_h2_worker_step pool tp hp0 own_lfd sh sc ls)))
+      (do (call xsrv::pool_close_all pool))
+      (if own_lfd (then (do (call http::close lfd))))
+      (ret 0)))
+)

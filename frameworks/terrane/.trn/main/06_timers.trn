@@ -1,0 +1,69 @@
+; Non-blocking per-worker epoll timer wheel for `GET /delay/{ms}` built on `ext/http/timer` (`httparena/main`).
+(module httparena/main
+  (use std/core/fmt as cfmt)
+  (use std/http/wire as hw)
+  (use std/http/server as hs)
+  (use ext/http/server as xsrv)
+  (use ext/http/timer as tm)
+
+  (struct WorkerTimers
+    (field heap tm::TimerHeap))
+
+  (fn timers_new_empty
+    (params)
+    (eff alloc)
+    (ret WorkerTimers)
+    (body (ret (new WorkerTimers (call tm::timer_heap_empty)))))
+
+  (fn timer_push
+    (params (mut wt WorkerTimers) (val deadline_ms i64) (val sl_v i64) (val tk_v i64) (val ms i64) (val ka bool))
+    (eff alloc)
+    (ret bool)
+    (body
+      (ret (call tm::timer_heap_push (get wt heap) deadline_ms sl_v tk_v ms (select ka 1 0)))))
+
+  (fn timer_next_wait_ms
+    (params (ref wt WorkerTimers) (val now_ms i64))
+    (eff)
+    (ens (and (ge result 0) (le result 100)))
+    (ret i64)
+    (body (ret (call tm::timer_heap_next_wait_ms (get wt heap) now_ms 100))))
+
+  (fn timer_drain_expired
+    (params (mut wt WorkerTimers) (val now_ms i64) (mut pool xsrv::ConnPool) (ref sc WorkerScratch) (mut tx_buf bytes))
+    (eff alloc net)
+    (ret unit)
+    (body
+      (if (or (le (get (get wt heap) count) 0) (lt (len tx_buf) 512)) (then (ret unit)))
+      (let out5 (alloc 5))
+      (let nb (alloc_bytes 32))
+      (let_mut g 0)
+      (while (inv (and (ge g 0) (le g 4096))) (decreases (sub 4096 g)) (lt g 4096)
+        (let pd (call tm::timer_heap_peek_deadline (get wt heap)))
+        (if (or (le (get (get wt heap) count) 0) (gt pd now_ms)) (then (break)))
+        (if (not (call tm::timer_heap_pop_into (get wt heap) out5)) (then (break)))
+        (let sl (load out5 1))
+        (let tk (load out5 2))
+        (let ms (load out5 3))
+        (let ka (ne (load out5 4) 0))
+        (if (call xsrv::pool_slot_valid pool sl tk)
+          (then
+            (let nl (call cfmt::write_i64 nb 0 ms))
+            (if (and (ge nl 0) (le nl (len nb)))
+              (then
+                (if ka
+                  (then
+                    (let wn (call hw::write_templated_response tx_buf 0 (get sc tpl_plain_ka) nb 0 nl))
+                    (if (and (gt wn 0) (le wn (len tx_buf)))
+                      (then (let _w (call xsrv::pool_write_slot_response pool sl tk tx_buf 0 wn false)))))
+                  (else
+                    (let_mut wn2 0)
+                    (arena_scope
+                      (let resp (call hw::format_http_response_dated (call hs::response 200 "text/plain" (subslice_bytes nb 0 nl)) false "" (get sc date_hdr)))
+                      (if (le (len resp) (len tx_buf))
+                        (then (copy_bytes tx_buf 0 resp 0 (len resp)) (set wn2 (len resp)))))
+                    (if (and (gt wn2 0) (le wn2 (len tx_buf)))
+                      (then (let _w2 (call xsrv::pool_write_slot_response pool sl tk tx_buf 0 wn2 true))))))))))
+        (set g (add g 1)))
+      (ret unit)))
+)

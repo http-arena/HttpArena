@@ -1,0 +1,349 @@
+; TLS 1.3 record drainer, HTTP/1.1+TLS static & large-body handlers (`httparena/main`).
+(module httparena/main
+  (use std/core/cursor as cur)
+  (use std/core/fmt as cfmt)
+  (use std/alloc/str_buf as sb)
+  (use std/fs/file as fsf)
+  (use std/http/wire as hw)
+  (use std/http/server as hs)
+  (use std/http/serve as http)
+  (use std/crypto/encoding as enc)
+  (use std/crypto/chacha20 as aead)
+  (use std/net/tcp as tcp)
+  (use std/async/atomic as at)
+  (use ext/http/server as xsrv)
+  (use ext/tls/keyschedule as ks)
+  (use httparena/core as core)
+
+  ; Flushes any pending non-blocking output queued on `pool` for `slot` before a blocking TLS write.
+  (fn tls_flush_pool_out_blocking
+    (params (mut pool xsrv::ConnPool) (val slot i64) (val cfd i64) (mut pf buf))
+    (eff net)
+    (req (and (ge slot 0) (lt slot TLS_MAX_SLOTS) (ge (len pf) 1)))
+    (ret bool)
+    (body
+      (let_mut g 0)
+      (while (inv (and (ge g 0) (le g 256))) (decreases (sub 256 g)) (lt g 256)
+        (if (or (ge slot (len (get pool out_off))) (ge slot (len (get pool out_len)))) (then (ret false)))
+        (if (ge (load (get pool out_off) slot) (load (get pool out_len) slot)) (then (ret true)))
+        (let r (call xsrv::pool_flush_out pool slot))
+        (if (lt r 0) (then (ret false)))
+        (if (eq r 0)
+          (then
+            (store pf 0 (call http::pack_poll_fd cfd POLL_OUT))
+            (let pr (call http::poll_fds pf 1 5000))
+            (if (le pr 0) (then (ret false)))))
+        (set g (add g 1)))
+      (ret false)))
+
+  ; Writes raw TLS ciphertext `buf[0..n)` non-blockingly via `cfd` + `pool_queue_out_slice`,
+  ; falling back to `write_all_slice` only if `n` exceeds the pool output slab.
+  (fn tls_send_wire
+    (params (mut pool xsrv::ConnPool) (val slot i64) (val cfd i64) (ref wire bytes) (val wlen i64) (mut pf buf))
+    (eff net)
+    (req (and (ge slot 0) (lt slot TLS_MAX_SLOTS) (ge wlen 0) (le wlen (len wire)) (ge (len pf) 1)))
+    (ret bool)
+    (body
+      (if (eq wlen 0) (then (ret true)))
+      (if (or (ge slot (len (get pool out_off))) (ge slot (len (get pool out_len)))) (then (ret false)))
+      (let out_p (lt (load (get pool out_off) slot) (load (get pool out_len) slot)))
+      (if (and (not out_p) (le wlen 65536))
+        (then
+          (let wr (call http::write_slice cfd wire 0 wlen))
+          (if (eq wr wlen) (then (ret true)))
+          (if (eq wr WRITE_EAGAIN)
+            (then (ret (call xsrv::pool_queue_out_slice pool slot wire 0 wlen))))
+          (if (lt wr 0) (then (ret false)))
+          (ret (call xsrv::pool_queue_out_slice pool slot wire wr (sub wlen wr)))))
+      (if (and out_p (le wlen 32768))
+        (then
+          (if (call xsrv::pool_queue_out_slice pool slot wire 0 wlen) (then (ret true)))))
+      (if (not (call tls_flush_pool_out_blocking pool slot cfd pf)) (then (ret false)))
+      (ret (call write_all_slice cfd wire 0 wlen pf))))
+
+  ; Compacts `tp.ct_buf[slot]` after consuming `used` ciphertext bytes.
+  (fn tls_compact_ct
+    (params (mut tp TlsPool) (val slot i64) (val used i64))
+    (eff)
+    (req (and (ge slot 0) (lt slot TLS_MAX_SLOTS) (ge used 0)))
+    (ret unit)
+    (body
+      (if (ge slot (len (get tp ct_len))) (then (ret unit)))
+      (let cl (load (get tp ct_len) slot))
+      (if (or (le used 0) (le cl 0) (gt cl TLS_CT_CAP)) (then (ret unit)))
+      (if (ge used cl) (then (store (get tp ct_len) slot 0) (ret unit)))
+      (let rem (sub cl used))
+      (let base (mul slot TLS_CT_CAP))
+      (let cb (get tp ct_buf))
+      (if (and (le (add base cl) (len cb)) (le used cl))
+        (then
+          (copy_bytes cb base cb (add base used) rem)
+          (store (get tp ct_len) slot rem)))
+      (ret unit)))
+
+  ; Compacts `tp.pt_buf[slot]` after consuming `used` plaintext bytes.
+  (fn tls_compact_pt
+    (params (mut tp TlsPool) (val slot i64) (val used i64))
+    (eff)
+    (req (and (ge slot 0) (lt slot TLS_MAX_SLOTS) (ge used 0)))
+    (ret unit)
+    (body
+      (if (ge slot (len (get tp pt_len))) (then (ret unit)))
+      (let pl (load (get tp pt_len) slot))
+      (if (or (le used 0) (le pl 0) (gt pl TLS_PT_CAP)) (then (ret unit)))
+      (if (ge used pl) (then (store (get tp pt_len) slot 0) (ret unit)))
+      (let rem (sub pl used))
+      (let base (mul slot TLS_PT_CAP))
+      (let pb (get tp pt_buf))
+      (if (and (le (add base pl) (len pb)) (le used pl))
+        (then
+          (copy_bytes pb base pb (add base used) rem)
+          (store (get tp pt_len) slot rem)))
+      (ret unit)))
+
+  (fn tls_step_ch
+    (params (mut pool xsrv::ConnPool) (mut tp TlsPool) (val slot i64) (val cfd i64)
+            (val roff i64) (val rtype i64) (val rlen i64) (ref sh ServerShared) (mut pf buf))
+    (eff alloc async net rng)
+    (req (and (ge slot 0) (lt slot TLS_MAX_SLOTS) (ge roff 0) (le roff 33554432) (ge rlen 0) (le rlen 16645) (ge (len pf) 1)))
+    (ret i64)
+    (body
+      (if (eq rtype 20) (then (ret 0)))
+      (if (or (ne rtype 22) (lt rlen 4) (gt (add (add roff 5) rlen) (len (get tp ct_buf)))) (then (ret 1)))
+      (let hlen (bor (shl (load_u8 (get tp ct_buf) (add roff 6)) 16)
+                  (bor (shl (load_u8 (get tp ct_buf) (add roff 7)) 8) (load_u8 (get tp ct_buf) (add roff 8)))))
+      (if (gt (add 4 hlen) rlen) (then (ret 1)))
+      (let ch_len (add 4 hlen))
+      (if (or (lt ch_len 48) (gt ch_len 16645)) (then (ret 1)))
+      (let wlen (call tls_handle_client_hello_into tp slot (add roff 5) ch_len sh))
+      (if (or (le wlen 0) (gt wlen (len (get tp wire_tmp)))) (then (ret 1)))
+      (if (not (call tls_send_wire pool slot cfd (get tp wire_tmp) wlen pf)) (then (ret 1)))
+      (ret 0)))
+
+  (fn tls_step_cfin
+    (params (mut tp TlsPool) (val slot i64) (val cfd i64) (val roff i64) (val rtype i64) (val rlen i64) (val tx_empty bool) (val no_more_ct bool) (ref sh ServerShared))
+    (eff alloc async net)
+    (req (and (ge slot 0) (lt slot TLS_MAX_SLOTS) (ge roff 0) (le roff 33554432) (ge rlen 0) (le rlen 16645)))
+    (ret i64)
+    (body
+      (if (eq rtype 20) (then (ret 0)))
+      (if (or (ne rtype 23) (gt rlen 16645) (gt (add (add roff 5) rlen) (len (get tp ct_buf)))
+              (ge slot (len (get tp cipher))) (ge slot (len (get tp cli_seq)))
+              (ge slot (len (get tp cfin_len))) (ge slot (len (get tp state))))
+        (then (ret 1)))
+      (let cs (load (get tp cipher) slot))
+      (let seq (load (get tp cli_seq) slot))
+      (let cfl (load (get tp cfin_len) slot))
+      (let cfo (mul slot 48))
+      (if (or (lt seq 0) (ge seq 9007199254740991) (lt cfl 32) (gt cfl 48)
+              (gt (add cfo cfl) (len (get tp exp_cfin))))
+        (then (ret 1)))
+      (let ct_buf (get tp ct_buf))
+      (let cli_key (get tp cli_key))
+      (let cli_iv (get tp cli_iv))
+      (let exp_cfin (get tp exp_cfin))
+      (let_mut ok_cf false)
+      (arena_scope
+        (let ck (call tls_load_slot_key cli_key slot cs))
+        (let civ (call tls_load_slot_iv cli_iv slot))
+        (let hdr5 (alloc_bytes 5))
+        (copy_bytes hdr5 0 ct_buf roff 5)
+        (let rbody (alloc_bytes rlen))
+        (if (gt rlen 0) (then (copy_bytes rbody 0 ct_buf (add roff 5) rlen)))
+        (let dec (call ks::decrypt_record cs ck civ seq hdr5 rbody))
+        (if (and (get dec ok) (eq (get dec content_type) 22))
+          (then
+            (let pt (get dec plaintext))
+            (if (and (ge (len pt) (add 4 cfl)) (eq (load_u8 pt 0) 20))
+              (then
+                (let got_vd (subslice_bytes pt 4 cfl))
+                (let exp_vd (alloc_bytes cfl))
+                (copy_bytes exp_vd 0 exp_cfin cfo cfl)
+                (if (call enc::ct_eq got_vd exp_vd) (then (set ok_cf true))))))))
+      (if (not ok_cf) (then (ret 1)))
+      (let ko_c (mul slot 32))
+      (let io_c (mul slot 12))
+      (if (and (le (add ko_c 32) (len (get tp cli_key))) (le (add ko_c 32) (len (get tp app_ckey))))
+        (then (copy_bytes (get tp cli_key) ko_c (get tp app_ckey) ko_c 32)))
+      (if (and (le (add io_c 12) (len (get tp cli_iv))) (le (add io_c 12) (len (get tp app_civ))))
+        (then (copy_bytes (get tp cli_iv) io_c (get tp app_civ) io_c 12)))
+      (store (get tp cli_seq) slot 0)
+      (store (get tp state) slot TLS_ST_OPEN)
+      ; Opportunistic Linux kTLS 1.3 offload (graceful -1 fallback to userspace AEAD when unavailable)
+      (if (and (ge cfd 0) (lt slot (len (get tp ktls_flags))) (ge (call at::atomic_load (get sh ktls_state)) 0))
+        (then
+          (let_mut kf 0)
+          (let_mut tx_tried false)
+          (let sk_b (get tp srv_key))
+          (let siv_b (get tp srv_iv))
+          (let ak_b (get tp app_ckey))
+          (let aiv_b (get tp app_civ))
+          (arena_scope
+            (if tx_empty
+              (then
+                (set tx_tried true)
+                (let sk (call tls_load_slot_key sk_b slot cs))
+                (let siv (call tls_load_slot_iv siv_b slot))
+                (if (eq (call tcp::set_ktls cfd false cs sk siv 0) 0)
+                  (then (set kf (bor kf 1))))))
+            (if no_more_ct
+              (then
+                (let ak (call tls_load_slot_key ak_b slot cs))
+                (let aiv (call tls_load_slot_iv aiv_b slot))
+                (if (eq (call tcp::set_ktls cfd true cs ak aiv 0) 0)
+                  (then (set kf (bor kf 2)))))
+              (else
+                ; Client pipelined app data with ClientFinished: enable kTLS RX right after draining ct_buf!
+                (if (ne (band kf 1) 0) (then (set kf (bor kf 4)))))))
+          (if tx_tried
+            (then
+              (if (ne (band kf 1) 0)
+                (then (do (call at::atomic_store (get sh ktls_state) 1)))
+                (else (do (call at::atomic_store (get sh ktls_state) -1))))))
+          (store (get tp ktls_flags) slot kf)))
+      (ret 0)))
+
+  ; Enables deferred Linux kTLS RX once pipelined ciphertext records in `ct_buf` have been drained.
+  (fn tls_try_enable_deferred_krx
+    (params (mut tp TlsPool) (val slot i64) (val cfd i64))
+    (eff alloc net)
+    (req (and (ge slot 0) (lt slot TLS_MAX_SLOTS)))
+    (ret unit)
+    (body
+      (if (or (lt cfd 0) (ge slot (len (get tp ktls_flags))) (ge slot (len (get tp cipher)))
+              (ge slot (len (get tp cli_seq))) (ge slot (len (get tp ct_len))))
+        (then (ret unit)))
+      (let kf (load (get tp ktls_flags) slot))
+      (if (or (eq (band kf 4) 0) (ne (band kf 2) 0) (ne (load (get tp ct_len) slot) 0))
+        (then (ret unit)))
+      (let cs (load (get tp cipher) slot))
+      (let seq (load (get tp cli_seq) slot))
+      (let ak_b (get tp app_ckey))
+      (let aiv_b (get tp app_civ))
+      (let_mut krx_ok false)
+      (arena_scope
+        (let ak (call tls_load_slot_key ak_b slot cs))
+        (let aiv (call tls_load_slot_iv aiv_b slot))
+        (if (eq (call tcp::set_ktls cfd true cs ak aiv seq) 0)
+          (then (set krx_ok true))))
+      (store (get tp ktls_flags) slot (bor (band kf 3) (select krx_ok 2 0)))
+      (ret unit)))
+
+  ; Returns: 0 = consumed, 1 = close, 2 = pt_buf full (leave record in ct_buf). Zero-alloc for ChaCha20-Poly1305.
+  ; Appends decrypted plaintext onto `tp.pt_buf[slot]` so multi-record HTTP/1.1 & HTTP/2 requests never deadlock!
+  (fn tls_step_open
+    (params (mut tp TlsPool) (val slot i64) (val roff i64) (val rtype i64) (val rlen i64) (mut aead_sc aead::AeadScratch))
+    (eff alloc)
+    (req (and (ge slot 0) (lt slot TLS_MAX_SLOTS) (ge roff 0) (le roff 33554432) (ge rlen 0) (le rlen 16645)))
+    (ret i64)
+    (body
+      (if (eq rtype 20) (then (ret 0)))
+      (if (or (ne rtype 23) (gt rlen 16645) (gt (add (add roff 5) rlen) (len (get tp ct_buf)))
+              (ge slot (len (get tp pt_len))) (ge slot (len (get tp cipher)))
+              (ge slot (len (get tp cli_seq))))
+        (then (ret 1)))
+      (let cur_pl (load (get tp pt_len) slot))
+      (if (or (lt cur_pl 0) (gt cur_pl TLS_PT_CAP)) (then (ret 1)))
+      (if (gt rlen (sub TLS_PT_CAP cur_pl)) (then (ret 2)))
+      (let cs (load (get tp cipher) slot))
+      (let seq (load (get tp cli_seq) slot))
+      (if (or (lt seq 0) (ge seq 9007199254740991)) (then (ret 1)))
+      (let koff (mul slot 32))
+      (let ioff (mul slot 12))
+      (if (and (eq cs CS_CHACHA20)
+               (le (add koff 32) (len (get tp cli_key)))
+               (le (add ioff 12) (len (get tp cli_iv))))
+        (then
+          (let res (call aead::chacha_tls_open_buf aead_sc (get tp cli_key) koff (get tp cli_iv) ioff seq (get tp ct_buf) roff rlen))
+          (if (lt res 0) (then (ret 1)))
+          (store (get tp cli_seq) slot (add seq 1))
+          (let ict (shr_u res 24))
+          (let dlen (band res 0x00FF_FFFF))
+          (if (eq ict 21) (then (ret 1)))
+          (if (eq ict 23)
+            (then
+              (let pbase (mul slot TLS_PT_CAP))
+              (if (or (gt dlen (sub TLS_PT_CAP cur_pl)) (gt dlen (len (get aead_sc io_buf))) (gt (add (add pbase cur_pl) dlen) (len (get tp pt_buf))))
+                (then (ret 1)))
+              (if (gt dlen 0)
+                (then
+                  (copy_bytes (get tp pt_buf) (add pbase cur_pl) (get aead_sc io_buf) 0 dlen)
+                  (store (get tp pt_len) slot (add cur_pl dlen))))))
+          (ret 0)))
+      (let_mut rc_fb 1)
+      (arena_scope
+        (let ck (call tls_load_slot_key (get tp cli_key) slot cs))
+        (let civ (call tls_load_slot_iv (get tp cli_iv) slot))
+        (let hdr5 (alloc_bytes 5))
+        (copy_bytes hdr5 0 (get tp ct_buf) roff 5)
+        (let rbody (alloc_bytes rlen))
+        (if (gt rlen 0) (then (copy_bytes rbody 0 (get tp ct_buf) (add roff 5) rlen)))
+        (let dec (call ks::decrypt_record cs ck civ seq hdr5 rbody))
+        (if (get dec ok)
+          (then
+            (store (get tp cli_seq) slot (add seq 1))
+            (let ict (get dec content_type))
+            (if (ne ict 21)
+              (then
+                (if (eq ict 23)
+                  (then
+                    (let dpt (get dec plaintext))
+                    (let dlen (len dpt))
+                    (let pbase (mul slot TLS_PT_CAP))
+                    (if (and (le dlen (sub TLS_PT_CAP cur_pl)) (le (add (add pbase cur_pl) dlen) (len (get tp pt_buf))))
+                      (then
+                        (if (gt dlen 0)
+                          (then
+                            (copy_bytes (get tp pt_buf) (add pbase cur_pl) dpt 0 dlen)
+                            (store (get tp pt_len) slot (add cur_pl dlen))))
+                        (set rc_fb 0))))
+                  (else (set rc_fb 0))))))))
+      (ret rc_fb)))
+
+  ; Drains complete TLS 1.3 records from `tp.ct_buf[slot]`.
+  ; Returns: 0 = ok/keep-open, 1 = close connection (error or close_notify).
+  (fn tls_drain_ct_records
+    (params (mut pool xsrv::ConnPool) (mut tp TlsPool) (val slot i64) (val cfd i64) (ref sh ServerShared) (mut pf buf) (mut aead_sc aead::AeadScratch))
+    (eff alloc async net rng)
+    (req (and (ge slot 0) (lt slot TLS_MAX_SLOTS) (ge (len pf) 1)))
+    (ret i64)
+    (body
+      (if (or (ge slot (len (get tp ct_len))) (ge slot (len (get tp state)))) (then (ret 1)))
+      (let base (mul slot TLS_CT_CAP))
+      (let cl (load (get tp ct_len) slot))
+      (if (or (lt cl 0) (gt cl TLS_CT_CAP) (gt (add base cl) (len (get tp ct_buf)))) (then (ret 1)))
+      (let_mut pos 0)
+      (let_mut close_f 0)
+      (let_mut g 0)
+      (while (inv (and (ge pos 0) (le pos cl) (ge g 0) (le g 32))) (decreases (sub 32 g)) (and (lt pos cl) (lt g 32) (eq close_f 0))
+        (let rem (sub cl pos))
+        (if (lt rem 5) (then (break)))
+        (let roff (add base pos))
+        (if (gt (add roff 5) (len (get tp ct_buf))) (then (set close_f 1) (break)))
+        (let rtype (load_u8 (get tp ct_buf) roff))
+        (let rlen (bor (shl (load_u8 (get tp ct_buf) (add roff 3)) 8) (load_u8 (get tp ct_buf) (add roff 4))))
+        (if (gt rlen 16645) (then (set close_f 1) (break)))
+        (if (gt (add 5 rlen) rem) (then (break)))
+        (if (ge slot (len (get tp state))) (then (set close_f 1) (break)))
+        (let st (load (get tp state) slot))
+        (if (or (eq st TLS_ST_WAIT_CH) (eq st TLS_ST_WAIT_CH2))
+          (then
+            (if (ne (call tls_step_ch pool tp slot cfd roff rtype rlen sh pf) 0)
+              (then (set close_f 1) (break))))
+          (elif (eq st TLS_ST_WAIT_CFIN)
+            (let tx_empty (and (lt slot (len (get pool out_off))) (lt slot (len (get pool out_len)))
+                               (ge (load (get pool out_off) slot) (load (get pool out_len) slot))))
+            (let no_more (eq (add (add pos 5) rlen) cl))
+            (if (ne (call tls_step_cfin tp slot cfd roff rtype rlen tx_empty no_more sh) 0)
+              (then (set close_f 1) (break))))
+          (else
+            (let sr (call tls_step_open tp slot roff rtype rlen aead_sc))
+            (if (eq sr 2) (then (break)))
+            (if (ne sr 0) (then (set close_f 1) (set pos (add (add pos 5) rlen)) (break)))))
+        (set pos (add (add pos 5) rlen))
+        (set g (add g 1)))
+      (if (gt pos 0) (then (do (call tls_compact_ct tp slot pos))))
+      (if (eq close_f 0) (then (do (call tls_try_enable_deferred_krx tp slot cfd))))
+      (ret close_f)))
+
+)
