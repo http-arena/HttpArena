@@ -8,7 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ENV CC=gcc-14 CXX=g++-14
 
 # Pin the dependency manager and every C++ dependency through one vcpkg commit.
-ARG VCPKG_COMMIT=84bab45d415d22042bd0b9081aea57f362da3f35
+ARG VCPKG_COMMIT=38e04f954b3e219e389691b5e02791fd94a6efdd
 RUN mkdir -p /opt/vcpkg \
     && curl -fsSL --retry 5 --retry-all-errors \
         "https://github.com/microsoft/vcpkg/archive/${VCPKG_COMMIT}.tar.gz" \
@@ -47,7 +47,7 @@ RUN ok=0; \
     [ "$ok" = 1 ]
 
 # The framework is fetched from a full commit, never from a moving branch.
-ARG HTTPLIB_COMMIT=aa6e8f7d3f5b038d665ac62db39424809bcaefea
+ARG HTTPLIB_COMMIT=a9981671e6e7e298cb461fd339dc169d2c3be1ff
 RUN mkdir -p /src/httplib \
     && curl -fsSL --retry 5 --retry-all-errors \
         "https://github.com/yansong1221/httplib/archive/${HTTPLIB_COMMIT}.tar.gz" \
