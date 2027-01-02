@@ -1,0 +1,15 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "ninots-httparena",
+      "dependencies": {
+        "srdproject": "0.2.1",
+      },
+    },
+  },
+  "packages": {
+    "srdproject": ["srdproject@0.2.1", "", {}, "sha512-tgf5Y2tks0Ok9qcAIRuzXCJ/0zN9Nr9Jm4ydDws0WMNuQ0sd1pv8Kty4lJmDjnEn4gTYctyQwFfkWS3x9kWxfw=="],
+  }
+}
