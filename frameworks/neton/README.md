@@ -5,7 +5,7 @@ on the connection reactor with DIRECT execution. The sum handler reads
 integer parameters and a decimal request body through the public HTTP
 helpers and writes the result as plain text.
 
-The HTTP/1.1 baseline uses the synchronous decimal route API with borrowed request bodies and unboxed integer defaults. The Dockerfile pins the Neton 145 candidate and its four source dependencies by commit and verifies each archive before building. The runtime enables multishot receive with 2,048 provided buffers of 4 KiB per reactor.
+The HTTP/1.1 baseline uses the synchronous decimal route API with borrowed request bodies and unboxed integer defaults. The Dockerfile pins the Neton 146 candidate and its four source dependencies by commit and verifies each archive before building. The runtime enables multishot receive with 2,048 provided buffers of 4 KiB per reactor.
 
 The server configuration sets `timeout = 0` and `maxConnections = 524288`.
 

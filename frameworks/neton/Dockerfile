@@ -8,12 +8,12 @@ FROM eclipse-temurin:21-jdk AS build
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates clang llvm build-essential && rm -rf /var/lib/apt/lists/*
 
-# Neton 145 uses the same pinned composite build as the Linux benchmark.
-RUN curl -fsSL --retry 3 https://codeload.github.com/netonframework/http/tar.gz/1dc2eb9fcdb94c26f26b7846efd126f502a2e2aa -o /tmp/src.tar.gz \
- && echo "3d595718bfb83e37dcf7c3c7c60c3ca8fdea31ea49e4262445824fd8765f1151  /tmp/src.tar.gz" | sha256sum -c - \
+# Neton 146 uses the same pinned composite build as the Linux benchmark.
+RUN curl -fsSL --retry 3 https://codeload.github.com/netonframework/http/tar.gz/0c0c17e25729f06006412b63975cadd7a54b04c6 -o /tmp/src.tar.gz \
+ && echo "799301b33f58b4b9e8fc441ae608d3cec0cd05a564465c2ef40829853320d00d  /tmp/src.tar.gz" | sha256sum -c - \
  && mkdir /http && tar -xzf /tmp/src.tar.gz -C /http --strip-components=1 && rm /tmp/src.tar.gz
-RUN curl -fsSL --retry 3 https://codeload.github.com/netonframework/io/tar.gz/726eeed9d0854ffbf712c16654125dd80b6ff193 -o /tmp/src.tar.gz \
- && echo "1b8005a0a06d458beb55eaef2cf4df45fcfac84a2964b63ebd534ebcf4ade7e2  /tmp/src.tar.gz" | sha256sum -c - \
+RUN curl -fsSL --retry 3 https://codeload.github.com/netonframework/io/tar.gz/098d8930e7eb7cf7436f47aacba446fe17f8e60e -o /tmp/src.tar.gz \
+ && echo "0d9492edba81967cc9cabeebd62676bcc1bd983887107c735e074cc5c9451c02  /tmp/src.tar.gz" | sha256sum -c - \
  && mkdir /io && tar -xzf /tmp/src.tar.gz -C /io --strip-components=1 && rm /tmp/src.tar.gz
 RUN curl -fsSL --retry 3 https://codeload.github.com/netonframework/neton/tar.gz/d14e5c61bfde5ebad38eb23e4a5fbb1588d1581e -o /tmp/src.tar.gz \
  && echo "5d7113d01453265193dacfef53445c63e258f277c878ca69d0a21e2f3b47b382  /tmp/src.tar.gz" | sha256sum -c - \
