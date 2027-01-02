@@ -1,0 +1,13 @@
+Package {
+    name: "hyperblood"
+    version: "0.1.0"
+    entry: "hyperblood.main"
+    ffi: Ffi {
+        symbols: ["hb_*"]
+        linux: Link {
+            c_sources: ["native/hb_uring.c"]
+            include_dirs: ["native"]
+            c_flags: ["-O3", "-std=c11", "-Wall", "-Wextra", "-Werror"]
+        }
+    }
+}

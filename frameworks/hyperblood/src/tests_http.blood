@@ -1,0 +1,398 @@
+namespace hyperblood
+
+// Unit tests for DateCache, RFC-7231 date formatting, HTTP/1.1 parser,
+// pipelined batch processor, carry/partial framing, POST Content-Length,
+// Connection: close, and malformed 400 handling.
+
+priv fn date_str(epoch_sec: u64) -> str {
+    let b = std.bytes.Bytes.zeroed(DATE_LEN)
+    let dst = b.slice_mut(0, DATE_LEN)
+    format_http_date_into(epoch_sec, mut dst)
+    b.to_str() catch { _ => "" }
+}
+
+priv fn bytes_str(b: std.bytes.Bytes) -> str {
+    b.to_str() catch { _ => "" }
+}
+
+priv fn count_occurrences(haystack: str, needle: str) -> u64 {
+    let hb: [u8] = haystack
+    let nb: [u8] = needle
+    if nb.len() == 0 || nb.len() > hb.len() {
+        return 0
+    }
+    let pos: u64 = 0
+    let count: u64 = 0
+    while pos <= hb.len() - nb.len() {
+        let hit = std.bytes.find(hb, pos, hb.len(), nb)
+        if hit == hb.len() {
+            break
+        }
+        count += 1
+        pos = hit + nb.len()
+    }
+    count
+}
+
+test "date_format_rfc7231_known_epochs" {
+    assert date_str(0) == "Thu, 01 Jan 1970 00:00:00 GMT"
+    // 2000-02-29 12:34:56 UTC (leap day!)
+    assert date_str(951827696) == "Tue, 29 Feb 2000 12:34:56 GMT"
+    // 2026-12-30 22:29:09 UTC
+    assert date_str(1798669749) == "Wed, 30 Dec 2026 22:29:09 GMT"
+}
+
+test "date_cache_rollover_and_toggle" {
+    let dc = DateCache.new(true)
+    assert dc.update(1798669749)
+    assert !dc.update(1798669749)
+    assert dc.update(1798669750)
+    let tpl = std.bytes.Bytes.new()
+    tpl.push_str("Date: Thu, 01 Jan 1970 00:00:00 GMT\r\n")
+    patch_date_slot(mut tpl, 6, dc.view())
+    assert bytes_str(tpl) == "Date: Wed, 30 Dec 2026 22:29:10 GMT\r\n"
+
+    let dc_off = DateCache.new(false)
+    assert dc_off.update(1798669749)
+    assert dc_off.update(1798669749)
+}
+
+test "parse_single_get_and_query" {
+    let raw = "GET /baseline11?a=3&b=4 HTTP/1.1\r\nHost: localhost\r\n\r\n"
+    let buf: [u8] = raw
+    let .Ok(req) = parse_request(buf, 0, buf.len()) else {
+        assert false
+        return
+    }
+    assert req.method is .Get
+    assert req.keep_alive
+    assert req.consumed == buf.len()
+    assert req.body_len == 0
+    let path_s = std.text.from_utf8_slice(buf[req.path_start..req.path_end]) catch { _ => "" }
+    let query_s = std.text.from_utf8_slice(buf[req.query_start..req.query_end]) catch { _ => "" }
+    assert path_s == "/baseline11"
+    assert query_s == "a=3&b=4"
+    assert match_route(req.method, buf, req.path_start, req.path_end) is .Baseline11
+}
+
+test "baseline11_get_post_and_delay" {
+    let rc = RouterCache.new(true, true)
+    rc.sync_epoch(1798669749)
+    let out = std.bytes.Bytes.new()
+
+    let graw: [u8] = "GET /baseline11?a=19&b=-4 HTTP/1.1\r\nHost: x\r\n\r\n"
+    let gres = process_pipeline_batch(graw, graw.len(), rc, rc.cur, 1798669749, mut out)
+    assert gres.count == 1
+    assert !gres.saw_bad_request
+    assert bytes_str(out).ends_with("\r\n\r\n15")
+
+    out.clear()
+    let praw: [u8] = "POST /baseline11?a=10&b=20 HTTP/1.1\r\nContent-Length: 3\r\n\r\n-5\n"
+    let pres = process_pipeline_batch(praw, praw.len(), rc, rc.cur, 1798669749, mut out)
+    assert pres.count == 1
+    assert !pres.saw_bad_request
+    assert bytes_str(out).ends_with("\r\n\r\n25")
+
+    out.clear()
+    let badp: [u8] = "POST /baseline11?a=1&b=2 HTTP/1.1\r\nContent-Length: 3\r\n\r\nxyz"
+    let bres = process_pipeline_batch(badp, badp.len(), rc, rc.cur, 1798669749, mut out)
+    assert bres.saw_bad_request
+    assert bytes_str(out).starts_with("HTTP/1.1 400 Bad Request\r\n")
+
+    out.clear()
+    let draw: [u8] = "GET /delay/25 HTTP/1.1\r\nHost: x\r\n\r\n"
+    let dres = process_pipeline_batch(draw, draw.len(), rc, rc.cur, 1798669749, mut out)
+    assert dres.count == 1
+    assert !dres.saw_bad_request
+    assert bytes_str(out).ends_with("\r\n\r\n25")
+}
+
+test "parse_split_one_byte_at_a_time" {
+    let raw = "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\nhello"
+    let rb: [u8] = raw
+    let carry = std.bytes.Bytes.new()
+    let rc = RouterCache.new(true, true)
+    rc.sync_epoch(1798669749)
+    let out = std.bytes.Bytes.new()
+    let got: u64 = 0
+
+    for i in 0..rb.len() {
+        carry.push_byte(rb[i])
+        let res = process_pipeline_batch(carry.view_of(), carry.len(), rc, rc.cur, 1798669749, mut out)
+        if i + 1 < rb.len() {
+            assert res.count == 0
+            assert res.consumed == 0
+        } else {
+            assert res.count == 1
+            assert res.consumed == rb.len()
+            assert !res.should_close
+            assert !res.saw_bad_request
+            got = res.count
+        }
+        if res.consumed > 0 {
+            carry.consume(res.consumed)
+        }
+    }
+    assert got == 1
+    assert carry.len() == 0
+    let resp = bytes_str(out)
+    assert resp.starts_with("HTTP/1.1 200 OK\r\n")
+    assert resp.contains("Content-Length: 5\r\n")
+    assert resp.ends_with("\r\n\r\nhello")
+}
+
+test "pipeline_16_requests_coalesced" {
+    let req_one = "GET /baseline HTTP/1.1\r\nHost: localhost\r\n\r\n"
+    let batch = std.bytes.Bytes.new()
+    for _ in 0..16 {
+        batch.push_str(req_one)
+    }
+    let rc = RouterCache.new(true, true)
+    rc.sync_epoch(1798669749)
+    let out = std.bytes.Bytes.new()
+    let res = process_pipeline_batch(batch.view_of(), batch.len(), rc, rc.cur, 1798669749, mut out)
+    assert res.count == 16
+    assert res.consumed == batch.len()
+    assert !res.should_close
+    assert !res.saw_bad_request
+    let resp = bytes_str(out)
+    assert count_occurrences(resp, "HTTP/1.1 200 OK\r\n") == 16
+    assert count_occurrences(resp, "Hello, World!") == 16
+}
+
+test "pipeline_with_partial_tail" {
+    let req_one = "GET /health HTTP/1.1\r\nHost: h\r\n\r\n"
+    let tail = "GET /health HTTP/1.1\r\nHo"
+    let batch = std.bytes.Bytes.new()
+    batch.push_str(req_one)
+    batch.push_str(req_one)
+    batch.push_str(tail)
+
+    let rc = RouterCache.new(true, true)
+    rc.sync_epoch(1798669749)
+    let out = std.bytes.Bytes.new()
+    let res = process_pipeline_batch(batch.view_of(), batch.len(), rc, rc.cur, 1798669749, mut out)
+    assert res.count == 2
+    assert res.consumed == req_one.len() * 2
+    assert !res.should_close
+    batch.consume(res.consumed)
+    assert bytes_str(batch) == tail
+}
+
+test "connection_close_stops_pipeline" {
+    let raw = "GET /baseline HTTP/1.1\r\nConnection: close\r\n\r\nGET /health HTTP/1.1\r\n\r\n"
+    let rb: [u8] = raw
+    let rc = RouterCache.new(true, true)
+    rc.sync_epoch(1798669749)
+    let out = std.bytes.Bytes.new()
+    let res = process_pipeline_batch(rb, rb.len(), rc, rc.cur, 1798669749, mut out)
+    assert res.count == 1
+    assert res.should_close
+    assert !res.saw_bad_request
+    let resp = bytes_str(out)
+    assert resp.contains("Connection: close\r\n")
+    assert count_occurrences(resp, "HTTP/1.1 200 OK\r\n") == 1
+}
+
+test "post_echo_and_json_and_404_and_head" {
+    let rc = RouterCache.new(true, true)
+    rc.sync_epoch(1798669749)
+    let out = std.bytes.Bytes.new()
+
+    // JSON cached
+    let jraw: [u8] = "GET /json HTTP/1.1\r\nHost: a\r\n\r\n"
+    let jres = process_pipeline_batch(jraw, jraw.len(), rc, rc.cur, 1798669749, mut out)
+    assert jres.count == 1
+    let jresp = bytes_str(out)
+    assert jresp.contains("Content-Type: application/json\r\n")
+    assert jresp.contains("Content-Length: 43\r\n")
+    assert jresp.ends_with("{\"message\":\"Hello, World!\",\"ts\":1798669749}")
+
+    // 404
+    out.clear()
+    let mraw: [u8] = "GET /nope HTTP/1.1\r\nHost: a\r\n\r\n"
+    let mres = process_pipeline_batch(mraw, mraw.len(), rc, rc.cur, 1798669749, mut out)
+    assert mres.count == 1
+    assert bytes_str(out).starts_with("HTTP/1.1 404 Not Found\r\n")
+
+    // HEAD /baseline (headers only, Content-Length: 13, no body)
+    out.clear()
+    let hraw: [u8] = "HEAD /baseline HTTP/1.1\r\nHost: a\r\n\r\n"
+    let hres = process_pipeline_batch(hraw, hraw.len(), rc, rc.cur, 1798669749, mut out)
+    assert hres.count == 1
+    let hresp = bytes_str(out)
+    assert hresp.contains("Content-Length: 13\r\n")
+    assert hresp.ends_with("\r\n\r\n")
+}
+
+test "malformed_requests_return_400" {
+    let rc = RouterCache.new(true, true)
+    rc.sync_epoch(1798669749)
+    let out = std.bytes.Bytes.new()
+
+    let bad1: [u8] = "GARBAGE\r\n\r\n"
+    let r1 = process_pipeline_batch(bad1, bad1.len(), rc, rc.cur, 1798669749, mut out)
+    assert r1.count == 1
+    assert r1.should_close
+    assert r1.saw_bad_request
+    assert bytes_str(out).starts_with("HTTP/1.1 400 Bad Request\r\n")
+
+    out.clear()
+    let bad2: [u8] = "POST /echo HTTP/1.1\r\nContent-Length: abc\r\n\r\n"
+    let r2 = process_pipeline_batch(bad2, bad2.len(), rc, rc.cur, 1798669749, mut out)
+    assert r2.saw_bad_request
+    assert bytes_str(out).starts_with("HTTP/1.1 400 Bad Request\r\n")
+
+    out.clear()
+    let bad3: [u8] = "GET /baseline HTTP/9.9\r\n\r\n"
+    let r3 = process_pipeline_batch(bad3, bad3.len(), rc, rc.cur, 1798669749, mut out)
+    assert r3.saw_bad_request
+    assert bytes_str(out).starts_with("HTTP/1.1 400 Bad Request\r\n")
+
+    out.clear()
+    let bad4: [u8] = "POST /echo HTTP/1.1\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n"
+    let r4 = process_pipeline_batch(bad4, bad4.len(), rc, rc.cur, 1798669749, mut out)
+    assert r4.saw_bad_request
+    assert bytes_str(out).starts_with("HTTP/1.1 400 Bad Request\r\n")
+}
+
+test "chunked_baseline11_echo_ext_trailers_and_frag" {
+    let rc = RouterCache.new(true, false)
+    rc.sync_epoch(1798669749)
+    let out = std.bytes.Bytes.new()
+
+    // 1. Single-chunk POST /baseline11
+    let c1: [u8] = "POST /baseline11?a=13&b=42 HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n20\r\n0\r\n\r\n"
+    let r1 = process_pipeline_batch(c1, c1.len(), rc, rc.cur, 1798669749, mut out)
+    assert r1.count == 1 && !r1.saw_bad_request && r1.consumed == c1.len()
+    assert bytes_str(out).ends_with("\r\n\r\n75")
+
+    // 2. Multi-chunk lowercase header POST /baseline11 split 1 byte at a time
+    let c2 = "POST /baseline11?a=13&b=42 HTTP/1.1\r\nhost: localhost\r\ntransfer-encoding: CHUNKED\r\n\r\n1\r\n2\r\n1\r\n0\r\n0\r\n\r\n"
+    let c2b: [u8] = c2
+    let carry = std.bytes.Bytes.new()
+    out.clear()
+    let got: u64 = 0
+    for i in 0..c2b.len() {
+        carry.push_byte(c2b[i])
+        let res = process_pipeline_batch(carry.view_of(), carry.len(), rc, rc.cur, 1798669749, mut out)
+        if i + 1 < c2b.len() {
+            assert res.count == 0 && res.consumed == 0
+        } else {
+            assert res.count == 1 && !res.saw_bad_request && res.consumed == c2b.len()
+            got = 1
+        }
+        if res.consumed > 0 { carry.consume(res.consumed) }
+    }
+    assert got == 1 && carry.len() == 0
+    assert bytes_str(out).ends_with("\r\n\r\n75")
+
+    // 3. Chunked POST /echo with uppercase hex, chunk extension, trailer, and pipelined follow-up
+    out.clear()
+    let c3: [u8] = "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\nA;ext=val\r\n0123456789\r\n0\r\nX-Trailer: ok\r\n\r\nGET /health HTTP/1.1\r\n\r\n"
+    let r3 = process_pipeline_batch(c3, c3.len(), rc, rc.cur, 1798669749, mut out)
+    assert r3.count == 2 && !r3.saw_bad_request && r3.consumed == c3.len()
+    let resp3 = bytes_str(out)
+    assert resp3.contains("Content-Length: 10\r\n")
+    assert resp3.contains("\r\n\r\n0123456789HTTP/1.1 200 OK\r\n")
+    assert resp3.ends_with("\r\n\r\nok")
+
+    // 4. Empty chunked POST /echo
+    out.clear()
+    let c4: [u8] = "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"
+    let r4 = process_pipeline_batch(c4, c4.len(), rc, rc.cur, 1798669749, mut out)
+    assert r4.count == 1 && !r4.saw_bad_request
+    assert bytes_str(out).contains("Content-Length: 0\r\n")
+    assert bytes_str(out).ends_with("\r\n\r\n")
+}
+
+test "chunked_rejects_smuggling_and_malformed" {
+    let rc = RouterCache.new(true, false)
+    rc.sync_epoch(1798669749)
+    let out = std.bytes.Bytes.new()
+
+    // TE + CL smuggling
+    let s1: [u8] = "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\nContent-Length: 2\r\n\r\n2\r\nhi\r\n0\r\n\r\n"
+    assert process_pipeline_batch(s1, s1.len(), rc, rc.cur, 1798669749, mut out).saw_bad_request
+
+    // CL + TE smuggling
+    out.clear()
+    let s2: [u8] = "POST /echo HTTP/1.1\r\nContent-Length: 2\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nhi\r\n0\r\n\r\n"
+    assert process_pipeline_batch(s2, s2.len(), rc, rc.cur, 1798669749, mut out).saw_bad_request
+
+    // Duplicate TE
+    out.clear()
+    let s3: [u8] = "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"
+    assert process_pipeline_batch(s3, s3.len(), rc, rc.cur, 1798669749, mut out).saw_bad_request
+
+    // Compound / unsupported coding
+    out.clear()
+    let s4: [u8] = "POST /echo HTTP/1.1\r\nTransfer-Encoding: gzip, chunked\r\n\r\n0\r\n\r\n"
+    assert process_pipeline_batch(s4, s4.len(), rc, rc.cur, 1798669749, mut out).saw_bad_request
+
+    // Invalid hex size
+    out.clear()
+    let s5: [u8] = "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\nZ\r\n\r\n0\r\n\r\n"
+    assert process_pipeline_batch(s5, s5.len(), rc, rc.cur, 1798669749, mut out).saw_bad_request
+
+    // Missing CRLF after chunk payload
+    out.clear()
+    let s6: [u8] = "POST /echo HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nhiXX0\r\n\r\n"
+    assert process_pipeline_batch(s6, s6.len(), rc, rc.cur, 1798669749, mut out).saw_bad_request
+}
+
+test "parse_i64_and_fast_text_response_edges" {
+    let min_s: [u8] = "-9223372036854775808"
+    assert parse_i64_slice(min_s, 0, min_s.len()) is .Some(v) && v == std.i64.MIN
+    let max_s: [u8] = "9223372036854775807"
+    assert parse_i64_slice(max_s, 0, max_s.len()) is .Some(v) && v == std.i64.MAX
+    let ov1: [u8] = "9223372036854775808"
+    assert parse_i64_slice(ov1, 0, ov1.len()) is .None
+    let ov2: [u8] = "-9223372036854775809"
+    assert parse_i64_slice(ov2, 0, ov2.len()) is .None
+    let lz: [u8] = "00000000000000000042"
+    assert parse_i64_slice(lz, 0, lz.len()) is .Some(v) && v == 42
+    let e18: [u8] = "999999999999999999"
+    assert parse_i64_slice(e18, 0, e18.len()) is .Some(v) && v == 999999999999999999
+
+    let rc = RouterCache.new(true, false)
+    rc.sync_epoch(1798669749)
+    let out = std.bytes.Bytes.new()
+
+    // Test 1..5 digit positive and negative boundaries via /baseline11 and /delay
+    let cases: Vec<str> = [
+        "0", "9", "10", "99", "100", "999", "1000", "9999", "10000",
+        "-1", "-9", "-10", "-99", "-100", "-999", "-1000", "-9999", "-10000"
+    ]
+    for s in cases {
+        out.clear()
+        let req_str = "GET /baseline11?a=$s&b=0 HTTP/1.1\r\nHost: x\r\n\r\n"
+        let req_b: [u8] = req_str
+        let r = process_pipeline_batch(req_b, req_b.len(), rc, rc.cur, 1798669749, mut out)
+        assert r.count == 1 && !r.saw_bad_request
+        let resp = bytes_str(out)
+        let slen = s.len()
+        assert resp.contains("Date: Wed, 30 Dec 2026 22:29:09 GMT\r\n")
+        assert resp.contains("Content-Length: $slen\r\n\r\n$s")
+    }
+
+    // Connection: close + HEAD on /delay/1234
+    out.clear()
+    write_delay_fast(mut out, rc, rc.cur, false, true, 1234)
+    let hd = bytes_str(out)
+    assert hd.contains("Connection: close\r\n")
+    assert hd.contains("Date: Wed, 30 Dec 2026 22:29:09 GMT\r\n")
+    assert hd.ends_with("Content-Length: 4\r\n\r\n")
+
+    // Exact 10ms /delay/10 check
+    out.clear()
+    write_delay_fast(mut out, rc, rc.cur, true, false, 10)
+    let d10 = bytes_str(out)
+    assert d10.contains("Content-Length: 2\r\n\r\n10")
+    assert !d10.contains("Connection: close")
+
+    // Verify 5-digit /delay/12345 fallback
+    out.clear()
+    write_delay_fast(mut out, rc, rc.cur, true, false, 12345)
+    assert bytes_str(out).ends_with("Content-Length: 5\r\n\r\n12345")
+}

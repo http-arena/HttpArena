@@ -1,0 +1,117 @@
+namespace hyperblood
+
+// Pure integer RFC-7231 IMF-fixdate formatter with 1-second caching.
+// Output format (fixed 29 bytes): "Wed, 30 Dec 2026 22:29:09 GMT"
+// Zero libc gmtime/snprintf calls and zero heap allocations on hot path.
+
+pub const DATE_LEN: u64 = 29
+
+priv fn write_2digits(mut out: [u8], pos: u64, v: u64) {
+    let tens = v / 10
+    let ones = v - tens * 10
+    out[pos] = (48 + tens).to_u8()
+    out[pos + 1] = (48 + ones).to_u8()
+}
+
+// Writes 3-letter weekday name (0=Sun..6=Sat) at pos.
+priv fn write_wday(mut out: [u8], pos: u64, wday: u64) {
+    let names = b"SunMonTueWedThuFriSat"
+    let base = wday * 3
+    out[pos] = names[base]
+    out[pos + 1] = names[base + 1]
+    out[pos + 2] = names[base + 2]
+}
+
+// Writes 3-letter month name (1=Jan..12=Dec) at pos.
+priv fn write_month(mut out: [u8], pos: u64, month: u64) {
+    let names = b"JanFebMarAprMayJunJulAugSepOctNovDec"
+    let base = (month - 1) * 3
+    out[pos] = names[base]
+    out[pos + 1] = names[base + 1]
+    out[pos + 2] = names[base + 2]
+}
+
+// Format Unix epoch seconds into exact 29-byte RFC-7231 date string.
+// Uses Howard Hinnant's civil_from_days algorithm (pure unsigned integer math).
+pub fn format_http_date_into(epoch_sec: u64, mut out: [u8]) {
+    let days = epoch_sec / 86400
+    let sod = epoch_sec - days * 86400
+
+    // 1970-01-01 was Thursday (4); 0=Sun..6=Sat.
+    let wday = (days + 4) % 7
+
+    let z = days + 719468
+    let era = z / 146097
+    let doe = z - era * 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let y = yoe + era * 400
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let day = doy - (153 * mp + 2) / 5 + 1
+    let month = if mp < 10 { mp + 3 } else { mp - 9 }
+    let year = if month <= 2 { y + 1 } else { y }
+
+    let hour = sod / 3600
+    let rem = sod - hour * 3600
+    let minute = rem / 60
+    let second = rem - minute * 60
+
+    write_wday(mut out, 0, wday)
+    out[3] = ','
+    out[4] = ' '
+    write_2digits(mut out, 5, day)
+    out[7] = ' '
+    write_month(mut out, 8, month)
+    out[11] = ' '
+    // Wait: year is 4 digits (e.g. 2026); guard >= 10000 modulo 10000 just in case.
+    let y4 = year % 10000
+    let y_hi = y4 / 100
+    let y_lo = y4 - y_hi * 100
+    write_2digits(mut out, 12, y_hi)
+    write_2digits(mut out, 14, y_lo)
+    out[16] = ' '
+    write_2digits(mut out, 17, hour)
+    out[19] = ':'
+    write_2digits(mut out, 20, minute)
+    out[22] = ':'
+    write_2digits(mut out, 23, second)
+    out[25] = ' '
+    out[26] = 'G'
+    out[27] = 'M'
+    out[28] = 'T'
+}
+
+pub struct DateCache {
+    pub last_sec: u64
+    pub enabled: bool
+    pub bytes: std.bytes.Bytes
+}
+
+pub fn DateCache.new(enabled: bool) -> DateCache {
+    let b = std.bytes.Bytes.zeroed(DATE_LEN)
+    DateCache {
+        last_sec: std.u64.MAX
+        enabled: enabled
+        bytes: b
+    }
+}
+
+// Updates cache for epoch_sec. Returns true if buffer was refreshed.
+pub fn DateCache.update(mut c: DateCache, epoch_sec: u64) -> bool {
+    if c.enabled && c.last_sec == epoch_sec {
+        return false
+    }
+    let dst = c.bytes.slice_mut(0, DATE_LEN)
+    format_http_date_into(epoch_sec, mut dst)
+    c.last_sec = epoch_sec
+    true
+}
+
+pub fn DateCache.view(c: DateCache) -> [u8] {
+    c.bytes.view_range(0, DATE_LEN)
+}
+
+// Patch a fixed 29-byte Date slot inside a pre-baked response header Bytes buffer.
+pub fn patch_date_slot(mut tpl: std.bytes.Bytes, date_offset: u64, date_bytes: [u8]) {
+    tpl.copy_from_slice(date_offset, date_bytes, 0, DATE_LEN)
+}

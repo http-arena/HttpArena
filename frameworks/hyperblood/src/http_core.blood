@@ -1,0 +1,761 @@
+namespace hyperblood
+
+// Zero-allocation single-pass HTTP/1.1 parser and batch processor.
+// Supports GET, HEAD, POST, path+query slicing, Connection: keep-alive/close,
+// Content-Length and Transfer-Encoding: chunked framing, pipelined batch
+// extraction, and strict partial-read safety.
+
+pub const MAX_HDR_BYTES: u64 = 16384
+pub const MAX_BODY_BYTES: u64 = 1048576
+
+@derive(Copy, Eq)
+pub struct ParsedReq {
+    pub method: Method
+    pub path_start: u64
+    pub path_end: u64
+    pub query_start: u64
+    pub query_end: u64
+    pub body_start: u64
+    pub body_len: u64
+    pub chunked: bool
+    pub keep_alive: bool
+    pub consumed: u64
+}
+
+@derive(Copy, Eq)
+pub enum ParseResult {
+    Ok(ParsedReq)
+    NeedMore
+    BadRequest
+}
+
+@derive(Copy, Eq)
+pub enum ChunkScanResult {
+    Ok(u64)
+    NeedMore
+    BadRequest
+}
+
+@inline(always) @overflow(wrap)
+priv fn is_upper_alpha(b: u8) -> bool {
+    b >= 'A' && b <= 'Z'
+}
+
+@inline(always) @overflow(wrap)
+priv fn to_lower_ascii(b: u8) -> u8 {
+    if b >= 'A' && b <= 'Z' { b + 32 } else { b }
+}
+
+@inline(always)
+priv fn is_ows(b: u8) -> bool {
+    b == ' ' || b == '\t'
+}
+
+@inline(always) @overflow(wrap)
+priv fn eq_ignore_case_lit(buf: [u8], start: u64, end: u64, lit_lower: str) -> bool {
+    let lb: [u8] = lit_lower
+    let n = end - start
+    if n != lb.len() {
+        return false
+    }
+    loop (i: u64 = 0) {
+        if i == n { break true }
+        if to_lower_ascii(buf[start + i]) != lb[i] { break false }
+        continue(i + 1)
+    }
+}
+
+priv fn parse_method(buf: [u8], start: u64, end: u64) -> Option<Method> {
+    let n = end - start
+    if n == 0 || n > 16 {
+        return .None
+    }
+    if n == 3 && buf[start] == 'G' && buf[start + 1] == 'E' && buf[start + 2] == 'T' {
+        return .Some(.Get)
+    }
+    if n == 4 && buf[start] == 'P' && buf[start + 1] == 'O' && buf[start + 2] == 'S' && buf[start + 3] == 'T' {
+        return .Some(.Post)
+    }
+    if n == 4 && buf[start] == 'H' && buf[start + 1] == 'E' && buf[start + 2] == 'A' && buf[start + 3] == 'D' {
+        return .Some(.Head)
+    }
+    // Validate remaining HTTP method tokens strictly (RFC 9110 tchar subset: uppercase ASCII).
+    let ok = loop (i: u64 = 0) {
+        if i == n { break true }
+        if !is_upper_alpha(buf[start + i]) { break false }
+        continue(i + 1)
+    }
+    if ok { .Some(.Other) } else { .None }
+}
+
+// Parse Connection header value tokens (comma-separated, case-insensitive).
+// Returns: 0 = unchanged, 1 = keep-alive, 2 = close
+priv fn parse_connection_value(buf: [u8], start: u64, end: u64) -> u8 {
+    let mode: u8 = 0
+    let pos: u64 = start
+    while pos < end {
+        let comma = std.bytes.find_byte(buf, pos, end, ',')
+        let ts = loop (a: u64 = pos) {
+            if a < comma && is_ows(buf[a]) { continue(a + 1) }
+            break a
+        }
+        let te = loop (b: u64 = comma) {
+            if b > ts && is_ows(buf[b - 1]) { continue(b - 1) }
+            break b
+        }
+        if eq_ignore_case_lit(buf, ts, te, "close") {
+            return 2
+        }
+        if eq_ignore_case_lit(buf, ts, te, "keep-alive") {
+            mode = 1
+        }
+        pos = if comma < end { comma + 1 } else { end }
+    }
+    mode
+}
+
+// Parse strict decimal unsigned integer Content-Length with overflow protection.
+@overflow(wrap)
+priv fn parse_content_length(buf: [u8], start: u64, end: u64) -> Option<u64> {
+    let ts = loop (a: u64 = start) {
+        if a < end && is_ows(buf[a]) { continue(a + 1) }
+        break a
+    }
+    let te = loop (b: u64 = end) {
+        if b > ts && is_ows(buf[b - 1]) { continue(b - 1) }
+        break b
+    }
+    if ts >= te {
+        return .None
+    }
+    let val: u64 = 0
+    let i: u64 = ts
+    let len = te - ts
+    // Fast division-free loop when <= 6 digits (covers up to 999,999 < MAX_BODY_BYTES).
+    if len <= 6 {
+        while i < te {
+            let ch = buf[i]
+            if ch < '0' || ch > '9' {
+                return .None
+            }
+            val = val * 10 + (ch - '0').to_u64()
+            i += 1
+        }
+        return .Some(val)
+    }
+    while i < te {
+        let ch = buf[i]
+        if ch < '0' || ch > '9' {
+            return .None
+        }
+        let digit = (ch - '0').to_u64()
+        if val > (MAX_BODY_BYTES - digit) / 10 {
+            return .None
+        }
+        val = val * 10 + digit
+        i += 1
+    }
+    .Some(val)
+}
+
+@inline(always) @overflow(wrap)
+priv fn hex_digit(b: u8) -> i32 {
+    if b >= '0' && b <= '9' {
+        (b - '0').to_i32()
+    } else if b >= 'a' && b <= 'f' {
+        (b - 'a').to_i32() + 10
+    } else if b >= 'A' && b <= 'F' {
+        (b - 'A').to_i32() + 10
+    } else {
+        -1
+    }
+}
+
+// Accepts solely "chunked" (case-insensitive, OWS-trimmed). Rejects compound/unknown codings.
+priv fn parse_te_chunked_value(buf: [u8], start: u64, end: u64) -> bool {
+    let ts = loop (a: u64 = start) {
+        if a < end && is_ows(buf[a]) { continue(a + 1) }
+        break a
+    }
+    let te = loop (b: u64 = end) {
+        if b > ts && is_ows(buf[b - 1]) { continue(b - 1) }
+        break b
+    }
+    eq_ignore_case_lit(buf, ts, te, "chunked")
+}
+
+// RFC 9112 chunked body scanner (emit=false) and decoder (emit=true).
+// Returns Ok(raw_encoded_bytes_consumed), NeedMore on any partial boundary, or BadRequest.
+priv fn scan_or_decode_chunked(
+    buf: [u8],
+    start: u64,
+    end: u64,
+    emit: bool,
+    mut dst: std.bytes.Bytes
+) -> ChunkScanResult {
+    let pos: u64 = start
+    let total_decoded: u64 = 0
+    while true {
+        if pos >= end {
+            return .NeedMore
+        }
+        let avail = end - pos
+        let size_lim = if avail > MAX_HDR_BYTES { pos + MAX_HDR_BYTES } else { end }
+        let nl = std.bytes.find_byte(buf, pos, size_lim, '\n')
+        if nl == size_lim {
+            return if avail > MAX_HDR_BYTES { .BadRequest } else { .NeedMore }
+        }
+        if nl == pos || buf[nl - 1] != '\r' {
+            return .BadRequest
+        }
+        let line_end = nl - 1
+
+        // Strict hex chunk-size digits.
+        let chunk_sz: u64 = 0
+        let digits: u64 = 0
+        let p: u64 = pos
+        while p < line_end {
+            let d = hex_digit(buf[p])
+            if d < 0 {
+                break
+            }
+            let du = d.to_u64()
+            if chunk_sz > (MAX_BODY_BYTES - du) / 16 {
+                return .BadRequest
+            }
+            chunk_sz = chunk_sz * 16 + du
+            digits += 1
+            p += 1
+        }
+        if digits == 0 {
+            return .BadRequest
+        }
+        // Optional BWS before chunk extension ';' or end of line.
+        while p < line_end && is_ows(buf[p]) {
+            p += 1
+        }
+        if p < line_end && buf[p] != ';' {
+            return .BadRequest
+        }
+        // Reject bare CR or NUL inside optional chunk extension.
+        while p < line_end {
+            let ch = buf[p]
+            if ch == '\r' || ch == 0 {
+                return .BadRequest
+            }
+            p += 1
+        }
+
+        pos = nl + 1
+
+        if chunk_sz == 0 {
+            // Optional trailer fields terminated by an empty CRLF line.
+            let trailer_start = pos
+            while true {
+                if pos >= end {
+                    return .NeedMore
+                }
+                let ch0 = buf[pos]
+                if ch0 == '\r' {
+                    if pos + 1 >= end {
+                        return .NeedMore
+                    }
+                    if buf[pos + 1] == '\n' {
+                        return .Ok((pos + 2) - start)
+                    }
+                    return .BadRequest
+                }
+                if ch0 == '\n' {
+                    return .BadRequest
+                }
+                let t_avail = end - trailer_start
+                let t_lim = if t_avail > MAX_HDR_BYTES { trailer_start + MAX_HDR_BYTES } else { end }
+                if pos >= t_lim {
+                    return .BadRequest
+                }
+                let tnl = std.bytes.find_byte(buf, pos, t_lim, '\n')
+                if tnl == t_lim {
+                    return if t_avail > MAX_HDR_BYTES { .BadRequest } else { .NeedMore }
+                }
+                if tnl == pos || buf[tnl - 1] != '\r' {
+                    return .BadRequest
+                }
+                let colon = std.bytes.find_byte(buf, pos, tnl - 1, ':')
+                if colon == tnl - 1 || colon == pos {
+                    return .BadRequest
+                }
+                pos = tnl + 1
+            }
+        }
+
+        if chunk_sz > MAX_BODY_BYTES - total_decoded {
+            return .BadRequest
+        }
+        if (end - pos) < chunk_sz {
+            return .NeedMore
+        }
+        if emit {
+            dst.push_bytes(buf[pos..(pos + chunk_sz)])
+        }
+        pos += chunk_sz
+        total_decoded += chunk_sz
+
+        // Mandatory CRLF following chunk-data (byte-by-byte for TCP fragmentation safety).
+        if pos >= end {
+            return .NeedMore
+        }
+        if buf[pos] != '\r' {
+            return .BadRequest
+        }
+        if pos + 1 >= end {
+            return .NeedMore
+        }
+        if buf[pos + 1] != '\n' {
+            return .BadRequest
+        }
+        pos += 2
+    }
+    .BadRequest
+}
+
+pub fn decode_chunked_into(buf: [u8], start: u64, end: u64, mut dst: std.bytes.Bytes) -> ChunkScanResult {
+    scan_or_decode_chunked(buf, start, end, true, mut dst)
+}
+
+priv fn scan_chunked(buf: [u8], start: u64, end: u64) -> ChunkScanResult {
+    let dummy = std.bytes.Bytes.new()
+    scan_or_decode_chunked(buf, start, end, false, mut dummy)
+}
+
+// Single-pass zero-allocation HTTP/1.1 request parser.
+// Reads from buf[start..end]. Never mutates buf.
+pub fn parse_request(buf: [u8], start: u64, end: u64) -> ParseResult {
+    if start >= end {
+        return .NeedMore
+    }
+    // Cap header scan window so malicious unclosed headers return 400.
+    let avail = end - start
+    let hdr_limit = if avail > MAX_HDR_BYTES { start + MAX_HDR_BYTES } else { end }
+
+    // 1. Scan request line up to '\n'.
+    let nl = std.bytes.find_byte(buf, start, hdr_limit, '\n')
+    if nl == hdr_limit {
+        return if avail > MAX_HDR_BYTES { .BadRequest } else { .NeedMore }
+    }
+    if nl == start || buf[nl - 1] != '\r' {
+        return .BadRequest
+    }
+    let line_end = nl - 1
+
+    // Split "METHOD SP TARGET SP HTTP/1.x"
+    let sp1 = std.bytes.find_byte(buf, start, line_end, ' ')
+    if sp1 == line_end {
+        return .BadRequest
+    }
+    let .Some(method) = parse_method(buf, start, sp1) else {
+        return .BadRequest
+    }
+    let target_start = sp1 + 1
+    let sp2 = std.bytes.find_byte(buf, target_start, line_end, ' ')
+    if sp2 == line_end || sp2 == target_start {
+        return .BadRequest
+    }
+    let target_first = buf[target_start]
+    if target_first != '/' && target_first != '*' {
+        return .BadRequest
+    }
+    // Reject extra spaces or control bytes in target.
+    let target_ok = loop (ti: u64 = target_start) {
+        if ti == sp2 { break true }
+        let ch = buf[ti]
+        if ch <= 32 || ch == 127 { break false }
+        continue(ti + 1)
+    }
+    if !target_ok {
+        return .BadRequest
+    }
+
+    // Parse version ("HTTP/1.1" or "HTTP/1.0").
+    let ver_start = sp2 + 1
+    let ver_len = line_end - ver_start
+    if ver_len != 8 {
+        return .BadRequest
+    }
+    if buf[ver_start] != 'H' || buf[ver_start + 1] != 'T' || buf[ver_start + 2] != 'T' ||
+       buf[ver_start + 3] != 'P' || buf[ver_start + 4] != '/' || buf[ver_start + 5] != '1' ||
+       buf[ver_start + 6] != '.' {
+        return .BadRequest
+    }
+    let minor = buf[ver_start + 7]
+    let keep_alive = if minor == '1' {
+        true
+    } else if minor == '0' {
+        false
+    } else {
+        return .BadRequest
+    }
+
+    // Split path and optional query string.
+    let qpos = std.bytes.find_byte(buf, target_start, sp2, '?')
+    let path_end = qpos
+    let query_start = if qpos < sp2 { qpos + 1 } else { sp2 }
+    let query_end = sp2
+
+    // 2. Scan headers in a single pass until empty CRLF line.
+    let pos: u64 = nl + 1
+    let content_len: u64 = 0
+    let has_content_len: bool = false
+    let is_chunked: bool = false
+    let hdr_end: u64 = 0
+    let got_end: bool = false
+
+    while pos < hdr_limit {
+        let ch0 = buf[pos]
+        if ch0 == '\r' {
+            if pos + 1 >= end {
+                return .NeedMore
+            }
+            if buf[pos + 1] == '\n' {
+                hdr_end = pos + 2
+                got_end = true
+                break
+            }
+            return .BadRequest
+        }
+        if ch0 == '\n' {
+            return .BadRequest
+        }
+        let hnl = std.bytes.find_byte(buf, pos, hdr_limit, '\n')
+        if hnl == hdr_limit {
+            return if avail > MAX_HDR_BYTES { .BadRequest } else { .NeedMore }
+        }
+        if hnl == pos || buf[hnl - 1] != '\r' {
+            return .BadRequest
+        }
+        let hline_end = hnl - 1
+        let colon = std.bytes.find_byte(buf, pos, hline_end, ':')
+        if colon == hline_end || colon == pos {
+            return .BadRequest
+        }
+        let name_len = colon - pos
+        let val_start = colon + 1
+
+        if name_len == 10 && eq_ignore_case_lit(buf, pos, colon, "connection") {
+            let cm = parse_connection_value(buf, val_start, hline_end)
+            if cm == 2 {
+                keep_alive = false
+            } else if cm == 1 {
+                keep_alive = true
+            }
+        } else if name_len == 14 && eq_ignore_case_lit(buf, pos, colon, "content-length") {
+            if is_chunked {
+                // Reject Transfer-Encoding + Content-Length (RFC 9112 smuggling guard).
+                return .BadRequest
+            }
+            let .Some(cl) = parse_content_length(buf, val_start, hline_end) else {
+                return .BadRequest
+            }
+            if has_content_len && cl != content_len {
+                return .BadRequest
+            }
+            has_content_len = true
+            content_len = cl
+        } else if name_len == 17 && eq_ignore_case_lit(buf, pos, colon, "transfer-encoding") {
+            if is_chunked || has_content_len || !parse_te_chunked_value(buf, val_start, hline_end) {
+                return .BadRequest
+            }
+            is_chunked = true
+        }
+        pos = hnl + 1
+    }
+
+    if !got_end {
+        return if avail > MAX_HDR_BYTES { .BadRequest } else { .NeedMore }
+    }
+
+    // 3. Validate body completeness.
+    if is_chunked {
+        match scan_chunked(buf, hdr_end, end) {
+            .Ok(raw_len) => {
+                return .Ok(ParsedReq {
+                    method: method
+                    path_start: target_start
+                    path_end: path_end
+                    query_start: query_start
+                    query_end: query_end
+                    body_start: hdr_end
+                    body_len: raw_len
+                    chunked: true
+                    keep_alive: keep_alive
+                    consumed: (hdr_end - start) + raw_len
+                })
+            }
+            .NeedMore => {
+                return .NeedMore
+            }
+            .BadRequest => {
+                return .BadRequest
+            }
+        }
+    }
+
+    let body_avail = end - hdr_end
+    if body_avail < content_len {
+        return .NeedMore
+    }
+
+    .Ok(ParsedReq {
+        method: method
+        path_start: target_start
+        path_end: path_end
+        query_start: query_start
+        query_end: query_end
+        body_start: hdr_end
+        body_len: content_len
+        chunked: false
+        keep_alive: keep_alive
+        consumed: (hdr_end - start) + content_len
+    })
+}
+
+@derive(Copy, Eq)
+pub struct BatchResult {
+    pub count: u64
+    pub consumed: u64
+    pub should_close: bool
+    pub saw_bad_request: bool
+}
+
+// Processes ALL complete HTTP/1.1 requests in buf[0..buf_len], coalescing all responses into out.
+// Stops immediately after Connection: close or a malformed 400 request.
+// Guarantees consumed <= buf_len; any leftover bytes [consumed..buf_len] are a partial request.
+pub fn process_pipeline_batch(
+    buf: [u8],
+    buf_len: u64,
+    rc: RouterCache,
+    bank_idx: u64,
+    epoch_sec: u64,
+    mut out: std.bytes.Bytes
+) -> BatchResult {
+    let off: u64 = 0
+    let count: u64 = 0
+    let should_close: bool = false
+    let saw_bad: bool = false
+
+    while off < buf_len {
+        match parse_request(buf, off, buf_len) {
+            .Ok(req) => {
+                let route = match_route(req.method, buf, req.path_start, req.path_end)
+                let bad = write_response_into(
+                    mut out,
+                    rc,
+                    bank_idx,
+                    route,
+                    req.method,
+                    req.keep_alive,
+                    epoch_sec,
+                    buf,
+                    req.path_start,
+                    req.path_end,
+                    req.query_start,
+                    req.query_end,
+                    req.body_start,
+                    req.body_len,
+                    req.chunked
+                )
+                count += 1
+                if bad {
+                    off = buf_len
+                    should_close = true
+                    saw_bad = true
+                    break
+                }
+                off += req.consumed
+                if !req.keep_alive {
+                    should_close = true
+                    break
+                }
+            }
+            .NeedMore => {
+                break
+            }
+            .BadRequest => {
+                let _ = write_response_into(
+                    mut out,
+                    rc,
+                    bank_idx,
+                    .BadRequest,
+                    .Other,
+                    false,
+                    epoch_sec,
+                    buf,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    false
+                )
+                off = buf_len
+                count += 1
+                should_close = true
+                saw_bad = true
+                break
+            }
+        }
+    }
+
+    BatchResult {
+        count: count
+        consumed: off
+        should_close: should_close
+        saw_bad_request: saw_bad
+    }
+}
+
+// Static bank template selector tags for zero-copy batch==1 sends.
+pub const STATIC_NONE: u8 = 255
+pub const STATIC_BASELINE_KA: u8 = 0
+pub const STATIC_BASELINE_CLOSE: u8 = 1
+pub const STATIC_HEALTH_KA: u8 = 2
+pub const STATIC_HEALTH_CLOSE: u8 = 3
+pub const STATIC_NOTFOUND_KA: u8 = 4
+pub const STATIC_NOTFOUND_CLOSE: u8 = 5
+pub const STATIC_BADREQ_CLOSE: u8 = 6
+pub const STATIC_JSON_KA: u8 = 7
+pub const STATIC_JSON_CLOSE: u8 = 8
+pub const STATIC_HEAD_BIT: u8 = 128
+
+pub fn classify_static_kind(route: Route, method: Method, keep_alive: bool, bank_epoch: u64, epoch_sec: u64, json_valid: bool, json_cache_enabled: bool) -> u8 {
+    let head_bit: u8 = if method is .Head { STATIC_HEAD_BIT } else { 0 }
+    match route {
+        .Baseline => (if keep_alive { STATIC_BASELINE_KA } else { STATIC_BASELINE_CLOSE }) | head_bit
+        .Health => (if keep_alive { STATIC_HEALTH_KA } else { STATIC_HEALTH_CLOSE }) | head_bit
+        .NotFound => (if keep_alive { STATIC_NOTFOUND_KA } else { STATIC_NOTFOUND_CLOSE }) | head_bit
+        .BadRequest => STATIC_BADREQ_CLOSE
+        .Json => {
+            if json_cache_enabled && json_valid && bank_epoch == epoch_sec {
+                (if keep_alive { STATIC_JSON_KA } else { STATIC_JSON_CLOSE }) | head_bit
+            } else {
+                STATIC_NONE
+            }
+        }
+        .Baseline11 => STATIC_NONE
+        .Echo => STATIC_NONE
+        .Delay => STATIC_NONE
+    }
+}
+
+pub fn bank_static_view(rc: RouterCache, bank_idx: u64, static_kind: u8) -> [u8] from { rc } {
+    let is_head = (static_kind & STATIC_HEAD_BIT) != 0
+    let base = static_kind & 127
+    match base {
+        0 => if is_head { rc.banks[bank_idx].baseline_ka.hdr_view() } else { rc.banks[bank_idx].baseline_ka.full_view() }
+        1 => if is_head { rc.banks[bank_idx].baseline_close.hdr_view() } else { rc.banks[bank_idx].baseline_close.full_view() }
+        2 => if is_head { rc.banks[bank_idx].health_ka.hdr_view() } else { rc.banks[bank_idx].health_ka.full_view() }
+        3 => if is_head { rc.banks[bank_idx].health_close.hdr_view() } else { rc.banks[bank_idx].health_close.full_view() }
+        4 => if is_head { rc.banks[bank_idx].notfound_ka.hdr_view() } else { rc.banks[bank_idx].notfound_ka.full_view() }
+        5 => if is_head { rc.banks[bank_idx].notfound_close.hdr_view() } else { rc.banks[bank_idx].notfound_close.full_view() }
+        6 => rc.banks[bank_idx].badreq_close.full_view()
+        7 => if is_head { rc.banks[bank_idx].json_ka.view_range(0, rc.banks[bank_idx].json_ka_hdr_len) } else { rc.banks[bank_idx].json_ka.view_of() }
+        8 => if is_head { rc.banks[bank_idx].json_close.view_range(0, rc.banks[bank_idx].json_close_hdr_len) } else { rc.banks[bank_idx].json_close.view_of() }
+        _ => rc.banks[bank_idx].badreq_close.full_view()
+    }
+}
+
+// Per-connection state stored in a flat Vec<ConnSlot> indexed directly by fixed-file slot.
+// O(1) lookup, zero hashing, zero per-request heap allocation once carry/send_buf warm up.
+pub struct ConnSlot {
+    pub active: bool
+    pub closing: bool
+    pub close_pending: bool
+    pub peer_eof: bool
+    pub recv_armed: bool
+    pub need_recv_rearm: bool
+    pub send_failed: bool
+    pub delay_active: bool
+    pub pending_delay_ka: bool
+    pub pending_delay_head: bool
+    pub pending_delay_ms: u64
+    // Bit 0 = SEND CQE pending, Bit 1 = SEND_ZC NOTIF pending.
+    pub send_pending_mask: u8
+    // 0 or 1 when in-flight send points into RouterCache.banks[bank_ref]; 255 = conn.send_buf.
+    pub bank_ref: u8
+    pub static_kind: u8
+    pub send_off: u64
+    pub send_len: u64
+    pub gen: u64
+    pub carry: std.bytes.Bytes
+    pub send_buf: std.bytes.Bytes
+}
+
+pub fn ConnSlot.new() -> ConnSlot {
+    ConnSlot {
+        active: false
+        closing: false
+        close_pending: false
+        peer_eof: false
+        recv_armed: false
+        need_recv_rearm: false
+        send_failed: false
+        delay_active: false
+        pending_delay_ka: true
+        pending_delay_head: false
+        pending_delay_ms: 0
+        send_pending_mask: 0
+        bank_ref: STATIC_NONE
+        static_kind: STATIC_NONE
+        send_off: 0
+        send_len: 0
+        gen: 0
+        carry: std.bytes.Bytes.new()
+        send_buf: std.bytes.Bytes.new()
+    }
+}
+
+pub fn ConnSlot.reset_for_accept(mut c: ConnSlot) {
+    c.active = true
+    c.closing = false
+    c.close_pending = false
+    c.peer_eof = false
+    c.recv_armed = false
+    c.need_recv_rearm = false
+    c.send_failed = false
+    c.delay_active = false
+    c.pending_delay_ka = true
+    c.pending_delay_head = false
+    c.pending_delay_ms = 0
+    c.send_pending_mask = 0
+    c.bank_ref = STATIC_NONE
+    c.static_kind = STATIC_NONE
+    c.send_off = 0
+    c.send_len = 0
+    c.gen = (c.gen + 1) & 0x0FFFFFFF
+    if c.gen == 0 {
+        c.gen = 1
+    }
+    c.carry.clear()
+    c.send_buf.clear()
+}
+
+pub fn ConnSlot.reset_after_close(mut c: ConnSlot) {
+    c.active = false
+    c.closing = false
+    c.close_pending = false
+    c.peer_eof = false
+    c.recv_armed = false
+    c.need_recv_rearm = false
+    c.send_failed = false
+    c.delay_active = false
+    c.pending_delay_ka = true
+    c.pending_delay_head = false
+    c.pending_delay_ms = 0
+    c.send_pending_mask = 0
+    c.bank_ref = STATIC_NONE
+    c.static_kind = STATIC_NONE
+    c.send_off = 0
+    c.send_len = 0
+    c.carry.clear()
+    c.send_buf.clear()
+}
