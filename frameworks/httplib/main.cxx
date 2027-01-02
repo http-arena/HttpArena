@@ -339,7 +339,11 @@ namespace
                 }
                 resp.set_string_content(std::move(body), "application/octet-stream");
             });
-        http.router().set_static_mount_point("/static", std::string(static_dir));
+        server::mount_point_entry static_entry("/static", std::string(static_dir));
+        // 榜单 /data/static/ 预置了 .gz/.br 兄弟文件；不开启预压缩则每请求都走
+        // canonical + open/fstat + file_io（8 线程回退池），静态 profile 阻塞且堆积内存。
+        static_entry.set_precompressed(true);
+        http.router().set_static_mount_point(std::move(static_entry));
     }
 
     void
