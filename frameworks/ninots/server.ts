@@ -301,7 +301,6 @@ const SERVE_OPTIONS = {
   hostname: "0.0.0.0",
   reusePort: true,
   idleTimeout: 120,
-  maxRequestBodySize: 4 * 1024 * 1024,
 };
 
 /** CPUs the container may use: cpuset via availableParallelism(), quota via cgroup v2. @internal */

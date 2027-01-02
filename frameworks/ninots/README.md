@@ -47,8 +47,6 @@ No patches to the framework or runtime, and no CPU pinning. The settings that di
 - `idleTimeout: 120` instead of the default 10: keeps idle keep-alive connections open for the
   held-connection profile (the documented requirement is at least 5 seconds); same value used by
   other Bun entries.
-- `maxRequestBodySize: 4 MiB` instead of the default 1 MiB: the `/json` profile sends bodies up to
-  1 MiB, so the limit leaves margin above the contract size.
 - `reusePort: true` and one worker process per CPU: worker count comes at start from
   `os.availableParallelism()` (which follows the container's cpuset) capped by the cgroup v2
   `cpu.max` quota; every worker binds 8080/8081 with `SO_REUSEPORT`.
@@ -56,6 +54,13 @@ No patches to the framework or runtime, and no CPU pinning. The settings that di
 
 ## Framework-level notes
 
+- **Request body limit:** `maxRequestBodySize` is not overridden; `serve()` keeps its documented
+  1 MiB default, which covers the largest contract body (`/json`, up to 1 MiB).
+- **Completeness:** routing uses `defineRoutes()` with path parameters; the request comes from the
+  framework's `BunRequest` (params, headers, body); responses are declared with status, headers and
+  body (`Response`, `jsonResponse()`). The `middleware` axis is the framework's documented
+  `defineMiddleware()` pipeline; this entry registers only the route module through `.use(defineRoutes(routes))`
+  and does not call `defineMiddleware`.
 - **Query parameters** are read with the standard `URL` API (`new URL(request.url).searchParams`);
   `srdproject/http` exposes no query helper, and its own web-frameworks benchmark uses the same
   standard API. Path parameters come from Bun's native route parameters through `defineRoutes`
