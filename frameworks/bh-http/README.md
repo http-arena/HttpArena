@@ -24,7 +24,8 @@ without benchmark-trained PGO.
 
 ## Configuration and build settings
 
-This is the Standard entry. A separate Tuned entry may be submitted later.
+This is a 96-I/O-thread oversubscription experiment based on the v0.1.63
+epoll Standard control. Its classification is subject to maintainers’ review.
 - `CompressionConfig::level = 5` (the addon default; ISA-L level 1) for the
   `json-comp` middleware.
 - Framework and application use Release LTO/IPO, without PGO or the framework's
@@ -32,7 +33,8 @@ This is the Standard entry. A separate Tuned entry may be submitted later.
   and `coroutinesPerWorker = 2048` as deployment sizing for the workload.
   Both are explicit non-default settings, retained for operational viability;
   Standard classification of these settings is for maintainers to confirm.
-- One HTTP I/O thread per allowed logical CPU (`CpuPinPlan` in `main.cpp`),
+- Experimental oversubscription: two HTTP I/O threads on each primary logical CPU
+  and one on each distinct SMT sibling (`CpuPinPlan` in `main.cpp`),
   all HTTP/1.1 routes on `Dispatch::Inline`,
   JSON `Layout::Http` header-reserved responses and `/echo` via
   `Response::setOwnedBody(req.shareBody())`.
@@ -130,10 +132,10 @@ Vcpkg itself is pinned to release tag `2026.10.16` via `VCPKG_REF`.
   `0-31,64-95` = CCX 0–7 (**32 physical cores / 64 logical threads**); the
   other 32 physical cores (CCX 8–15, `32-63,96-127`) run the load generator.
   Within that server cpuset:
-  - **one HTTP I/O thread on every logical CPU** (`ioThreads` = 2 x physical
-    cores = 64: the 32 primary logical CPUs plus their 32 SMT siblings), so
-    inline routes — light or heavy — can use every physical core and its SMT
-    sibling;
+  - **96 HTTP I/O threads** (`ioThreads` = 3 x physical cores on this host:
+    two threads on each of the 32 primary logical CPUs plus one on each of
+    the 32 SMT siblings). This is an oversubscription experiment compared
+    with the 64-thread epoll control; all other settings are unchanged;
   - **Worker** threads (one per physical core, on the SMT siblings) remain to
     satisfy the per-CCX pool and BlockingIo validation and are parked for the
     subscribed routes; `BlockingIo` gets one helper per CCX, sharing the
@@ -142,10 +144,9 @@ Vcpkg itself is pinned to release tag `2026.10.16` via `VCPKG_REF`.
   - all counts (`ioThreads`, `workers`, `blockingIoThreads`) are derived from
     the container's allowed CPUs at startup, never hard-coded, and the plan
     degrades to one I/O + one Worker on the same CPU on non-SMT hosts.
-  - On the 12-thread dev VM (isolated cpusets, 3 physical cores per side)
-    this beat the previous "I/O primary + Worker SMT sibling" mirror plan on
-    both profiles: `baseline` 470K vs 301–351K req/s (+34–56%) and `json-comp`
-    47–54K vs 37.5–39.9K req/s (+25–44%).
+  - The previous 64-I/O configuration beat the primary-only mirror plan.
+    The 96-I/O configuration is unmeasured; classification and acceptance
+    of the experimental thread count require maintainers' review.
 - Body limits and socket options use framework defaults. The initial read buffer
   is explicitly set to 512 bytes (framework default: 1024 bytes including the
   reserved prefix) for memory sizing under high connection counts. Thread counts
