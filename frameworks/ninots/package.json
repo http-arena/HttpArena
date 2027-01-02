@@ -1,0 +1,11 @@
+{
+  "name": "ninots-httparena",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run server.ts"
+  },
+  "dependencies": {
+    "srdproject": "0.2.0"
+  }
+}

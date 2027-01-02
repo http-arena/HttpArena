@@ -1,0 +1,90 @@
+# ninots
+
+ninots (`srdproject`) is a Bun-native TypeScript web framework built on `Bun.serve({ routes })`.
+This entry implements the **HTTP/1.1 family** of the [HttpArena](https://http-arena.com/docs/)
+contract and the `h1` compliance route.
+
+## Stack
+
+- **Language:** TypeScript
+- **Runtime:** Bun 1.5.0 (`oven/bun:1.5.0`)
+- **Framework:** [ninots](https://github.com/joaovjo/srdproject), published on npm as
+  [`srdproject` 0.2.0](https://www.npmjs.com/package/srdproject) (MIT), pinned by the exact
+  version in `package.json` and by `bun.lock`
+- **Mode / type:** `standard` / `experimental`
+- **Source:** `server.ts` in this directory (`package.json` and `bun.lock` only pin the dependency)
+
+## Listeners
+
+| Port | Transport | Protocol | Profiles |
+|---|---|---|---|
+| 8080 | TCP | HTTP/1.1 | `baseline`, `limited-conn`, `uneven-con`, `async`, `latency-1m`, `latency-10k`, `connections-1m`, `json`, `json-comp` and `/spec` |
+| 8081 | TLS | HTTP/1.1 | `json-tls`, `static-tls`, `8gbit` |
+
+Both listeners share the same route table (`createHttpState()` + `defineRoutes()` + `serve()`).
+The TLS listener starts only when `/certs/server.crt` and `/certs/server.key` exist.
+
+## Endpoints
+
+| Endpoint | Method | Profiles | Description |
+|---|---|---|---|
+| `/baseline11` | GET, POST | `baseline`, `limited-conn`, `uneven-con`, `latency-1m`, `latency-10k`, `connections-1m` | Sums the integer values of the query parameters; POST also adds the integer body |
+| `/delay/{ms}` | GET | `async` | Waits `ms` milliseconds with `Bun.sleep` (a per-request asynchronous timer) and answers `ms` as text |
+| `/json/{count}?m={multiplier}` | GET | `json-comp`, `json-tls` | Reads `/data/dataset.json` at startup, returns `{items, count}` with `total = price * quantity * m`; compressed by the framework's `jsonResponse` |
+| `/json?k={k}` | POST | `json` | Parses the body with `request.json()`, reverses every array and rotates it right by `k`, answers `JSON.stringify` of the document; invalid JSON or non-object/array root gets 400 |
+| `/echo` | POST | `8gbit` | Echoes the request body byte for byte (`arrayBuffer()`, works with `Content-Length` and chunked framing, including an empty body) |
+| `/static/{name}` | GET | `static-tls` | Serves a file from `/data/static` read from disk on each request; picks the precompressed `.br`/`.gz` sibling on disk when the client accepts it; rejects names outside `[A-Za-z0-9._-]+` and `..` |
+| `/spec` | GET, HEAD, OPTIONS, POST | compliance `h1` | GET/HEAD `spec ok` (text/plain); OPTIONS with `Allow: GET, HEAD, POST, OPTIONS`; POST echoes the body (application/octet-stream) |
+| `/spec/headers` | GET, POST | compliance `h1` | One `Name: Value` line per received request header; POST reads and discards the body |
+
+## Settings and departures from the framework defaults
+
+No patches to the framework or runtime, and no CPU pinning. The settings that differ from the
+`srdproject` defaults are:
+
+- `hostname: "0.0.0.0"` instead of the default `127.0.0.1`: required by `connections-1m`, which
+  spreads its connections over 127.0.0.1-127.0.0.32; `serve()` documents `0.0.0.0` for containers.
+- `idleTimeout: 120` instead of the default 10: keeps idle keep-alive connections open for the
+  held-connection profile (the documented requirement is at least 5 seconds); same value used by
+  other Bun entries.
+- `maxRequestBodySize: 4 MiB` instead of the default 1 MiB: the `/json` profile sends bodies up to
+  1 MiB, so the limit leaves margin above the contract size.
+- `reusePort: true` and one worker process per CPU: worker count comes at start from
+  `os.availableParallelism()` (which follows the container's cpuset) capped by the cgroup v2
+  `cpu.max` quota; every worker binds 8080/8081 with `SO_REUSEPORT`.
+- `createLogger({ level: "error", sink: () => {} })`: request and error logging off.
+
+## Framework-level notes
+
+- **Query parameters** are read with the standard `URL` API (`new URL(request.url).searchParams`);
+  `srdproject/http` exposes no query helper, and its own web-frameworks benchmark uses the same
+  standard API. Path parameters come from Bun's native route parameters through `defineRoutes`
+  (`request.params`).
+- **JSON compression (`json-comp`)** is the framework's `jsonResponse(request, body)`; the entry
+  itself does not compress JSON and does not inspect `Accept-Encoding` on `/json/:count`.
+- **Static files (`static-tls`)**: `srdproject/http` 0.2.0 has no static file handler
+  (`fileSystemRoutes` is page routing), so `/static/:name` reads from `/data/static` on each
+  request and keeps nothing in memory. `Accept-Encoding` is read only there, to select a
+  precompressed `.br`/`.gz` file that already exists on disk (allowed by the static file rules).
+- **JSON (`json`)** is parsed with Bun's `request.json()` and serialized with `JSON.stringify`;
+  every response is computed from the request's own bytes.
+- **Families not entered:** HTTP/2, HTTP/3, WebSocket, gRPC, Gateway and Database. `srdproject`
+  0.2.0 serves HTTP/1.1 through `Bun.serve({ routes })` and exposes no HTTP/2, HTTP/3, WebSocket,
+  gRPC, template-engine or raw-SQL server API; the HTTP/1.1 family it enters is covered in full
+  (every scored profile plus the reference-only `uneven-con` and `static-tls`, and `spec: ["h1"]`).
+
+## Build and validate
+
+```bash
+# from a checkout of http-arena/HttpArena
+mkdir -p frameworks/ninots
+cp <this directory>/* frameworks/ninots/
+./scripts/validate.sh ninots
+```
+
+Validation run on 2027-01-02 (UTC) against HttpArena `04cf9b090f6e607ea2223d8c4aa1720701488d67`
+with Docker `29.10.2` / API `28.0.0`, Bun `1.5.0` and `openssl 3.5.10`:
+
+```
+=== Results: 106 passed, 0 failed ===
+```
