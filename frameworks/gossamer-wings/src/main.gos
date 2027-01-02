@@ -100,6 +100,43 @@ fn listing(items: Vec<Item>, input: Page) -> Result<Listing, HttpError> {
     Ok(Listing { items: priced, count })
 }
 
+// `v` with every array in it reversed, then rotated right by `k` places.
+// Only arrays and objects are looked into: `json::len` is `None` for the rest.
+fn reordered(v: json::Value, k: i64) -> json::Value {
+    if let Some(mut items) = json::as_array(v) {
+        let n = items.len()
+        for i in 0..n {
+            if json::len(items[i]).is_some() { items[i] = reordered(items[i], k) }
+        }
+        if n > 1 {
+            // Reversing and then turning right by `turn` is reversing each
+            // of the two parts where it lies.
+            let turn = k.rem_euclid(n)
+            items[0..turn].reverse()
+            items[turn..n].reverse()
+        }
+        return json::Value::Array(items)
+    }
+    let Some(members) = json::entries(v) else { return v }
+    let mut out = v
+    for (key, member) in members {
+        if json::len(member).is_some() { out = json::set(out, key, reordered(member, k)) }
+    }
+    out
+}
+
+// The body is the document itself, an array as often as an object, so it is
+// not read as typed input.
+fn reorder(r: http::Request, _ctx: Ctx) -> Result<http::Response, HttpError> {
+    let Some(k) = r.query_value("k").unwrap_or("").to_i64() else {
+        return Err(HttpError::bad_request("k: expected a whole number"))
+    }
+    let Ok(doc) = json::parse(r.body) else {
+        return Err(HttpError::bad_request("body: expected JSON"))
+    }
+    Ok(http::Response::json(200, json::encode(reordered(doc, k))?))
+}
+
 fn echo(r: http::Request, _ctx: Ctx) -> Result<http::Response, HttpError> {
     Ok(http::Response {
         status: 200, body: r.raw_body, content_type: "application/octet-stream"
@@ -118,6 +155,7 @@ fn app(items: Vec<Item>) -> wings::App {
                 |_r, input, _ctx|
                 respond_json::<Listing>(200, listing(items, input)?)
             )
+            urls::post("json", reorder)
             urls::post("echo", echo)
         ]
     }

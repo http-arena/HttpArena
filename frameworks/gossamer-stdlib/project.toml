@@ -1,0 +1,6 @@
+[project]
+id = "httparena.dev/gossamer-stdlib"
+version = "0.1.0"
+gossamer-version = "^v0.94.13"
+
+[dependencies]

@@ -454,6 +454,14 @@
     "engine": "Boost.Asio / Boost.Beast",
     "mode": "standard"
   },
+  "beast-baseline": {
+    "dir": "beast-baseline",
+    "description": "Minimal Boost.Beast HTTP/1.1 reference server on a single shared io_context with per-connection strand and C++20 coroutines. Control entry for isolating Beast/Asio cost from httplib on the same baseline11 workload.",
+    "repo": "",
+    "type": "experimental",
+    "engine": "Boost.Asio / Boost.Beast",
+    "mode": "standard"
+  },
   "beskar-websocket": {
     "dir": "beskar-websocket",
     "description": "High-performance WebSocket echo server built with Beskar.Networking.",
@@ -1391,9 +1399,16 @@
     "engine": "net/http",
     "mode": "tuned"
   },
+  "gossamer-stdlib": {
+    "dir": "gossamer-stdlib",
+    "description": "Gossamer's built-in HTTP server, std::http, with no framework.",
+    "repo": "https://github.com/gossamer-lang/gossamer",
+    "type": "engine",
+    "engine": "std::http"
+  },
   "gossamer-wings": {
     "dir": "gossamer-wings",
-    "description": "Gossamer Wings 0.2.1 on the Gossamer std::http server, compiled to a native binary. Routes and typed input through the Wings urls and views API, JSON through std serde, gzip through the std compress_gzip middleware, HTTPS on 8081 from the [tls] settings.",
+    "description": "Gossamer Wings 0.3.0 on the Gossamer std::http server, compiled to a native binary. Routes and typed input through the Wings urls and views API, JSON through std serde, gzip through the std compress_gzip middleware, HTTPS on 8081 from the [tls] settings.",
     "repo": "https://github.com/gossamer-lang/gossamer-wings",
     "type": "experimental",
     "engine": "std::http",

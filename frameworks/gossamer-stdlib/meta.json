@@ -1,0 +1,22 @@
+{
+  "display_name": "gossamer-stdlib",
+  "language": "Gossamer",
+  "type": "engine",
+  "engine": "std::http",
+  "description": "Gossamer's built-in HTTP server, std::http, with no framework.",
+  "repo": "https://github.com/gossamer-lang/gossamer",
+  "enabled": true,
+  "tests": [
+    "baseline",
+    "async",
+    "latency-1m",
+    "latency-10k",
+    "limited-conn",
+    "json",
+    "uneven-con",
+    "json-tls",
+    "8gbit",
+    "connections-1m"
+  ],
+  "maintainers": []
+}

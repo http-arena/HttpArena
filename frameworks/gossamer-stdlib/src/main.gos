@@ -1,0 +1,158 @@
+use {
+    std::{env, errors, fs, http, process, time}
+    std::encoding::json
+    std::tls
+}
+
+struct Rating {
+    score: i64
+    count: i64
+}
+
+struct Item {
+    id: i64
+    name: String
+    category: String
+    price: i64
+    quantity: i64
+    active: bool
+    tags: Vec<String>
+    rating: Rating
+}
+
+struct Priced {
+    id: i64
+    name: String
+    category: String
+    price: i64
+    quantity: i64
+    active: bool
+    tags: Vec<String>
+    rating: Rating
+    total: i64
+}
+
+struct Listing {
+    items: Vec<Priced>
+    count: i64
+}
+
+fn dataset() -> Result<Vec<Item>, errors::Error> {
+    let path = env::var("DATASET_PATH").unwrap_or("/data/dataset.json")
+    let text = fs::read_to_string(path).map_err(|e| errors::wrap(e, f"reading {path}"))?
+    json::decode::<Vec<Item>>(text).map_err(|e| errors::wrap(e, f"decoding {path}"))
+}
+
+// The whole number the query names `name`, or `default` without one.
+fn number(r: http::Request, name: String, default: i64) -> i64 {
+    r.query_value(name).unwrap_or("").to_i64().unwrap_or(default)
+}
+
+fn sum(r: http::Request) -> http::Response {
+    let extra = if r.method == "POST" { r.body.trim().to_i64().unwrap_or(0) } else { 0 }
+    http::Response::text(200, f"{number(r, "a", 0) + number(r, "b", 0) + extra}")
+}
+
+fn delay(ms: String) -> http::Response {
+    let Some(ms) = ms.to_i64() else {
+        return http::Response::text(400, "ms: expected a whole number")
+    }
+    if ms < 0 { return http::Response::text(400, "ms: must not be negative") }
+    if ms > 0 { time::sleep(time::Duration::from_millis(ms)) }
+    http::Response::text(200, f"{ms}")
+}
+
+// `v` with every array in it reversed, then rotated right by `k` places.
+// Only arrays and objects are looked into: `json::len` is `None` for the rest.
+fn reordered(v: json::Value, k: i64) -> json::Value {
+    if let Some(mut items) = json::as_array(v) {
+        let n = items.len()
+        for i in 0..n {
+            if json::len(items[i]).is_some() { items[i] = reordered(items[i], k) }
+        }
+        if n > 1 {
+            // Reversing and then turning right by `turn` is reversing each
+            // of the two parts where it lies.
+            let turn = k.rem_euclid(n)
+            items[0..turn].reverse()
+            items[turn..n].reverse()
+        }
+        return json::Value::Array(items)
+    }
+    let Some(members) = json::entries(v) else { return v }
+    let mut out = v
+    for (key, member) in members {
+        if json::len(member).is_some() { out = json::set(out, key, reordered(member, k)) }
+    }
+    out
+}
+
+fn reorder(r: http::Request) -> Result<http::Response, errors::Error> {
+    let Some(k) = r.query_value("k").unwrap_or("").to_i64() else {
+        return Ok(http::Response::text(400, "k: expected a whole number"))
+    }
+    let Ok(doc) = json::parse(r.body) else {
+        return Ok(http::Response::text(400, "body: expected JSON"))
+    }
+    Ok(http::Response::json(200, json::encode(reordered(doc, k))?))
+}
+
+struct App {
+    items: Frozen<Vec<Item>>
+
+    fn listing(&self, r: http::Request, count: String) -> Result<http::Response, errors::Error> {
+        let Some(count) = count.to_i64() else {
+            return Ok(http::Response::text(400, "count: expected a whole number"))
+        }
+        if count < 0 { return Ok(http::Response::text(400, "count: must not be negative")) }
+        let count = count.min(self.items.len())
+        let m = number(r, "m", 1)
+        let items = self.items.iter().take(count).map(|it| Priced {
+            id: it.id
+            name: it.name
+            category: it.category
+            price: it.price
+            quantity: it.quantity
+            active: it.active
+            tags: it.tags
+            rating: it.rating
+            total: it.price * it.quantity * m
+        }).collect()
+        Ok(http::Response::json(200, json::encode(Listing { items, count })?))
+    }
+}
+
+impl http::Handler for App {
+    fn serve(&self, r: http::Request) -> Result<http::Response, errors::Error> {
+        let path = r.path
+        if path == "/baseline11" { return Ok(sum(r)) }
+        if let Some(ms) = path.strip_prefix("/delay/") { return Ok(delay(ms)) }
+        if let Some(count) = path.strip_prefix("/json/") { return self.listing(r, count) }
+        if path == "/json" && r.method == "POST" { return reorder(r) }
+        if path == "/echo" && r.method == "POST" {
+            return Ok(http::Response {
+                status: 200, body: r.raw_body, content_type: "application/octet-stream"
+            })
+        }
+        Ok(http::Response::text(404, "not found"))
+    }
+}
+
+fn run() -> Result<(), errors::Error> {
+    let app = App { items: Frozen::new(dataset()?) }
+    let certs = env::var("CERTS_PATH").unwrap_or("/certs")
+    let cert = fs::read_to_string(f"{certs}/server.crt")?
+    let key = fs::read_to_string(f"{certs}/server.key")?
+    let server = http::Server::new()
+    server.listen("0.0.0.0:8080")?
+    server.listen_tls("0.0.0.0:8081", tls::ServerConfig::new(cert, key)?)?
+    server.serve(app)?
+    Ok(())
+}
+
+fn main() {
+    if let Err(e) = run() {
+        eprintln(f"{e}")
+        process::exit(1)
+    }
+}

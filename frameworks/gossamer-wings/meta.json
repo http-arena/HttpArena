@@ -10,7 +10,7 @@
     "response": true
   },
   "engine": "std::http",
-  "description": "Gossamer Wings 0.2.1 on the Gossamer std::http server, compiled to a native binary. Routes and typed input through the Wings urls and views API, JSON through std serde, gzip through the std compress_gzip middleware, HTTPS on 8081 from the [tls] settings.",
+  "description": "Gossamer Wings 0.3.0 on the Gossamer std::http server, compiled to a native binary. Routes and typed input through the Wings urls and views API, JSON through std serde, gzip through the std compress_gzip middleware, HTTPS on 8081 from the [tls] settings.",
   "repo": "https://github.com/gossamer-lang/gossamer-wings",
   "enabled": true,
   "tests": [
@@ -19,10 +19,12 @@
     "latency-1m",
     "latency-10k",
     "limited-conn",
+    "json",
     "uneven-con",
     "json-tls",
     "json-comp",
-    "8gbit"
+    "8gbit",
+    "connections-1m"
   ],
   "maintainers": []
 }

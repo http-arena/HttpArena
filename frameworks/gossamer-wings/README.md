@@ -1,13 +1,13 @@
 # gossamer-wings
 
-[Gossamer Wings](https://github.com/gossamer-lang/gossamer-wings) 0.2.1 on the
+[Gossamer Wings](https://github.com/gossamer-lang/gossamer-wings) 0.3.0 on the
 [Gossamer](https://github.com/gossamer-lang/gossamer) `std::http` server,
 compiled to a native binary with `gos build --release`.
 
 ## Stack
 
-- **Language:** Gossamer 0.94.4
-- **Framework:** Gossamer Wings 0.2.1
+- **Language:** Gossamer 0.94.13
+- **Framework:** Gossamer Wings 0.3.0
 - **Build:** Multi-stage, `debian:bookworm-slim` runtime
 
 ## Endpoints
@@ -18,6 +18,7 @@ compiled to a native binary with `gos build --release`.
 | `/baseline11` | GET | Sums query parameter values |
 | `/baseline11` | POST | Sums query parameters + request body |
 | `/json/{count}?m=N` | GET | First `count` dataset items with `total = price * quantity * m` |
+| `/json?k=N` | POST | The posted JSON document with every array reversed and rotated right by `k` |
 | `/echo` | POST | Returns the request body back verbatim |
 
 ## Notes

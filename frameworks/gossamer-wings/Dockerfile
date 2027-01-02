@@ -1,6 +1,6 @@
 FROM rust:1.95-bookworm AS build
-ARG GOSSAMER_VERSION=v0.94.4
-ARG LLVM_VERSION=19
+ARG GOSSAMER_VERSION=v0.94.13
+ARG LLVM_VERSION=22
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl gnupg git \
     && curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm.gpg \
     && echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/bookworm/ llvm-toolchain-bookworm-${LLVM_VERSION} main" > /etc/apt/sources.list.d/llvm.list \
