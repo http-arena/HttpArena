@@ -1,5 +1,12 @@
 #include <cnetmod/config.hpp>
 #include <cnetmod/json.hpp>
+#include <simdjson.h>
+#include <csignal>
+#if defined(__AVX2__)
+#include <immintrin.h>
+#elif defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 #ifdef __linux__
 #include <sched.h>
 #endif
@@ -8,15 +15,18 @@ import std;
 import cnetmod.core.log;
 import cnetmod.core.net_init;
 import cnetmod.core.ssl;
+import cnetmod.coro.cancel;
 import cnetmod.coro.spawn;
 import cnetmod.coro.task;
 import cnetmod.coro.timer;
+import cnetmod.executor.async_op;
 import cnetmod.executor.pool;
 import cnetmod.io.io_context;
 import cnetmod.json;
 import cnetmod.protocol.grpc;
 import cnetmod.protocol.http;
 import cnetmod.protocol.http.middleware.compress;
+import cnetmod.protocol.http.static_files;
 import cnetmod.protocol.postgresql;
 import cnetmod.protocol.redis;
 import cnetmod.protocol.websocket;
@@ -71,6 +81,50 @@ struct item_view_list {
   std::span<const item_view> items;
   std::size_t count{};
 };
+
+template <typename Builder>
+void tag_invoke(simdjson::serialize_tag, Builder &out,
+                const rating &value) {
+  out.start_object();
+  out.append_key_value("score", value.score);
+  out.append_comma();
+  out.append_key_value("count", value.count);
+  out.end_object();
+}
+
+template <typename Builder>
+void tag_invoke(simdjson::serialize_tag, Builder &out,
+                const item_view &value) {
+  out.start_object();
+  out.append_key_value("id", value.id);
+  out.append_comma();
+  out.append_key_value("name", value.name);
+  out.append_comma();
+  out.append_key_value("category", value.category);
+  out.append_comma();
+  out.append_key_value("price", value.price);
+  out.append_comma();
+  out.append_key_value("quantity", value.quantity);
+  out.append_comma();
+  out.append_key_value("active", value.active);
+  out.append_comma();
+  out.append_key_value("tags", value.tags);
+  out.append_comma();
+  out.append_key_value("rating", value.rating_value);
+  out.append_comma();
+  out.append_key_value("total", value.total);
+  out.end_object();
+}
+
+template <typename Builder>
+void tag_invoke(simdjson::serialize_tag, Builder &out,
+                const item_view_list &value) {
+  out.start_object();
+  out.append_key_value("items", value.items);
+  out.append_comma();
+  out.append_key_value("count", value.count);
+  out.end_object();
+}
 
 // One /async-db row, borrowed from the query result: the text columns are
 // views and the jsonb tags column is embedded as Postgres rendered it.
@@ -128,26 +182,6 @@ template <> struct cnetmod::json::document_traits<arena::item> {
 CNETMOD_JSON(arena::item_list, CNETMOD_JSON_FIELD(items),
              CNETMOD_JSON_FIELD(count))
 
-template <> struct cnetmod::json::document_traits<arena::item_view> {
-  using _cnetmod_json_type = arena::item_view;
-
-  static constexpr auto fields() {
-    return std::tuple{
-        cnetmod::json::field("id", &_cnetmod_json_type::id),
-        cnetmod::json::field("name", &_cnetmod_json_type::name),
-        cnetmod::json::field("category", &_cnetmod_json_type::category),
-        cnetmod::json::field("price", &_cnetmod_json_type::price),
-        cnetmod::json::field("quantity", &_cnetmod_json_type::quantity),
-        cnetmod::json::field("active", &_cnetmod_json_type::active),
-        cnetmod::json::field("tags", &_cnetmod_json_type::tags),
-        cnetmod::json::field("rating", &_cnetmod_json_type::rating_value),
-        cnetmod::json::field("total", &_cnetmod_json_type::total)};
-  }
-};
-
-CNETMOD_JSON(arena::item_view_list, CNETMOD_JSON_FIELD(items),
-             CNETMOD_JSON_FIELD(count))
-
 template <> struct cnetmod::json::document_traits<arena::database_item> {
   using _cnetmod_json_type = arena::database_item;
 
@@ -177,10 +211,30 @@ namespace {
 
 [[nodiscard]] auto parse_integer(std::string_view text) noexcept
     -> std::int64_t {
-  std::int64_t value{};
-  const auto [end, error] =
-      std::from_chars(text.data(), text.data() + text.size(), value);
-  return error == std::errc{} && end == text.data() + text.size() ? value : 0;
+  if (text.empty())
+    return 0;
+  const char *p = text.data();
+  const char *const end = p + text.size();
+  bool neg = false;
+  if (*p == '-') {
+    neg = true;
+    ++p;
+    if (p == end)
+      return 0;
+  }
+  const std::uint64_t limit =
+      neg ? (static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()) + 1ULL)
+          : static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
+  std::uint64_t acc = 0;
+  while (p < end) {
+    const unsigned d = static_cast<unsigned char>(*p - '0');
+    if (d > 9U || acc > (limit - d) / 10U)
+      return 0;
+    acc = acc * 10U + d;
+    ++p;
+  }
+  return neg ? static_cast<std::int64_t>(0ULL - acc)
+             : static_cast<std::int64_t>(acc);
 }
 
 [[nodiscard]] auto sum_query(std::string_view query) noexcept -> std::int64_t {
@@ -294,8 +348,9 @@ public:
     for (auto *worker : workers) {
       pg::connection_pool_options options;
       options.connection = *connection;
-      options.minimum_connections = 1;
+      options.minimum_connections = per_worker;
       options.maximum_connections = per_worker;
+      options.max_pipeline_batch = 16U;
       options.acquire_timeout = std::chrono::milliseconds{5000};
       shards_.push_back({worker, std::make_unique<pg::connection_pool>(
                                      *worker, std::move(options))});
@@ -304,9 +359,19 @@ public:
 
   [[nodiscard]] auto for_context(cn::io_context &context) noexcept
       -> pg::connection_pool * {
-    for (auto &shard : shards_)
-      if (shard.context == &context)
-        return shard.pool.get();
+    thread_local const postgres_shards *cached_owner = nullptr;
+    thread_local cn::io_context *cached_ctx = nullptr;
+    thread_local pg::connection_pool *cached_pool = nullptr;
+    if (cached_owner == this && cached_ctx == &context)
+      return cached_pool;
+    for (auto &shard : shards_) {
+      if (shard.context == &context) {
+        cached_owner = this;
+        cached_ctx = &context;
+        cached_pool = shard.pool.get();
+        return cached_pool;
+      }
+    }
     return nullptr;
   }
 
@@ -478,6 +543,137 @@ void respond_database_result(http::request_context &request,
   respond_json(request, output);
 }
 
+struct pooled_string_arena {
+  std::string buf;
+
+  explicit pooled_string_arena(std::size_t initial_cap = 32768U) {
+    auto &pool = free_list();
+    if (!pool.empty()) {
+      buf = std::move(pool.back());
+      pool.pop_back();
+      buf.clear();
+    } else {
+      buf.reserve(initial_cap);
+    }
+  }
+
+  ~pooled_string_arena() {
+    auto &pool = free_list();
+    if (pool.size() < 64U && buf.capacity() <= 262144U) {
+      buf.clear();
+      pool.push_back(std::move(buf));
+    }
+  }
+
+  pooled_string_arena(const pooled_string_arena &) = delete;
+  auto operator=(const pooled_string_arena &) -> pooled_string_arena & = delete;
+
+  struct span_ref {
+    std::uint32_t offset{};
+    std::uint32_t length{};
+  };
+
+  auto append(std::string_view sv) -> span_ref {
+    const auto off = static_cast<std::uint32_t>(buf.size());
+    buf.append(sv.data(), sv.size());
+    return {off, static_cast<std::uint32_t>(sv.size())};
+  }
+
+  [[nodiscard]] auto view(span_ref ref) const noexcept -> std::string_view {
+    return std::string_view{buf.data() + ref.offset, ref.length};
+  }
+
+private:
+  static auto free_list() -> std::vector<std::string> & {
+    thread_local std::vector<std::string> list;
+    return list;
+  }
+};
+
+inline void append_int64(std::string &out, std::int64_t value) {
+  char buf[32];
+  const auto [end, ec] = std::to_chars(buf, buf + sizeof(buf), value);
+  if (ec == std::errc{})
+    out.append(buf, static_cast<std::size_t>(end - buf));
+}
+
+inline void append_json_escaped(std::string &out, std::string_view text) {
+  out.push_back('"');
+  const char *p = text.data();
+  const std::size_t n = text.size();
+  std::size_t start = 0;
+  std::size_t i = 0;
+#if defined(__SSE2__)
+  const __m128i v_quote = _mm_set1_epi8('"');
+  const __m128i v_bslash = _mm_set1_epi8('\\');
+  const __m128i v_ctrl = _mm_set1_epi8(0x1f);
+  const __m128i v_neg1 = _mm_set1_epi8(-1);
+#endif
+  while (i < n) {
+#if defined(__SSE2__)
+    while (i + 16U <= n) {
+      const __m128i chunk =
+          _mm_loadu_si128(reinterpret_cast<const __m128i *>(p + i));
+      const __m128i eq_q = _mm_cmpeq_epi8(chunk, v_quote);
+      const __m128i eq_b = _mm_cmpeq_epi8(chunk, v_bslash);
+      // Unsigned <= 0x1f: signed (chunk >= 0 && chunk <= 0x1f)
+      const __m128i le_ctrl = _mm_andnot_si128(
+          _mm_cmpgt_epi8(chunk, v_ctrl), _mm_cmpgt_epi8(chunk, v_neg1));
+      const int mask =
+          _mm_movemask_epi8(_mm_or_si128(_mm_or_si128(eq_q, eq_b), le_ctrl));
+      if (mask != 0) {
+        i += static_cast<std::size_t>(std::countr_zero(static_cast<unsigned>(mask)));
+        break;
+      }
+      i += 16U;
+    }
+    if (i >= n)
+      break;
+#endif
+    const auto c = static_cast<unsigned char>(p[i]);
+    if (c >= 0x20U && c != '"' && c != '\\') {
+      ++i;
+      continue;
+    }
+    if (i > start)
+      out.append(p + start, i - start);
+    switch (c) {
+    case '"':
+      out.append("\\\"", 2U);
+      break;
+    case '\\':
+      out.append("\\\\", 2U);
+      break;
+    case '\b':
+      out.append("\\b", 2U);
+      break;
+    case '\f':
+      out.append("\\f", 2U);
+      break;
+    case '\n':
+      out.append("\\n", 2U);
+      break;
+    case '\r':
+      out.append("\\r", 2U);
+      break;
+    case '\t':
+      out.append("\\t", 2U);
+      break;
+    default: {
+      constexpr char hex[] = "0123456789abcdef";
+      char esc[6] = {'\\', 'u', '0', '0', hex[(c >> 4U) & 0xFU], hex[c & 0xFU]};
+      out.append(esc, 6U);
+      break;
+    }
+    }
+    ++i;
+    start = i;
+  }
+  if (start < n)
+    out.append(p + start, n - start);
+  out.push_back('"');
+}
+
 auto async_database(http::request_context &request, postgres_shards &database)
     -> cn::task<void> {
   auto *pool = database.for_context(request.io_ctx());
@@ -492,43 +688,366 @@ auto async_database(http::request_context &request, postgres_shards &database)
       std::clamp(query_integer(request.query_string(), "limit", 50),
                  std::int64_t{1}, std::int64_t{50});
 
-  auto lease = co_await pool->acquire();
-  if (!lease) {
-    respond_database_result(request);
-    co_return;
-  }
+  struct raw_item {
+    std::int64_t id{};
+    pooled_string_arena::span_ref name{};
+    pooled_string_arena::span_ref category{};
+    std::int64_t price{};
+    std::int64_t quantity{};
+    bool active{};
+    pooled_string_arena::span_ref tags{};
+    std::int64_t score{};
+    std::int64_t rating_count{};
+  };
 
-  auto result = co_await lease->get().execute(pg::with_params(
-      "SELECT id, name, category, price, quantity, active, tags, "
-      "rating_score, rating_count FROM items "
-      "WHERE price BETWEEN $1 AND $2 LIMIT $3",
-      {pg::param_value::from_int(minimum), pg::param_value::from_int(maximum),
-       pg::param_value::from_int(limit)}));
-  if (result.is_err()) {
-    lease->discard();
-    respond_database_result(request);
-    co_return;
-  }
-
-  // LIMIT is clamped to 50, so the rows fit a fixed buffer.
-  std::array<arena::database_item, 50> items{};
+  pooled_string_arena arena{16384U};
+  std::array<raw_item, 50> raw_items{};
   std::size_t count = 0;
-  for (const auto &row : result.rows) {
-    if (row.size() != 9 || count == items.size())
-      continue;
-    items[count++] = {.id = row[0].get_int64(),
-                      .name = row[1].get_string(),
-                      .category = row[2].get_string(),
-                      .price = row[3].get_int64(),
-                      .quantity = row[4].get_int64(),
-                      .active = row[5].get_int64() != 0,
-                      // jsonb text from the server is always valid JSON.
-                      .tags = {row[6].get_string()},
-                      .rating_value = {.score = row[7].get_int64(),
-                                       .count = row[8].get_int64()}};
+
+  auto on_row = [&](pg::raw_row_view row) {
+    if (row.size() != 9U || count == raw_items.size())
+      return;
+    raw_items[count++] = {
+        .id = row[0] ? parse_integer(*row[0]) : 0,
+        .name = row[1] ? arena.append(*row[1]) : pooled_string_arena::span_ref{},
+        .category =
+            row[2] ? arena.append(*row[2]) : pooled_string_arena::span_ref{},
+        .price = row[3] ? parse_integer(*row[3]) : 0,
+        .quantity = row[4] ? parse_integer(*row[4]) : 0,
+        .active = row[5] && (*row[5] == "t" || *row[5] == "1"),
+        .tags = row[6] ? arena.append(*row[6]) : pooled_string_arena::span_ref{},
+        .score = row[7] ? parse_integer(*row[7]) : 0,
+        .rating_count = row[8] ? parse_integer(*row[8]) : 0};
+  };
+
+  auto result = co_await pool->execute_each(
+      pg::with_params(
+          "SELECT id, name, category, price, quantity, active, tags, "
+          "rating_score, rating_count FROM items "
+          "WHERE price BETWEEN $1 AND $2 LIMIT $3",
+          {pg::param_value::from_int(minimum),
+           pg::param_value::from_int(maximum),
+           pg::param_value::from_int(limit)}),
+      on_row);
+  if (result.is_err()) {
+    request.text(http::status::service_unavailable, "database query failed");
+    co_return;
   }
-  respond_database_result(
-      request, {.items = std::span{items}.first(count), .count = count});
+
+  request.resp()
+      .set_status(http::status::ok)
+      .set_content_type("application/json; charset=utf-8");
+  (void)request.resp().generate_body(
+      [&](std::string &out) -> std::expected<void, std::error_code> {
+        out.reserve(count * 192U + 64U);
+        out.append("{\"items\":[", 10U);
+        for (std::size_t i = 0; i < count; ++i) {
+          if (i != 0U)
+            out.push_back(',');
+          const auto &r = raw_items[i];
+          out.append("{\"id\":", 6U);
+          append_int64(out, r.id);
+          out.append(",\"name\":", 8U);
+          append_json_escaped(out, arena.view(r.name));
+          out.append(",\"category\":", 12U);
+          append_json_escaped(out, arena.view(r.category));
+          out.append(",\"price\":", 9U);
+          append_int64(out, r.price);
+          out.append(",\"quantity\":", 12U);
+          append_int64(out, r.quantity);
+          out.append(r.active ? ",\"active\":true,\"tags\":"
+                              : ",\"active\":false,\"tags\":");
+          const auto tags_sv = arena.view(r.tags);
+          out.append(tags_sv.empty() ? std::string_view{"[]"} : tags_sv);
+          out.append(",\"rating\":{\"score\":", 20U);
+          append_int64(out, r.score);
+          out.append(",\"count\":", 9U);
+          append_int64(out, r.rating_count);
+          out.append("}}", 2U);
+        }
+        out.append("],\"count\":", 10U);
+        append_int64(out, static_cast<std::int64_t>(count));
+        out.push_back('}');
+        return {};
+      });
+}
+
+void append_html_escaped(std::string &out, std::string_view text) {
+  const char *p = text.data();
+  const std::size_t n = text.size();
+  std::size_t start = 0;
+  std::size_t i = 0;
+#if defined(__SSE2__)
+  const __m128i v_amp = _mm_set1_epi8('&');
+  const __m128i v_lt = _mm_set1_epi8('<');
+  const __m128i v_gt = _mm_set1_epi8('>');
+  const __m128i v_quot = _mm_set1_epi8('"');
+  const __m128i v_apos = _mm_set1_epi8('\'');
+#endif
+  while (i < n) {
+#if defined(__SSE2__)
+    while (i + 16U <= n) {
+      const __m128i chunk =
+          _mm_loadu_si128(reinterpret_cast<const __m128i *>(p + i));
+      const __m128i m1 =
+          _mm_or_si128(_mm_cmpeq_epi8(chunk, v_amp), _mm_cmpeq_epi8(chunk, v_lt));
+      const __m128i m2 =
+          _mm_or_si128(_mm_cmpeq_epi8(chunk, v_gt), _mm_cmpeq_epi8(chunk, v_quot));
+      const __m128i m3 = _mm_cmpeq_epi8(chunk, v_apos);
+      const int mask = _mm_movemask_epi8(_mm_or_si128(_mm_or_si128(m1, m2), m3));
+      if (mask != 0) {
+        i += static_cast<std::size_t>(std::countr_zero(static_cast<unsigned>(mask)));
+        break;
+      }
+      i += 16U;
+    }
+    if (i >= n)
+      break;
+#endif
+    std::string_view replacement;
+    switch (p[i]) {
+    case '&':
+      replacement = "&amp;";
+      break;
+    case '<':
+      replacement = "&lt;";
+      break;
+    case '>':
+      replacement = "&gt;";
+      break;
+    case '"':
+      replacement = "&quot;";
+      break;
+    case '\'':
+      replacement = "&#x27;";
+      break;
+    default:
+      ++i;
+      continue;
+    }
+    if (i > start)
+      out.append(p + start, i - start);
+    out.append(replacement);
+    ++i;
+    start = i;
+  }
+  if (start < n)
+    out.append(p + start, n - start);
+}
+
+struct pooled_fortune_refs {
+  using entry_t = std::pair<std::int64_t, pooled_string_arena::span_ref>;
+  std::vector<entry_t> vec;
+
+  pooled_fortune_refs() {
+    auto &pool = free_list();
+    if (!pool.empty()) {
+      vec = std::move(pool.back());
+      pool.pop_back();
+      vec.clear();
+    } else {
+      vec.reserve(64U);
+    }
+  }
+
+  ~pooled_fortune_refs() {
+    auto &pool = free_list();
+    if (pool.size() < 64U && vec.capacity() <= 1024U) {
+      vec.clear();
+      pool.push_back(std::move(vec));
+    }
+  }
+
+  pooled_fortune_refs(const pooled_fortune_refs &) = delete;
+  auto operator=(const pooled_fortune_refs &) -> pooled_fortune_refs & = delete;
+
+private:
+  static auto free_list() -> std::vector<std::vector<entry_t>> & {
+    thread_local std::vector<std::vector<entry_t>> list;
+    return list;
+  }
+};
+
+[[nodiscard]] inline auto write_int64_raw(char *w, std::int64_t value) noexcept
+    -> char * {
+  const auto [end, ec] = std::to_chars(w, w + 32, value);
+  return ec == std::errc{} ? end : w;
+}
+
+[[nodiscard]] inline auto write_html_escaped_raw(char *w,
+                                                 std::string_view text) noexcept
+    -> char * {
+  const char *p = text.data();
+  const std::size_t n = text.size();
+  std::size_t start = 0;
+  std::size_t i = 0;
+#if defined(__AVX2__)
+  const __m256i v_amp256 = _mm256_set1_epi8('&');
+  const __m256i v_lt256 = _mm256_set1_epi8('<');
+  const __m256i v_gt256 = _mm256_set1_epi8('>');
+  const __m256i v_quot256 = _mm256_set1_epi8('"');
+  const __m256i v_apos256 = _mm256_set1_epi8('\'');
+#endif
+#if defined(__SSE2__)
+  const __m128i v_amp = _mm_set1_epi8('&');
+  const __m128i v_lt = _mm_set1_epi8('<');
+  const __m128i v_gt = _mm_set1_epi8('>');
+  const __m128i v_quot = _mm_set1_epi8('"');
+  const __m128i v_apos = _mm_set1_epi8('\'');
+#endif
+  while (i < n) {
+#if defined(__AVX2__)
+    while (i + 32U <= n) {
+      const __m256i chunk =
+          _mm256_loadu_si256(reinterpret_cast<const __m256i *>(p + i));
+      const __m256i m1 = _mm256_or_si256(_mm256_cmpeq_epi8(chunk, v_amp256),
+                                         _mm256_cmpeq_epi8(chunk, v_lt256));
+      const __m256i m2 = _mm256_or_si256(_mm256_cmpeq_epi8(chunk, v_gt256),
+                                         _mm256_cmpeq_epi8(chunk, v_quot256));
+      const __m256i m3 = _mm256_cmpeq_epi8(chunk, v_apos256);
+      const unsigned mask = static_cast<unsigned>(
+          _mm256_movemask_epi8(_mm256_or_si256(_mm256_or_si256(m1, m2), m3)));
+      if (mask != 0U) {
+        i += static_cast<std::size_t>(std::countr_zero(mask));
+        break;
+      }
+      i += 32U;
+    }
+    if (i >= n)
+      break;
+#endif
+#if defined(__SSE2__)
+    while (i + 16U <= n) {
+      const __m128i chunk =
+          _mm_loadu_si128(reinterpret_cast<const __m128i *>(p + i));
+      const __m128i m1 =
+          _mm_or_si128(_mm_cmpeq_epi8(chunk, v_amp), _mm_cmpeq_epi8(chunk, v_lt));
+      const __m128i m2 =
+          _mm_or_si128(_mm_cmpeq_epi8(chunk, v_gt), _mm_cmpeq_epi8(chunk, v_quot));
+      const __m128i m3 = _mm_cmpeq_epi8(chunk, v_apos);
+      const unsigned mask = static_cast<unsigned>(
+          _mm_movemask_epi8(_mm_or_si128(_mm_or_si128(m1, m2), m3)));
+      if (mask != 0U) {
+        i += static_cast<std::size_t>(std::countr_zero(mask));
+        break;
+      }
+      i += 16U;
+    }
+    if (i >= n)
+      break;
+#endif
+    const char *rep = nullptr;
+    std::size_t rep_len = 0;
+    switch (p[i]) {
+    case '&':
+      rep = "&amp;";
+      rep_len = 5U;
+      break;
+    case '<':
+      rep = "&lt;";
+      rep_len = 4U;
+      break;
+    case '>':
+      rep = "&gt;";
+      rep_len = 4U;
+      break;
+    case '"':
+      rep = "&quot;";
+      rep_len = 6U;
+      break;
+    case '\'':
+      rep = "&#x27;";
+      rep_len = 6U;
+      break;
+    default:
+      ++i;
+      continue;
+    }
+    if (i > start) {
+      std::memcpy(w, p + start, i - start);
+      w += (i - start);
+    }
+    std::memcpy(w, rep, rep_len);
+    w += rep_len;
+    ++i;
+    start = i;
+  }
+  if (start < n) {
+    std::memcpy(w, p + start, n - start);
+    w += (n - start);
+  }
+  return w;
+}
+
+auto fortunes_handler(http::request_context &request, postgres_shards &database)
+    -> cn::task<void> {
+  auto *pool = database.for_context(request.io_ctx());
+  if (pool == nullptr) {
+    request.text(http::status::service_unavailable, "database unavailable");
+    co_return;
+  }
+
+  pooled_string_arena arena{8192U};
+  pooled_fortune_refs refs_guard;
+  auto &refs = refs_guard.vec;
+  std::size_t total_msg_bytes = 0U;
+
+  auto on_row = [&](pg::raw_row_view row) {
+    if (row.size() < 2U || !row[0] || !row[1])
+      return;
+    total_msg_bytes += row[1]->size();
+    refs.emplace_back(parse_integer(*row[0]), arena.append(*row[1]));
+  };
+
+  auto result =
+      co_await pool->execute_each("SELECT id, message FROM fortune", on_row);
+  if (result.is_err()) {
+    request.text(http::status::internal_server_error, "database query failed");
+    co_return;
+  }
+
+  constexpr std::string_view extra_msg =
+      "Additional fortune added at request time.";
+  total_msg_bytes += extra_msg.size();
+  refs.emplace_back(0, arena.append(extra_msg));
+
+  std::ranges::sort(refs, [&](const auto &lhs, const auto &rhs) noexcept {
+    return arena.view(lhs.second) < arena.view(rhs.second);
+  });
+
+  request.resp()
+      .set_status(http::status::ok)
+      .set_content_type("text/html; charset=utf-8");
+  (void)request.resp().generate_body(
+      [&](std::string &html) -> std::expected<void, std::error_code> {
+        constexpr std::string_view kPrefix =
+            "<!DOCTYPE html><html><head><title>Fortunes</title></head>"
+            "<body><table><tr><th>id</th><th>message</th></tr>";
+        constexpr std::string_view kSuffix = "</table></body></html>";
+        const std::size_t max_bytes =
+            kPrefix.size() + kSuffix.size() + refs.size() * 64U +
+            total_msg_bytes * 6U;
+        html.resize_and_overwrite(
+            max_bytes, [&](char *dst, std::size_t) noexcept -> std::size_t {
+              char *w = dst;
+              std::memcpy(w, kPrefix.data(), kPrefix.size());
+              w += kPrefix.size();
+              for (const auto &[id, ref] : refs) {
+                std::memcpy(w, "<tr><td>", 8U);
+                w += 8U;
+                w = write_int64_raw(w, id);
+                std::memcpy(w, "</td><td>", 9U);
+                w += 9U;
+                w = write_html_escaped_raw(w, arena.view(ref));
+                std::memcpy(w, "</td></tr>", 10U);
+                w += 10U;
+              }
+              std::memcpy(w, kSuffix.data(), kSuffix.size());
+              w += kSuffix.size();
+              return static_cast<std::size_t>(w - dst);
+            });
+        return {};
+      });
 }
 
 [[nodiscard]] auto database_item_from_row(const pg::row &row)
@@ -622,17 +1141,25 @@ auto api_item_update(http::request_context &request, postgres_shards &database,
   }
   const auto id = parse_integer(request.param("id"));
   auto *pool = database.for_context(request.io_ctx());
-  if (pool != nullptr) {
-    auto lease = co_await pool->acquire();
-    if (lease) {
-      (void)co_await lease->get().execute(pg::with_params(
-          "UPDATE items SET name = $1, price = $2, quantity = $3 "
-          "WHERE id = $4",
-          {pg::param_value::from_string(std::move(input->name)),
-           pg::param_value::from_int(input->price),
-           pg::param_value::from_int(input->quantity),
-           pg::param_value::from_int(id)}));
-    }
+  if (pool == nullptr) {
+    request.text(http::status::service_unavailable, "database unavailable");
+    co_return;
+  }
+  auto lease = co_await pool->acquire();
+  if (!lease) {
+    request.text(http::status::service_unavailable, "database pool busy");
+    co_return;
+  }
+  auto update_res = co_await lease->get().execute(pg::with_params(
+      "UPDATE items SET name = $1, price = $2, quantity = $3 "
+      "WHERE id = $4",
+      {pg::param_value::from_string(std::move(input->name)),
+       pg::param_value::from_int(input->price),
+       pg::param_value::from_int(input->quantity),
+       pg::param_value::from_int(id)}));
+  if (update_res.is_err()) {
+    request.text(http::status::internal_server_error, "database update failed");
+    co_return;
   }
   // Clear L2 first so a concurrent L1 miss cannot refill L1 from a stale L2.
   co_await cache.erase(request.io_ctx(), std::format("httparena:item:{}", id));
@@ -727,37 +1254,213 @@ void baseline(http::request_context &request) {
   return cnetmod::json::parse<std::vector<arena::item>>(source);
 }
 
+
 void json_response(http::request_context &request,
-                   const std::vector<arena::item> &dataset) {
+                   const std::vector<arena::item> &dataset,
+                   bool allow_compress = false) {
   const auto requested = parse_integer(request.param("count"));
-  if (requested < 1 || requested > static_cast<std::int64_t>(dataset.size())) {
+  if (requested < 1 ||
+      requested > static_cast<std::int64_t>(dataset.size())) {
     request.text(http::status::bad_request, "invalid item count");
     return;
   }
 
   const auto multiplier = query_integer(request.query_string(), "m", 1);
   const auto count = static_cast<std::size_t>(requested);
-  std::array<arena::item_view, 50> views{};
+
+  thread_local simdjson::builder::string_builder sb{16384U};
+  sb.clear();
+  sb.start_object();
+  sb.escape_and_append_with_quotes("items");
+  sb.append_colon();
+  sb.start_array();
   for (std::size_t index = 0; index < count; ++index) {
-    const auto &source = dataset[index];
-    views[index] = {.id = source.id,
-                    .name = source.name,
-                    .category = source.category,
-                    .price = source.price,
-                    .quantity = source.quantity,
-                    .active = source.active,
-                    .tags = source.tags,
-                    .rating_value = source.rating_value,
-                    .total = source.price * source.quantity * multiplier};
+    if (index != 0U)
+      sb.append_comma();
+    const auto &src = dataset[index];
+    sb.start_object();
+    sb.append_key_value("id", src.id);
+    sb.append_comma();
+    sb.append_key_value("name", std::string_view{src.name});
+    sb.append_comma();
+    sb.append_key_value("category", std::string_view{src.category});
+    sb.append_comma();
+    sb.append_key_value("price", src.price);
+    sb.append_comma();
+    sb.append_key_value("quantity", src.quantity);
+    sb.append_comma();
+    sb.append_key_value("active", src.active);
+    sb.append_comma();
+    sb.append_key_value("tags", std::span<const std::string>{src.tags});
+    sb.append_comma();
+    sb.append_key_value("rating", src.rating_value);
+    sb.append_comma();
+    sb.append_key_value("total", src.price * src.quantity * multiplier);
+    sb.end_object();
+  }
+  sb.end_array();
+  sb.append_comma();
+  sb.append_key_value("count", static_cast<std::int64_t>(count));
+  sb.end_object();
+
+  std::string_view body;
+  if (sb.view().get(body) != simdjson::SUCCESS) {
+    request.text(http::status::internal_server_error,
+                 "json serialization failed");
+    return;
   }
 
-  auto encoded = cnetmod::json::write(arena::item_view_list{
-      .items = std::span{views.data(), count}, .count = count});
-  if (!encoded) {
+  request.resp()
+      .set_status(http::status::ok)
+      .set_content_type("application/json");
+  const bool want_compress =
+      allow_compress && !request.get_header("Accept-Encoding").empty();
+  if (want_compress) {
+    static const cn::compress_options json_compress_opts{
+        .min_size = 256U,
+        .level = 1,
+        .brotli_quality = 1,
+        .prefer_gzip = false,
+        .cache_capacity = 0U,
+    };
+    cn::set_compressed_body_sync(request, body, json_compress_opts);
+  } else {
+    request.resp().set_body(body);
+  }
+}
+
+void write_reordered_dom_json(simdjson::dom::element element, std::uint64_t k,
+                              simdjson::builder::string_builder &out,
+                              std::vector<simdjson::dom::element> &scratch) {
+  switch (element.type()) {
+  case simdjson::dom::element_type::ARRAY: {
+    simdjson::dom::array arr{};
+    if (element.get_array().get(arr))
+      return;
+    const auto base = scratch.size();
+    for (auto child : arr)
+      scratch.push_back(child);
+    const auto n = scratch.size() - base;
+    out.start_array();
+    if (n == 1U) {
+      write_reordered_dom_json(scratch[base], k, out, scratch);
+    } else if (n >= 2U) {
+      const auto shift = static_cast<std::size_t>(k % n);
+      std::size_t pos = shift == 0U ? (n - 1U) : (shift - 1U);
+      for (std::size_t i = 0; i < n; ++i) {
+        if (i != 0U)
+          out.append_comma();
+        write_reordered_dom_json(scratch[base + pos], k, out, scratch);
+        pos = pos == 0U ? (n - 1U) : (pos - 1U);
+      }
+    }
+    scratch.resize(base);
+    out.end_array();
+    break;
+  }
+  case simdjson::dom::element_type::OBJECT: {
+    simdjson::dom::object obj{};
+    if (element.get_object().get(obj))
+      return;
+    out.start_object();
+    bool first = true;
+    for (const auto &field : obj) {
+      if (!first)
+        out.append_comma();
+      first = false;
+      out.escape_and_append_with_quotes(field.key);
+      out.append_colon();
+      write_reordered_dom_json(field.value, k, out, scratch);
+    }
+    out.end_object();
+    break;
+  }
+  case simdjson::dom::element_type::INT64: {
+    std::int64_t val{};
+    if (!element.get_int64().get(val))
+      out.append(val);
+    break;
+  }
+  case simdjson::dom::element_type::UINT64: {
+    std::uint64_t val{};
+    if (!element.get_uint64().get(val))
+      out.append(val);
+    break;
+  }
+  case simdjson::dom::element_type::DOUBLE: {
+    double val{};
+    if (!element.get_double().get(val))
+      out.append(val);
+    break;
+  }
+  case simdjson::dom::element_type::STRING: {
+    std::string_view val{};
+    if (!element.get_string().get(val))
+      out.escape_and_append_with_quotes(val);
+    break;
+  }
+  case simdjson::dom::element_type::BOOL: {
+    bool val{};
+    if (!element.get_bool().get(val))
+      out.append(val);
+    break;
+  }
+  case simdjson::dom::element_type::NULL_VALUE:
+    out.append_null();
+    break;
+  default:
+    break;
+  }
+}
+
+void json_roundtrip(http::request_context &request) {
+  const auto body = request.body();
+  if (body.empty() || body.size() > 1024U * 1024U) {
+    request.text(http::status::bad_request, "invalid json body");
+    return;
+  }
+
+  const auto k_signed = query_integer(request.query_string(), "k", 0);
+  if (k_signed < 0) {
+    request.text(http::status::bad_request, "invalid k");
+    return;
+  }
+  const auto k = static_cast<std::uint64_t>(k_signed);
+
+  thread_local simdjson::dom::parser parser;
+  thread_local std::string padded_buf;
+  padded_buf.resize_and_overwrite(
+      body.size() + simdjson::SIMDJSON_PADDING,
+      [&](char *dst, std::size_t) noexcept {
+        std::memcpy(dst, body.data(), body.size());
+        std::memset(dst + body.size(), 0, simdjson::SIMDJSON_PADDING);
+        return body.size() + simdjson::SIMDJSON_PADDING;
+      });
+
+  simdjson::dom::element root{};
+  const auto parse_err =
+      parser.parse(padded_buf.data(), body.size(), false).get(root);
+  if (parse_err != simdjson::SUCCESS ||
+      (root.type() != simdjson::dom::element_type::OBJECT &&
+       root.type() != simdjson::dom::element_type::ARRAY)) {
+    request.text(http::status::bad_request, "invalid json");
+    return;
+  }
+
+  thread_local simdjson::builder::string_builder out{65536U};
+  thread_local std::vector<simdjson::dom::element> array_scratch;
+  out.clear();
+  array_scratch.clear();
+  write_reordered_dom_json(root, k, out, array_scratch);
+  std::string_view payload;
+  if (out.view().get(payload)) {
     request.text(http::status::internal_server_error, "serialization failed");
     return;
   }
-  request.json(http::status::ok, std::move(*encoded));
+  request.resp()
+      .set_status(http::status::ok)
+      .set_content_type("application/json")
+      .set_body(payload);
 }
 
 auto get_sum(std::span<const std::byte> payload)
@@ -795,55 +1498,57 @@ auto make_router(grpc::service_router &grpc_service, bool websocket,
                  const std::vector<arena::item> &dataset,
                  postgres_shards &database, redis_cache &cache)
     -> http::router {
+  auto static_srv = std::make_shared<http::static_file_server>("/data/static");
   http::router routes;
-  routes.get("/static/*filepath", http::serve_dir({.root = "/data/static"}));
+  routes.get_sync("/static/*filepath",
+                  [static_srv](http::request_context &request) {
+                    static_srv->serve(request);
+                  });
   routes.get_sync("/baseline11", baseline);
   routes.post_sync("/baseline11", baseline);
-  routes.get_sync("/baseline2", baseline);
+  routes.get_sync("/baseline2", [](http::request_context &request) {
+    baseline(request);
+    request.resp().set_omit_h2_content_length(true);
+  });
   routes.get_sync("/pipeline", [](http::request_context &request) {
     request.text(http::status::ok, "ok");
   });
-  routes.get("/delay/:ms",
-             [](http::request_context &request) -> cn::task<void> {
-               const auto delay = parse_integer(request.param("ms"));
-               if (delay < 0 || delay > 60'000) {
-                 request.text(http::status::bad_request, "invalid delay");
-                 co_return;
-               }
-               co_await cn::async_sleep(request.io_ctx(),
-                                        std::chrono::milliseconds{delay});
-               respond_integer(request, delay);
-             });
+  routes.get_sync("/delay/:ms", [](http::request_context &request) {
+    const auto delay = parse_integer(request.param("ms"));
+    if (delay < 0 || delay > 60'000) {
+      request.text(http::status::bad_request, "invalid delay");
+      return;
+    }
+    respond_integer(request, delay);
+    if (delay > 0) {
+      request.resp().set_response_delay(std::chrono::milliseconds{delay});
+    }
+  });
 
-  auto compression =
-      cn::compress({.min_size = 1,
-                    .level = 6,
-                    .brotli_quality = 2,
-                    .max_concurrency = 256});
-  routes.get("/json/:count",
-             [&dataset, compression = std::move(compression)](
-                 http::request_context &request) mutable -> cn::task<void> {
-               co_await compression(request,
-                                    [&request, &dataset]() -> cn::task<void> {
-                                      json_response(request, dataset);
-                                      co_return;
-                                    });
-             });
+  routes.get_sync("/json/:count",
+                  [&dataset](http::request_context &request) {
+                    json_response(request, dataset, true);
+                  });
   routes.get_sync("/public/baseline", baseline);
   routes.get_sync("/public/json/:count",
                   [&dataset](http::request_context &request) {
-                    json_response(request, dataset);
+                    json_response(request, dataset, false);
                   });
 
   routes.post_sync("/echo", [](http::request_context &request) {
     request.resp()
         .set_status(http::status::ok)
-        .set_header("Content-Type", "application/octet-stream")
-        .set_body(request.body());
+        .set_content_type("application/octet-stream")
+        .set_borrowed_body(request.body(), {});
   });
+  routes.post_sync("/json", json_roundtrip);
   routes.get("/async-db",
              [&database](http::request_context &request) -> cn::task<void> {
                co_await async_database(request, database);
+             });
+  routes.get("/fortunes",
+             [&database](http::request_context &request) -> cn::task<void> {
+               co_await fortunes_handler(request, database);
              });
   routes.get(
       "/api/items/:id",
@@ -863,11 +1568,15 @@ auto make_router(grpc::service_router &grpc_service, bool websocket,
   routes.any_sync("/benchmark.BenchmarkService/GetSum",
                   grpc_service.make_http_sync_handler());
   if (websocket) {
-    routes.get("/ws", [](http::request_context &request) -> cn::task<void> {
-      auto accepted = ws::accept_upgrade(request, echo);
+    routes.get_sync("/ws", [](http::request_context &request) {
+      auto accepted = ws::accept_message_upgrade(
+          request,
+          [](ws::opcode op, std::span<const std::byte> payload,
+             ws::message_writer &output) -> std::expected<void, std::error_code> {
+            return output.send(op, payload);
+          });
       if (!accepted)
         request.text(http::status::bad_request, "Bad WebSocket handshake");
-      co_return;
     });
   }
   return routes;
@@ -972,9 +1681,17 @@ auto listen(http::server &server, std::uint16_t port) -> bool {
   return static_cast<std::uint16_t>(value);
 }
 
+std::atomic<bool> g_shutdown_requested{false};
+
+void handle_shutdown_signal(int) noexcept {
+  g_shutdown_requested.store(true, std::memory_order_relaxed);
+}
+
 } // namespace
 
 auto main() -> int {
+  std::signal(SIGINT, handle_shutdown_signal);
+  std::signal(SIGTERM, handle_shutdown_signal);
   cn::net_init network;
   logger::init("cnetmod-httparena", logger::level::warn);
 
@@ -982,7 +1699,8 @@ auto main() -> int {
   cn::server_context runtime{
       static_cast<unsigned>(processors.size()),
       1U,
-      {.enabled = true, .worker_processors = std::move(processors)}};
+      {.enabled = true, .worker_processors = std::move(processors)},
+      cn::io_context_options{.queue_depth = 4096U}};
   postgres_shards database{runtime};
   redis_cache cache{runtime};
 
@@ -1067,7 +1785,17 @@ auto main() -> int {
     cn::spawn(runtime.accept_io(), probe_server->run());
   if (cache.enabled())
     cache.start();
+  std::jthread shutdown_watcher([&runtime](std::stop_token token) {
+    while (!token.stop_requested()) {
+      if (g_shutdown_requested.load(std::memory_order_relaxed)) {
+        runtime.stop();
+        return;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds{200});
+    }
+  });
   runtime.run();
+  shutdown_watcher.request_stop();
   logger::shutdown();
   return 0;
 }
