@@ -1,2 +1,4 @@
-[2026-12-26 11:38:08.873] [httplib.server] [info] Http Server Listen on: [0.0.0.0:8080]
-[2026-12-26 11:38:08.879] [httplib.server] [info] Http Server Listen on: [0.0.0.0:8081]
+[2027-01-02 14:36:55.635] [httplib.server] [info] Http Server Listen on: [0.0.0.0:8080] (64 workers, per-core acceptors)
+[2027-01-02 14:36:55.636] [httplib.server] [info] Http Server Listen on: [0.0.0.0:8082] (64 workers, per-core acceptors)
+[2027-01-02 14:36:55.640] [httplib.server] [info] Http Server Listen on: [0.0.0.0:8081] (64 workers, per-core acceptors)
+[2027-01-02 14:36:55.641] [httplib.server] [info] Http Server Listen on: [0.0.0.0:8443] (64 workers, per-core acceptors, udp/quic)
