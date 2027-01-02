@@ -10,7 +10,7 @@
  * - port 8081: HTTP/1.1 over TLS - json-tls, static-tls, 8gbit;
  * - `/spec` and `/spec/headers`: the compliance route for the h1 suite.
  *
- * Families with no server API in srdproject 0.2.0 (HTTP/2, HTTP/3, WebSocket,
+ * Families with no server API in srdproject 0.2.1 (HTTP/2, HTTP/3, WebSocket,
  * gRPC, gateway, database) are not subscribed in meta.json.
  *
  * @packageDocumentation
