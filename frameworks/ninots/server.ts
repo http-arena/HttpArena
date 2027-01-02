@@ -46,7 +46,6 @@ const CERT_PATH = "/certs/server.crt";
 const KEY_PATH = "/certs/server.key";
 
 const TEXT_HEADERS = { "content-type": "text/plain" } as const;
-const JSON_HEADERS = { "content-type": "application/json" } as const;
 const OCTET_HEADERS = { "content-type": "application/octet-stream" } as const;
 const SPEC_BODY = "spec ok";
 
@@ -86,23 +85,44 @@ function multiplierOf(query: URLSearchParams): number {
   return Number.isNaN(parsed) ? 1 : parsed;
 }
 
-/** Reorders every array of a parsed JSON document in place: reverse, then rotate right by k. @internal */
+/** Reverses `value[lo..hi]` in place. @internal */
+function reverseRange(value: unknown[], lo: number, hi: number): void {
+  while (lo < hi) {
+    const swap = value[lo];
+    value[lo] = value[hi];
+    value[hi] = swap;
+    lo += 1;
+    hi -= 1;
+  }
+}
+
+/**
+ * Reorders every array of a parsed JSON document in place: reverse, then
+ * rotate right by k. A rotation right by k of a reversed array is the two
+ * segments `[0, k)` and `[k, n)` each reversed in place, so nothing is
+ * copied and only objects/arrays are visited. Objects come from JSON.parse,
+ * so `for...in` walks exactly their own enumerable keys without allocating a
+ * key array.
+ * @internal
+ */
 function reorderArrays(value: unknown, k: number): void {
+  if (value === null || typeof value !== "object") return;
   if (Array.isArray(value)) {
-    for (let index = 0; index < value.length; index += 1) reorderArrays(value[index], k);
     const length = value.length;
+    for (let index = 0; index < length; index += 1) {
+      const element = value[index];
+      if (element !== null && typeof element === "object") reorderArrays(element, k);
+    }
     if (length < 2) return;
     const shift = k % length;
-    const original = value.slice();
-    for (let index = 0; index < length; index += 1) {
-      const reversedIndex = ((index - shift) % length + length) % length;
-      value[index] = original[length - 1 - reversedIndex];
-    }
+    reverseRange(value, 0, shift - 1);
+    reverseRange(value, shift, length - 1);
     return;
   }
-  if (value !== null && typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    for (const key of Object.keys(record)) reorderArrays(record[key], k);
+  const record = value as Record<string, unknown>;
+  for (const key in record) {
+    const element = record[key];
+    if (element !== null && typeof element === "object") reorderArrays(element, k);
   }
 }
 
@@ -168,16 +188,18 @@ const jsonPost: RouteHandler = async (request: Request) => {
     return new Response("invalid json", { status: 400, headers: TEXT_HEADERS });
   }
   reorderArrays(document, k);
-  return new Response(JSON.stringify(document), { headers: JSON_HEADERS });
+  return jsonResponse(request, document);
 };
 
 // ── 8gbit / /echo ─────────────────────────────────────────────────────────
 
-const echoPost: RouteHandler = async (request: Request) => {
-  // arrayBuffer() reads to the end whatever the framing is, so chunked bodies
-  // are decoded as well and the response gets a Content-Length from the buffer.
-  const body = await request.arrayBuffer();
-  return new Response(body, { headers: OCTET_HEADERS });
+const echoPost: RouteHandler = (request: Request) => {
+  // The request body stream is the response body: Bun reads and writes it
+  // in place instead of copying the payload into a buffer first, and chunked
+  // and Content-Length requests both work because the stream is already
+  // decoded by Bun. Streaming is the standard mode's own recommendation for
+  // this profile.
+  return new Response(request.body, { headers: OCTET_HEADERS });
 };
 
 // ── static-tls / /static/{name} ───────────────────────────────────────────

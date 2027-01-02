@@ -6,6 +6,6 @@
     "dev": "bun run server.ts"
   },
   "dependencies": {
-    "srdproject": "0.2.0"
+    "srdproject": "0.2.1"
   }
 }
